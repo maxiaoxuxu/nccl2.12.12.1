@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 377" role="img" aria-labelledby="title desc">
+<title id="title">沿环只跟踪 channel 0 的 C0</title><desc id="desc">示例环顺序 0 → 1 → 2 → 3 → 0。Xr 表示 rank r 的本地 C0。</desc>
+<defs><marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#145c9e"/></marker><marker id="t" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#087562"/></marker><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#8b4c09"/></marker><marker id="g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#435a72"/></marker></defs>
+<g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+<rect width="1040" height="377" fill="#fff"/>
+<text x="32" y="46" font-size="30" font-weight="700" fill="#122740" text-anchor="start">沿环只跟踪 channel 0 的 C0</text>
+<text x="32" y="78" font-size="18" font-weight="500" fill="#435a72" text-anchor="start">示例环顺序 0 → 1 → 2 → 3 → 0。Xr 表示 rank r 的本地 C0。</text>
+<text x="32" y="132" font-size="20" font-weight="700" fill="#122740" text-anchor="start">归约阶段</text>
+<rect x="33" y="147" width="221" height="67" rx="11" fill="#eaf3ff" stroke="#8ab6e3" stroke-width="1.5"/>
+<text x="143.5" y="175.0" font-size="18" font-weight="700" fill="#145c9e" text-anchor="middle">rank 1</text>
+<text x="143.5" y="198.0" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">X1</text>
+<path d="M255,180L278,180" fill="none" stroke="#145c9e" stroke-width="2.5" marker-end="url(#b)"/>
+<rect x="282" y="147" width="221" height="67" rx="11" fill="#eaf3ff" stroke="#8ab6e3" stroke-width="1.5"/>
+<text x="392.5" y="175.0" font-size="18" font-weight="700" fill="#145c9e" text-anchor="middle">rank 2</text>
+<text x="392.5" y="198.0" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">X1+X2</text>
+<path d="M504,180L527,180" fill="none" stroke="#145c9e" stroke-width="2.5" marker-end="url(#b)"/>
+<rect x="531" y="147" width="221" height="67" rx="11" fill="#eaf3ff" stroke="#8ab6e3" stroke-width="1.5"/>
+<text x="641.5" y="175.0" font-size="18" font-weight="700" fill="#145c9e" text-anchor="middle">rank 3</text>
+<text x="641.5" y="198.0" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">X1+X2+X3</text>
+<path d="M753,180L776,180" fill="none" stroke="#145c9e" stroke-width="2.5" marker-end="url(#b)"/>
+<rect x="780" y="147" width="221" height="67" rx="11" fill="#eaf3ff" stroke="#8ab6e3" stroke-width="1.5"/>
+<text x="890.5" y="175.0" font-size="18" font-weight="700" fill="#145c9e" text-anchor="middle">rank 0</text>
+<text x="890.5" y="198.0" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">完整 C0</text>
+<text x="32" y="267" font-size="20" font-weight="700" fill="#122740" text-anchor="start">结果分发阶段</text>
+<rect x="33" y="282" width="221" height="67" rx="11" fill="#e8f7f1" stroke="#77bfac" stroke-width="1.5"/>
+<text x="143.5" y="310.0" font-size="18" font-weight="700" fill="#087562" text-anchor="middle">rank 0</text>
+<text x="143.5" y="333.0" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">完整 C0</text>
+<path d="M255,315L278,315" fill="none" stroke="#087562" stroke-width="2.5" marker-end="url(#t)"/>
+<rect x="282" y="282" width="221" height="67" rx="11" fill="#e8f7f1" stroke="#77bfac" stroke-width="1.5"/>
+<text x="392.5" y="310.0" font-size="18" font-weight="700" fill="#087562" text-anchor="middle">rank 1</text>
+<text x="392.5" y="333.0" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">完整 C0</text>
+<path d="M504,315L527,315" fill="none" stroke="#087562" stroke-width="2.5" marker-end="url(#t)"/>
+<rect x="531" y="282" width="221" height="67" rx="11" fill="#e8f7f1" stroke="#77bfac" stroke-width="1.5"/>
+<text x="641.5" y="310.0" font-size="18" font-weight="700" fill="#087562" text-anchor="middle">rank 2</text>
+<text x="641.5" y="333.0" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">完整 C0</text>
+<path d="M753,315L776,315" fill="none" stroke="#087562" stroke-width="2.5" marker-end="url(#t)"/>
+<rect x="780" y="282" width="221" height="67" rx="11" fill="#e8f7f1" stroke="#77bfac" stroke-width="1.5"/>
+<text x="890.5" y="310.0" font-size="18" font-weight="700" fill="#087562" text-anchor="middle">rank 3</text>
+<text x="890.5" y="333.0" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">完整 C0</text>
+</g>
+</svg>

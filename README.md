@@ -5,7 +5,7 @@
 
 当前注释分支：`codex/nccl-2.12.12-full-source-walkthrough`。默认 `master` 尚未合并这些注释；直接从默认分支下载会得到原版。
 
-[详细图解](docs/zh_CN/01_通信原语与算法图解.md) · [全部函数内部步骤](docs/zh_CN/05_全部函数内部步骤_文件索引.md) · [全部函数/类型索引](docs/zh_CN/07_函数与类型定义索引.md) · [按问题阅读](docs/zh_CN/06_按问题查找源码.md) · [本地完整性检查](tools/verify_annotations.py)
+[Host Proxy 与 GPU 数据分片](docs/zh_CN/14_Host代理_GPU数据传输与分片.md) · [详细图解](docs/zh_CN/01_通信原语与算法图解.md) · [全部函数内部步骤](docs/zh_CN/05_全部函数内部步骤_文件索引.md) · [全部函数/类型索引](docs/zh_CN/07_函数与类型定义索引.md) · [按问题阅读](docs/zh_CN/06_按问题查找源码.md) · [本地完整性检查](tools/verify_annotations.py)
 
 ---
 

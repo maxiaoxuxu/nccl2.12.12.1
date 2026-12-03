@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 508" role="img" aria-labelledby="title desc">
+<title id="title">一次调用生成两份工作描述</title><desc id="desc">以普通调用为例。两条路径在协议缓冲和进度字段处交接。</desc>
+<defs><marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#145c9e"/></marker><marker id="t" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#087562"/></marker><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#8b4c09"/></marker><marker id="g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#435a72"/></marker></defs>
+<g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+<rect width="1040" height="508" fill="#fff"/>
+<text x="32" y="46" font-size="30" font-weight="700" fill="#122740" text-anchor="start">一次调用生成两份工作描述</text>
+<text x="32" y="78" font-size="18" font-weight="500" fill="#435a72" text-anchor="start">以普通调用为例。两条路径在协议缓冲和进度字段处交接。</text>
+<rect x="300" y="103" width="440" height="83" rx="11" fill="#f3f6fa" stroke="#afbed0" stroke-width="1.5"/>
+<text x="520.0" y="137.0" font-size="22" font-weight="700" fill="#435a72" text-anchor="middle">应用线程 · computeColl</text>
+<text x="520.0" y="164.0" font-size="19" font-weight="500" fill="#122740" text-anchor="middle">选 algorithm、protocol、nChannels</text>
+<path d="M520,187L520,212L250,212L250,231" fill="none" stroke="#145c9e" stroke-width="2.5" marker-end="url(#b)"/>
+<path d="M520,187L520,212L790,212L790,231" fill="none" stroke="#087562" stroke-width="2.5" marker-end="url(#t)"/>
+<rect x="48" y="232" width="404" height="76" rx="11" fill="#eaf3ff" stroke="#8ab6e3" stroke-width="1.5"/>
+<text x="250.0" y="262.5" font-size="22" font-weight="700" fill="#145c9e" text-anchor="middle">GPU work · ncclWorkElem</text>
+<text x="250.0" y="289.5" font-size="19" font-weight="500" fill="#122740" text-anchor="middle">用户指针、元素数、bid、funcIndex</text>
+<rect x="588" y="232" width="404" height="76" rx="11" fill="#e8f7f1" stroke="#77bfac" stroke-width="1.5"/>
+<text x="790.0" y="262.5" font-size="22" font-weight="700" fill="#087562" text-anchor="middle">CPU work · ncclProxyOp</text>
+<text x="790.0" y="289.5" font-size="19" font-weight="500" fill="#122740" text-anchor="middle">channelId、协议、nsteps、sliceSteps</text>
+<path d="M250,309L250,352" fill="none" stroke="#145c9e" stroke-width="2.5" marker-end="url(#b)"/>
+<path d="M790,309L790,352" fill="none" stroke="#087562" stroke-width="2.5" marker-end="url(#t)"/>
+<text x="263" y="337" font-size="16" font-weight="500" fill="#145c9e" text-anchor="start">从 channel work FIFO 取任务</text>
+<text x="802" y="337" font-size="16" font-weight="500" fill="#087562" text-anchor="start">发布代理任务池</text>
+<rect x="48" y="353" width="404" height="76" rx="11" fill="#eaf3ff" stroke="#8ab6e3" stroke-width="1.5"/>
+<text x="250.0" y="383.5" font-size="22" font-weight="700" fill="#145c9e" text-anchor="middle">GPU kernel</text>
+<text x="250.0" y="410.5" font-size="19" font-weight="500" fill="#122740" text-anchor="middle">算张量地址，复制或归约</text>
+<rect x="588" y="353" width="404" height="76" rx="11" fill="#e8f7f1" stroke="#77bfac" stroke-width="1.5"/>
+<text x="790.0" y="383.5" font-size="22" font-weight="700" fill="#087562" text-anchor="middle">Proxy progress</text>
+<text x="790.0" y="410.5" font-size="19" font-weight="500" fill="#122740" text-anchor="middle">等待缓冲就绪，提交与测试请求</text>
+<path d="M250,430L250,466L410,466" fill="none" stroke="#145c9e" stroke-width="2.5" marker-end="url(#b)"/>
+<path d="M790,430L790,466L630,466" fill="none" stroke="#087562" stroke-width="2.5" marker-end="url(#t)"/>
+<text x="520" y="472" font-size="20" font-weight="700" fill="#122740" text-anchor="middle">协议缓冲 / 进度</text>
+</g>
+</svg>

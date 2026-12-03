@@ -40,14 +40,16 @@ PXN 时，发送工作可以交给同机其他 rank 的 Proxy。计算每颗 GPU
 
 ## 3. GPU、Proxy 与 NIC 如何合作
 
+[Host 代理与 GPU 数据传输图解](14_Host代理_GPU数据传输与分片.md) 逐一说明两端谁写 head、tail、sizesFifo，GDR 与非 GDR 的缓冲落点，以及每个协议如何判定可发可读。
+
 在内置 IB+GDR 典型路径中：
 
-1. GPU kernel 把要发送的数据复制/归约进协议缓冲，或根据能力走相应直接路径。
+1. GPU kernel 把要发送的数据复制或归约进普通 NET 的协议缓冲。此路径中的 GDR 指 NIC 能访问注册在 GPU 内存中的协议缓冲。
 2. GPU 更新大小/就绪信息。
 3. CPU Proxy 发现可发送，调用 ncclNetIsend。
 4. IB 后端构造 WQE，CPU 调用 verbs post_send。
-5. NIC 访问已注册的 GPU 内存，将数据写到远端已授权目标。
-6. Proxy 轮询 CQ，并将完成/可复用进度反馈给 GPU。
+5. NIC 从本地已注册的协议缓冲 DMA 读取，并写到对端提交的目标地址。两端是否用 GPU 内存各自判断；专用发送 LL 缓冲位于主机内存。
+6. Proxy 经后端轮询 CQ。专用发送侧完成后更新 head；接收侧 Simple 还要在所需 flush 完成后发布 tail，GPU 读完再推进 head。
 
 GDR 在这里允许第 5 步直接访问 GPU 内存，避免 payload 必须经 CPU 系统内存中转；它不自动把第 4 步改为 GPU 提交 WQE。
 

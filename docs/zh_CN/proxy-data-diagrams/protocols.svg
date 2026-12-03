@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 466" role="img" aria-labelledby="title desc">
+<title id="title">三种协议的缓冲内容与读取门槛</title><desc id="desc">条带概括布局，宽度只表示同一条带内的比例。</desc>
+<defs><marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#145c9e"/></marker><marker id="t" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#087562"/></marker><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#8b4c09"/></marker><marker id="g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#435a72"/></marker></defs>
+<g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+<rect width="1040" height="466" fill="#fff"/>
+<text x="32" y="46" font-size="30" font-weight="700" fill="#122740" text-anchor="start">三种协议的缓冲内容与读取门槛</text>
+<text x="32" y="78" font-size="18" font-weight="500" fill="#435a72" text-anchor="start">条带概括布局，宽度只表示同一条带内的比例。</text>
+<text x="33" y="167" font-size="21" font-weight="700" fill="#122740" text-anchor="start">Simple</text>
+<rect x="277" y="139" width="537" height="43" rx="11" fill="#e8f7f1" stroke="#77bfac" stroke-width="1.5"/>
+<text x="545.5" y="166.5" font-size="18" font-weight="700" fill="#087562" text-anchor="middle">连续 payload</text>
+<text x="277" y="216" font-size="18" font-weight="500" fill="#435a72" text-anchor="start">接收 GPU 等接收 Proxy 推进 tail</text>
+<text x="33" y="283" font-size="21" font-weight="700" fill="#122740" text-anchor="start">LL · 16 B</text>
+<rect x="277" y="255" width="132" height="43" rx="11" fill="#e8f7f1" stroke="#77bfac" stroke-width="1.5"/>
+<text x="343.0" y="282.5" font-size="18" font-weight="700" fill="#087562" text-anchor="middle">data1</text>
+<rect x="412" y="255" width="132" height="43" rx="11" fill="#fff2dc" stroke="#dfb577" stroke-width="1.5"/>
+<text x="478.0" y="282.5" font-size="18" font-weight="700" fill="#8b4c09" text-anchor="middle">flag1</text>
+<rect x="547" y="255" width="132" height="43" rx="11" fill="#e8f7f1" stroke="#77bfac" stroke-width="1.5"/>
+<text x="613.0" y="282.5" font-size="18" font-weight="700" fill="#087562" text-anchor="middle">data2</text>
+<rect x="682" y="255" width="132" height="43" rx="11" fill="#fff2dc" stroke="#dfb577" stroke-width="1.5"/>
+<text x="748.0" y="282.5" font-size="18" font-weight="700" fill="#8b4c09" text-anchor="middle">flag2</text>
+<text x="277" y="332" font-size="18" font-weight="500" fill="#435a72" text-anchor="start">8 B 有效数据，两个 flag 均匹配才收这一行</text>
+<text x="33" y="399" font-size="21" font-weight="700" fill="#122740" text-anchor="start">LL128 · 128 B</text>
+<rect x="277" y="371" width="503" height="43" rx="11" fill="#e8f7f1" stroke="#77bfac" stroke-width="1.5"/>
+<text x="528.5" y="398.5" font-size="18" font-weight="700" fill="#087562" text-anchor="middle">15 个数据字</text>
+<rect x="783" y="371" width="31" height="43" rx="11" fill="#fff2dc" stroke="#dfb577" stroke-width="1.5"/>
+<text x="798.5" y="398.5" font-size="18" font-weight="700" fill="#8b4c09" text-anchor="middle"></text>
+<path d="M913,392L800,392" fill="none" stroke="#8b4c09" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="924" y="398" font-size="18" font-weight="700" fill="#8b4c09" text-anchor="start">flag</text>
+<text x="277" y="448" font-size="18" font-weight="500" fill="#435a72" text-anchor="start">120 B 有效数据，GPU 的 warp 按行末 flag 判定</text>
+</g>
+</svg>

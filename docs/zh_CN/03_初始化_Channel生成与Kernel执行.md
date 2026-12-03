@@ -179,7 +179,7 @@ time = latency * latencyCount + nBytes / (1000 * bandwidth)
 
 ## 10. step、slice、chunk、loop 怎样联系
 
-见 `computeColl` 和 `prims_simple.h`。
+见 `computeColl` 和 `prims_simple.h`。完整的张量地址、Proxy 进度和算法对照见 [Host 代理与 GPU 数据分片](14_Host代理_GPU数据传输与分片.md)。
 
 | 单位 | 作用 |
 | --- | --- |
@@ -206,7 +206,7 @@ time = latency * latencyCount + nBytes / (1000 * bandwidth)
 
 `setupLaunch` 设置发射参数并标记本批最后记录。设备端 [common.h](../../src/collectives/device/common.h) 的 `ncclKernel`：
 
-1. 根据 blockIdx.x 选 channel。
+1. 根据 blockIdx.x 选实际 channel，取出当前 work 后用 work 的 bid 计算这次操作的用户地址。
 2. 把 communicator/channel 信息载入 shared memory。
 3. 特殊情况下直接使用作为参数传入的首工作元素，减少首项延迟。
 4. 从 work FIFO 取记录并释放相应主机 FIFO 槽位。

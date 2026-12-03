@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 475" role="img" aria-labelledby="title desc">
+<title id="title">Tree 上下行处理同一个张量地址段</title><desc id="desc">示例以 rank 0 为根，rank 1 和 rank 3 的父节点为 rank 2。</desc>
+<defs><marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#145c9e"/></marker><marker id="t" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#087562"/></marker><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#8b4c09"/></marker><marker id="g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#435a72"/></marker></defs>
+<g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+<rect width="1040" height="475" fill="#fff"/>
+<text x="32" y="46" font-size="30" font-weight="700" fill="#122740" text-anchor="start">Tree 上下行处理同一个张量地址段</text>
+<text x="32" y="78" font-size="18" font-weight="500" fill="#435a72" text-anchor="start">示例以 rank 0 为根，rank 1 和 rank 3 的父节点为 rank 2。</text>
+<rect x="397" y="103" width="246" height="75" rx="11" fill="#fff2dc" stroke="#dfb577" stroke-width="1.5"/>
+<text x="520.0" y="135.0" font-size="18" font-weight="700" fill="#8b4c09" text-anchor="middle">rank 0 · 根</text>
+<text x="520.0" y="158.0" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">归约完成，分发结果</text>
+<rect x="397" y="237" width="246" height="70" rx="11" fill="#f3f6fa" stroke="#afbed0" stroke-width="1.5"/>
+<text x="520.0" y="266.5" font-size="18" font-weight="700" fill="#435a72" text-anchor="middle">rank 2 · 中间节点</text>
+<text x="520.0" y="289.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">上行归约，下行转发</text>
+<rect x="135" y="369" width="240" height="65" rx="11" fill="#eaf3ff" stroke="#8ab6e3" stroke-width="1.5"/>
+<text x="255.0" y="396.0" font-size="18" font-weight="700" fill="#145c9e" text-anchor="middle">rank 1 · 叶</text>
+<text x="255.0" y="419.0" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">发送贡献，收回结果</text>
+<rect x="665" y="369" width="240" height="65" rx="11" fill="#eaf3ff" stroke="#8ab6e3" stroke-width="1.5"/>
+<text x="785.0" y="396.0" font-size="18" font-weight="700" fill="#145c9e" text-anchor="middle">rank 3 · 叶</text>
+<text x="785.0" y="419.0" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">发送贡献，收回结果</text>
+<path d="M485,235L485,181" fill="none" stroke="#145c9e" stroke-width="2.5" marker-end="url(#b)"/>
+<path d="M555,181L555,235" fill="none" stroke="#087562" stroke-width="2.5" marker-end="url(#t)"/>
+<path d="M275,366L480,311" fill="none" stroke="#145c9e" stroke-width="2.5" marker-end="url(#b)"/>
+<path d="M455,311L247,366" fill="none" stroke="#087562" stroke-width="2.5" marker-end="url(#t)"/>
+<path d="M765,366L565,311" fill="none" stroke="#145c9e" stroke-width="2.5" marker-end="url(#b)"/>
+<path d="M590,311L793,366" fill="none" stroke="#087562" stroke-width="2.5" marker-end="url(#t)"/>
+<text x="280" y="209" font-size="19" font-weight="700" fill="#145c9e" text-anchor="start">上行 · 加本地贡献</text>
+<text x="573" y="209" font-size="19" font-weight="700" fill="#087562" text-anchor="start">下行 · 保存并转发</text>
+</g>
+</svg>

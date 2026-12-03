@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the two self-contained Chinese reading pages (stdlib only).
+"""Build the self-contained Chinese reading pages (stdlib only).
 
 Input: named Markdown chapters, editable SVGs, and function-logic.json.
 Output: named HTML pages and byte-identical legacy HTML aliases.
@@ -21,6 +21,8 @@ BRANCH = 'codex/nccl-2.12.12-full-source-walkthrough'
 REPO = 'https://github.com/maxiaoxuxu/nccl2.12.12.1'
 GUIDE = '01_通信原语与算法图解_离线版.html'
 SEARCH = '05_全部函数内部步骤_离线搜索.html'
+PROXY_CHAPTER = '14_Host代理_GPU数据传输与分片.md'
+PROXY_GUIDE = '14_Host代理_GPU数据传输与分片_离线版.html'
 CSS = '''
 *{box-sizing:border-box}body{margin:0;background:#f4f7fb;color:#172d43;font:17px/1.8 "Microsoft YaHei","Noto Sans SC",sans-serif}
 main{max-width:1160px;margin:auto;padding:28px}h1,h2,h3{line-height:1.45;color:#123b60;overflow-wrap:anywhere}
@@ -265,6 +267,20 @@ def build_guide():
     return page('NCCL 2.12.12 通信原语与算法图解 V3.3.1（离线单文件）', result, scripts)
 
 
+def build_proxy_guide():
+    images = {
+        path.stem: 'data:image/svg+xml;base64,' + base64.b64encode(path.read_bytes()).decode('ascii')
+        for path in sorted((DOC / 'proxy-data-diagrams').glob('*.svg'))
+    }
+    body, headings = markdown((DOC / PROXY_CHAPTER).read_text(encoding='utf-8'), images, 'proxy')
+    toc = ''.join(f'<li><a href="#{ident}">{html.escape(title)}</a></li>'
+                  for level, ident, title in headings if level == 2)
+    nav = ('<nav aria-label="章节目录"><strong>章节目录</strong>'
+           '<p>正文和图可以离线阅读。源码链接打开 GitHub 对应行。</p>'
+           f'<ul>{toc}</ul></nav>')
+    return page('NCCL 2.12.12 Host Proxy 与 GPU 数据传输及分片', nav + body)
+
+
 def build_search():
     logic = json.loads((DOC/'function-logic.json').read_text(encoding='utf-8'))
     bodies = {}
@@ -291,6 +307,8 @@ def main():
         for name in names:
             (DOC/name).write_text(content, encoding='utf-8')
         print(f'Built {names[0]} ({len(content.encode("utf-8")):,} bytes); legacy alias identical')
+    (DOC / PROXY_GUIDE).write_text(build_proxy_guide(), encoding='utf-8')
+    print(f'Built {PROXY_GUIDE}')
 
 
 if __name__ == '__main__':

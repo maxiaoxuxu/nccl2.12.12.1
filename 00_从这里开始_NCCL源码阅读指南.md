@@ -2,6 +2,8 @@
 
 版本：V3.3.2（2026-11-01），标记 `NCCL-BEGINNER-ANNOTATED-V3`。分析分支：`codex/nccl-2.12.12-full-source-walkthrough`；源码基线：`04832308d0885226169b9376c1ba4f17b0cb6484`。
 
+**想跟踪 Host Proxy 怎样让两端 GPU 传数据、Ring/Tree/CollNet 怎么切分，请先看 [14 Host 代理、GPU 数据传输与分片](docs/zh_CN/14_Host代理_GPU数据传输与分片.md)。也可以单独下载 [离线图解](docs/zh_CN/14_Host代理_GPU数据传输与分片_离线版.html)。**
+
 ## 下载后先打开哪一个
 
 | 文件 | 用途 | 下载方式 |
@@ -36,6 +38,7 @@ GitHub不会直接运行仓库中的HTML：打开文件页面，使用 Download 
 | 11 | [源码注释与图示对照](docs/zh_CN/11_源码注释与图示对照_离线版.html) | 在同一页阅读源码、注释、图示和分析 |
 | 12 | [使用方法与编号说明](docs/zh_CN/12_使用方法与编号说明.md) | 第一次怎么打开、具体操作、注释编号与图示符号解释、常见问题 |
 | 13 | [Source Insight与VS Code源码图示跳转](docs/zh_CN/13_SourceInsight与VSCode_源码图示跳转.md) | 项目任务、自定义命令、可选快捷键、当前文件/行号定位与排错 |
+| 14 | [Host 代理、GPU 数据传输与分片](docs/zh_CN/14_Host代理_GPU数据传输与分片.md) | 双端收发时序、三协议等待条件、不同算法的地址与步数计算 |
 
 `docs/zh_CN/logic/`保存按源文件展开的步骤；`visuals/`保存可单独编辑的SVG与逐轮数据模型。`annotation-coverage.json`是注释符号清单，`source-checksums.json`用于验证原始源码未变，`function-logic.json`是函数搜索页的生成输入。
 

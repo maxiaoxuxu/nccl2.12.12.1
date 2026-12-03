@@ -77,6 +77,16 @@ def main():
         del function['body']
     assert embedded == canonical
     assert len(ids) == len(canonical['functions']) == 1178
+    proxy = Page((DOC/'14_Host代理_GPU数据传输与分片_离线版.html').read_text(encoding='utf-8'))
+    proxy_svgs = {path.read_bytes() for path in (DOC/'proxy-data-diagrams').glob('*.svg')}
+    assert proxy_svgs
+    decoded_images = set()
+    for uri in proxy.images:
+        assert uri.startswith('data:image/svg+xml;base64,')
+        data = base64.b64decode(uri.partition(',')[2], validate=True)
+        ET.fromstring(data)
+        decoded_images.add(data)
+    assert len(proxy.images) == len(proxy_svgs) and decoded_images == proxy_svgs
     # Check both canonical chapters and legacy link stubs. Ignore fenced code,
     # where examples can intentionally contain Markdown-like strings.
     links = 0
@@ -89,16 +99,19 @@ def main():
             raw, _, fragment = unquote(href).partition('#')
             target = (path.parent/raw).resolve() if raw else path
             assert target.exists(), (path.relative_to(ROOT), href)
-            if fragment.startswith('L') and fragment[1:].isdigit():
-                line = int(fragment[1:])
+            line_anchor = re.fullmatch(r'L(\d+)(?:-L(\d+))?', fragment)
+            if line_anchor:
+                line = int(line_anchor[1])
+                end_line = int(line_anchor[2] or line_anchor[1])
                 rows = target.read_text(encoding='utf-8').splitlines()
-                assert 1 <= line <= len(rows), (path, href)
+                assert 1 <= line <= end_line <= len(rows), (path, href)
                 if re.fullmatch(r'[FT]\d+', match[1]):
                     assert match[1] in rows[line-1], ('Stale symbol anchor', path, href, match[1])
             if re.fullmatch(r'f\d+', fragment):
                 assert f'id="{fragment}"' in target.read_text(encoding='utf-8'), (path, href)
             links += 1
     print(f'PASS: {len(svgs)} embedded SVG assets; {len(guide.images)} static images; 1178 embedded complete function bodies; legacy HTML aliases identical; {links} local links')
+    print(f'PASS: {len(proxy_svgs)} self-contained Host Proxy and GPU data diagrams')
     print('No external runtime resources. Run browser regression for actual file:// interactions.')
 
 

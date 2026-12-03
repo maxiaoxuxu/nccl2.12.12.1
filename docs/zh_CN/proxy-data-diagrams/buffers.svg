@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 420" role="img" aria-labelledby="title desc">
+<title id="title">跨机 NET/IB 的数据经过哪些缓冲</title><desc id="desc">绿线跟着 payload 走，蓝色虚线表示 CPU 提交网络请求。</desc>
+<defs><marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#145c9e"/></marker><marker id="t" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#087562"/></marker><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#8b4c09"/></marker><marker id="g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#435a72"/></marker></defs>
+<g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+<rect width="1040" height="420" fill="#fff"/>
+<text x="32" y="46" font-size="30" font-weight="700" fill="#122740" text-anchor="start">跨机 NET/IB 的数据经过哪些缓冲</text>
+<text x="32" y="78" font-size="18" font-weight="500" fill="#435a72" text-anchor="start">绿线跟着 payload 走，蓝色虚线表示 CPU 提交网络请求。</text>
+<rect x="85" y="103" width="340" height="75" rx="11" fill="#eaf3ff" stroke="#8ab6e3" stroke-width="1.5"/>
+<text x="255.0" y="133.0" font-size="22" font-weight="700" fill="#145c9e" text-anchor="middle">发送 Proxy · Isend</text>
+<text x="255.0" y="160.0" font-size="19" font-weight="500" fill="#122740" text-anchor="middle">提交发送请求，查询完成</text>
+<rect x="615" y="103" width="340" height="75" rx="11" fill="#eaf3ff" stroke="#8ab6e3" stroke-width="1.5"/>
+<text x="785.0" y="133.0" font-size="22" font-weight="700" fill="#145c9e" text-anchor="middle">接收 Proxy · Irecv</text>
+<text x="785.0" y="160.0" font-size="19" font-weight="500" fill="#122740" text-anchor="middle">提供接收地址，查询完成</text>
+<path d="M255,179L255,204L455,204L455,227" fill="none" stroke="#145c9e" stroke-width="2.5" marker-end="url(#b)" stroke-dasharray="7 5"/>
+<path d="M785,179L785,204L585,204L585,227" fill="none" stroke="#145c9e" stroke-width="2.5" marker-end="url(#b)" stroke-dasharray="7 5"/>
+<rect x="25" y="230" width="160" height="77" rx="11" fill="#f3f6fa" stroke="#afbed0" stroke-width="1.5"/>
+<text x="105.0" y="263.0" font-size="18" font-weight="700" fill="#435a72" text-anchor="middle">发送 GPU</text>
+<text x="105.0" y="286.0" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">用户 sendbuff</text>
+<rect x="220" y="230" width="163" height="77" rx="11" fill="#e8f7f1" stroke="#77bfac" stroke-width="1.5"/>
+<text x="301.5" y="263.0" font-size="18" font-weight="700" fill="#087562" text-anchor="middle">A 协议缓冲</text>
+<text x="301.5" y="286.0" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">host 或 GPU</text>
+<rect x="421" y="230" width="198" height="77" rx="11" fill="#e8f7f1" stroke="#77bfac" stroke-width="1.5"/>
+<text x="520.0" y="263.0" font-size="18" font-weight="700" fill="#087562" text-anchor="middle">两端 IB NIC</text>
+<text x="520.0" y="286.0" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">DMA 读 → 写</text>
+<rect x="657" y="230" width="163" height="77" rx="11" fill="#e8f7f1" stroke="#77bfac" stroke-width="1.5"/>
+<text x="738.5" y="263.0" font-size="18" font-weight="700" fill="#087562" text-anchor="middle">B 协议缓冲</text>
+<text x="738.5" y="286.0" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">host 或 GPU</text>
+<rect x="855" y="230" width="160" height="77" rx="11" fill="#f3f6fa" stroke="#afbed0" stroke-width="1.5"/>
+<text x="935.0" y="263.0" font-size="18" font-weight="700" fill="#435a72" text-anchor="middle">接收 GPU</text>
+<text x="935.0" y="286.0" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">用户 recvbuff</text>
+<path d="M188,268L216,268" fill="none" stroke="#087562" stroke-width="2.5" marker-end="url(#t)"/>
+<path d="M386,268L417,268" fill="none" stroke="#087562" stroke-width="2.5" marker-end="url(#t)"/>
+<path d="M622,268L653,268" fill="none" stroke="#087562" stroke-width="2.5" marker-end="url(#t)"/>
+<path d="M823,268L851,268" fill="none" stroke="#087562" stroke-width="2.5" marker-end="url(#t)"/>
+<text x="33" y="352" font-size="20" font-weight="500" fill="#122740" text-anchor="start">GPU 原语负责在用户张量与协议缓冲之间复制、归约或继续转发。</text>
+<text x="33" y="383" font-size="18" font-weight="500" fill="#435a72" text-anchor="start">专用 NET 发送端的 LL 缓冲在 host memory，接收端的缓冲位置独立判断。</text>
+</g>
+</svg>
