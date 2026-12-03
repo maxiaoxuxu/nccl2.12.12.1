@@ -57924,12 +57924,12 @@
     "01-submit": {
       "id": "01-submit",
       "file": "docs/zh_CN/visuals/01-submit.svg",
-      "title": "普通非 Group / 非 Graph 提交：HostSetup 先发布 Proxy"
+      "title": "普通 NET（非 Group、非 Graph）：先发布代理任务，再发射 GPU"
     },
     "02-split-layers": {
       "id": "02-split-layers",
       "file": "docs/zh_CN/visuals/02-split-layers.svg",
-      "title": "同一消息的三层划分：地址范围、原语片段、循环进度"
+      "title": "Ring AllReduce + Simple：从张量到连接槽"
     },
     "03-layout": {
       "id": "03-layout",
@@ -57939,7 +57939,7 @@
     "04-tail": {
       "id": "04-tail",
       "file": "docs/zh_CN/visuals/04-tail.svg",
-      "title": "尾块：容量对齐为 128 元素，但最后一块只有 104 个有效元素"
+      "title": "Ring AllReduce + Simple 教学尾块：块长 128，最后一块有效 104"
     },
     "05-send": {
       "id": "05-send",
@@ -58165,7 +58165,7 @@
       "lines": 140
     },
     "src/bootstrap.cc": {
-      "sha256": "43d4fa8cccc9d9805f762e38afb3d103e12485b9987e4a51a4ea7dc7a4c92000",
+      "sha256": "f8da80662a7ef4388f2a061bf6e7d54c4c20efdcd270932ee6f48d647dc09d2c",
       "lines": 1364
     },
     "src/channel.cc": {
@@ -58213,7 +58213,7 @@
       "lines": 278
     },
     "src/collectives/device/common.h": {
-      "sha256": "976791f545954aa07415dcc8a15b36dbbd68d0b977c8a8b3f6e42e9e75e1dbfd",
+      "sha256": "2f3a858d93b3d266137f6bfd322777e4bf569669b3810e5a1e3a3b93f76e9855",
       "lines": 819
     },
     "src/collectives/device/common_kernel.h": {
@@ -58553,7 +58553,7 @@
       "lines": 363
     },
     "src/init.cc": {
-      "sha256": "146b5b1053c877e259f05e7c515f3a110143484819649c869e5eb5ebee3251f5",
+      "sha256": "56c8cf370a48471631eb620b2fd80133be3a684203848c3cf9558b969cf490c0",
       "lines": 2996
     },
     "src/misc/argcheck.cc": {
@@ -58609,7 +58609,7 @@
       "lines": 970
     },
     "src/transport/coll_net.cc": {
-      "sha256": "2f2a655bc7e63094a3ba50df3658e187c39d909fe0053d7afae4ee56f57520d4",
+      "sha256": "186cfdc8bd0dec4bc6f5dd04a48f45f3c58b8c2429d328e8e906fbeb39a8a16d",
       "lines": 2534
     },
     "src/transport/net.cc": {

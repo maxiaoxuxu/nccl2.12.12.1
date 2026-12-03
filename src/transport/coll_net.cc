@@ -2023,9 +2023,9 @@ static ncclResult_t sendProxyProgress(struct ncclComm* comm, struct ncclProxyArg
         int sharedBuffSlot = sub->transmitted%NCCL_STEPS;
         if (reqFifo[group][buffSlot].recvBuff != NULL) {
 /* 中文逐项-变量 V3897：totalSize
- * totalSize（int；函数 sendProxyProgress 内）：排队有效数据规模统计，供负载平衡或聚合选型使用。
+ * totalSize（int；函数 sendProxyProgress 内）：本次插件集合归约的组批长度，单位字节，按本组子项数乘每子项固定块长计。
  * 初值/来源 totalSize = (s-group*COLLNET_GROUP_NSUBS+1) *
- * args->sharedSize[sharedBuffSlot]；由已有上下文/数组成员读取或定位本轮对象，复用的是该字段引用/值。
+ * args->sharedSize[sharedBuffSlot]；该字段前面取 args->chunkSize。GPU 的 sizesFifo[buffSlot] 在本路径用于判断数据是否已登记。
  */
           int totalSize = (s-group*COLLNET_GROUP_NSUBS+1) * args->sharedSize[sharedBuffSlot];
 /* 中文逐项-变量 V3898：count

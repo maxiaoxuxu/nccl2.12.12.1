@@ -11,7 +11,8 @@
 ```text
 ncclCommInitRank
   ncclCommInitRankDev
-    ncclInit
+    若设置 NCCL_COMM_ID 且当前 rank 为 0：bootstrapCreateRoot
+    ncclInit（首次进入时调用 ncclNetInit）
     初始化 CUDA runtime / 参数检查
     ncclCommInitRankSync
       commAlloc
@@ -25,19 +26,32 @@ ncclCommInitRank
 
 ## 2. unique ID 与 bootstrap 为什么先于 RDMA
 
-见 [bootstrap.cc](../../src/bootstrap.cc)。
+RDMA 建链前，两端要先交换地址和连接句柄。Bootstrap 用 TCP socket 完成初次会合和元数据交换。通常应用先调用 `ncclGetUniqueId`，分发返回的同一份 ID，各 rank 再调用 `ncclCommInitRank`。
 
-RDMA 建链也需要先知道对端 QPN、地址与相关参数；在这些连接尚未建立前，必须先有一条能交换元数据的基础通路。
+`ncclGetUniqueId` 先调用 `ncclInit`。首次初始化时，`ncclInit → ncclNetInit → bootstrapNetInit` 选出本进程用于 bootstrap 的网卡及本地地址。然后 `ncclGetUniqueId` 调用 `bootstrapGetUniqueId`。是否设置 `NCCL_COMM_ID` 决定地址来自哪里、什么时候开始监听。
 
-1. `ncclGetUniqueId` 获取用于 bootstrap 的 ID。
-2. 应用把同一个 ID 分发给通信组中的 rank。
-3. `bootstrapInit` 通过 root 联系各 rank，建立初始化 socket 通道。
-4. 后续通过 bootstrap AllGather 和点对点 send/recv 交换设备属性、图结果与 transport 连接句柄。
-5. 数据 transport 建好后，用户 collective 走对应 GPU/网络数据通路。
+```mermaid
+flowchart TD
+  A["bootstrapGetUniqueId 生成 ID"] --> B{"已设置 NCCL_COMM_ID？"}
+  B -->|未设置| C["取本地网卡地址，创建 root 并开始监听"]
+  B -->|已设置| D["把配置的会合地址写进 ID"]
+  C --> E["应用分发 ID"]
+  D --> E
+  E --> F{"各 rank 调用 ncclCommInitRank"}
+  F -->|已配置地址且当前为 rank 0| G["按传入的 ID 创建 root"]
+  F -->|其余调用| H["使用 ID 内的 root 地址"]
+  G --> H
+  H --> I["bootstrapInit 联系 root，建立初始化通信环"]
+```
 
-这里的 bootstrap AllGather 是 CPU 初始化元数据交换，与公开 `ncclAllGather` 的 GPU 数据操作不同。不能从初始化时出现 AllGather 推断模型正在执行一次专家通信。
+| 情况 | `bootstrapNetIfAddr` 从哪里来 | 谁创建 root、其他 rank 怎样找到它 |
+| --- | --- | --- |
+| 未设置 `NCCL_COMM_ID` | `bootstrapNetInit` 调 `ncclFindInterfaces`。显式设置有效的 `NCCL_SOCKET_IFNAME` 时按它筛选。自动查找顺序为 `ib` 前缀、其他非 `docker`/非 `lo` 接口、`docker`、`lo`。这条分支也读取 `NCCL_SOCKET_FAMILY` | 调用 `ncclGetUniqueId` 的进程已经启动 root，通常由应用选该进程。监听端口由系统分配，实际监听地址写回 ID。其他 rank 从应用分发的 ID 读取地址 |
+| 已设置 `NCCL_COMM_ID` | `bootstrapNetInit` 将配置地址解析到局部变量 `remoteAddr`，直接找同一子网的本地接口，把选中的本地地址写入 `bootstrapNetIfAddr`。匹配按地址族和接口子网进行 | 生成 ID 时只写预设会合地址。`ncclCommInitRankDev` 中满足 `env && myrank == 0` 的调用以传入的 `commId` 创建 root。各 rank 连接 ID 里的地址 |
 
-unique ID 也不是硬件 QP 的标识；一组 rank 使用同一个 unique ID 后，可以建立许多 channel、peer 及底层连接。
+`remoteAddr` 只在有环境变量的分支内声明和使用。`ncclFindInterfaces` 自己也有在某些调用场景下利用 `NCCL_COMM_ID` 提示的逻辑，但设置地址时 bootstrap 入口直接走同子网分支。建好 bootstrap 环以后，初始化还用 CPU 端的 bootstrap AllGather 和点对点消息交换设备、图和连接数据。公开的 `ncclAllGather` 则处理用户张量，底层数据连接另行建立。
+
+[初始化与公开 ID 入口](../../src/init.cc#L183-L247) · [网络初始化](../../src/net.cc#L517-L529) · [网卡选择](../../src/bootstrap.cc#L85-L122) · [接口筛选](../../src/misc/socket.cc#L846-L906) · [创建 root 与生成 ID](../../src/bootstrap.cc#L468-L552) · [环境变量分支的 rank 0](../../src/init.cc#L2489-L2519)。
 
 ## 3. commAlloc 分配什么
 
@@ -188,7 +202,7 @@ time = latency * latencyCount + nBytes / (1000 * bandwidth)
 | chunk | 算法层分块，可跨 chunkSteps 个 step |
 | loop | 覆盖一批 channel/rank 分块的一轮算法处理 |
 
-本版本 `NCCL_STEPS=8`。在主机侧，基础 stepSize 为协议缓冲大小除以 8。LL/LL128 因为携带 flag，有效数据大小还要打折；不能直接按原始 buffer 字节数估算有效 payload。
+本版本 `NCCL_STEPS=8`。在主机侧，基础 `stepSize` 为协议缓冲大小除以 8。Simple 的默认缓冲受主机 CPU 架构影响，见 [协议缓冲默认值与覆盖方式](14_Host代理_GPU数据传输与分片.md#5-proxy-怎样拿到发送长度并发给网络)。LL/LL128 因为携带 flag，有效数据大小还要打折；不能直接按原始 buffer 字节数估算有效 payload。
 
 对 Ring：
 

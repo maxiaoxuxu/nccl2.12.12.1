@@ -56,7 +56,7 @@ GitHub不会直接运行仓库中的HTML：打开文件页面，使用 Download 
 
 ## 推荐阅读顺序
 
-先看01的输入输出、分片和原语，再看02的跨rank流程。随后从 `src/collectives/*.cc` 跟到 `misc/argcheck.cc → enqueue.cc → group.cc → collectives/device/`。回看 `init.cc → graph/` 理解channel的来源，最后阅读 `proxy.cc → transport/net.cc → net_ib.cc`。
+先读第 14 章的同一份数据怎么分轮、分块、写进缓冲。再读第 01 章的原语和第 02 章的跨 rank 执行。想追通道和工作项从哪里来，看第 03 章的初始化、拓扑与提交。想追网络请求和资源，看第 04 章的 Proxy 与 RDMA。
 
 ## 下载后自检
 

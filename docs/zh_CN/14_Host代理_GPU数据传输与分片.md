@@ -6,7 +6,7 @@
 
 ## 1. 从整段输入看到每块、每片
 
-每个 rank 输入 **4,197,804 个 float（16,791,216 字节）**。设有 4 个 rank、2 个通道，使用非 ARM 默认的 4 MiB Simple 协议缓冲和 288 个设备线程。图中的区间 [0, 262,144) 从第 0 个元素起取 262,144 个元素，右边界留给下一段。
+每个 rank 输入 **4,197,804 个 float（16,791,216 字节）**。设有 4 个 rank、2 个通道，使用 x86-64 主机上默认的 4 MiB Simple 协议缓冲和 288 个设备线程。图中的区间 [0, 262,144) 从第 0 个元素起取 262,144 个元素，右边界留给下一段。
 
 ![Ring Simple 的首轮八块、首块两片与尾块有效区间](proxy-data-diagrams/data-ring-simple.svg)
 
@@ -197,10 +197,14 @@ CollNet 接收 Proxy 先在 `reqFifo` 登记返回结果的地址。发送 Proxy
 
 普通 NET 的发送 Proxy 从连接槽位取登记字节数，按协议判断就绪，再尝试提交给后端。下表把协议缓冲的物理大小与真正容纳的输入数据分开。LL 和 LL128 在缓冲里还要给标记留空间。CollNet 的 Simple 路径在第 4 节另有图示。
 
+**ARM 指主机 CPU 架构。** 例如 NVIDIA Grace 是 ARM64 主机 CPU，常见的 Intel Xeon 和 AMD EPYC 服务器使用 x86-64 主机 CPU。GPU 型号和 GPU 的 CUDA 计算能力另外判断。这版 NCCL 的 `computeBuffSizes` 通过 `ncclTopoCpuType` 读取拓扑里的 CPU 类型。类型为 `NCCL_TOPO_CPU_ARCH_ARM` 时，Simple 默认缓冲为 1 MiB，其余类型走 4 MiB 的默认分支。`NCCL_BUFFSIZE` 可以覆盖 Simple 的默认值。这个分支只修改 Simple 的默认值，LL 和 LL128 的默认值各自独立。
+
+因此，一个 Simple 缓冲按 8 个物理槽计算时，x86-64 默认每槽 512 KiB，ARM64 默认每槽 128 KiB。第 1 节按 x86-64 默认值演算。连接最终使用哪块内存、是否共享缓冲，还要看 transport 的分支。[默认值与环境变量](../../src/init.cc#L1053-L1145) · [从拓扑取 CPU 类型](../../src/graph/topo.cc#L2177-L2182) · [XML 的 CPU 架构名称映射](../../src/graph/topo.cc#L1342-L1345)。
+
 | 项目 | Simple | LL | LL128 |
 | --- | --- | --- | --- |
-| 默认单连接协议缓冲 | 非 ARM 4 MiB，ARM 1 MiB | 512 KiB | 4,800 KiB |
-| 一物理 step 的容量 | 非 ARM 512 KiB，ARM 128 KiB | 64 KiB | 600 KiB |
+| 默认协议缓冲容量（用于计算槽大小） | 非 ARM 主机 4 MiB，ARM64 主机 1 MiB | 512 KiB | 4,800 KiB |
+| 一物理 step 的容量 | 非 ARM 主机 512 KiB，ARM64 主机 128 KiB | 64 KiB | 600 KiB |
 | 一 step 的用户 payload 容量 | 与物理容量相同 | 32 KiB | 562.5 KiB |
 | 缓冲内容 | 连续用户数据 | 每 16 B 是 `data1, flag1, data2, flag2`，每项 4 B | 每 128 B 行有 15 个 64-bit 数据字和 1 个 64-bit flag |
 | 发送 Proxy 看什么 | `size != -1` 且 `tail > base+transmitted` | `size != -1` 且扫描涉及的行，两个 flag 都须等于 `NCCL_LL_FLAG(base+transmitted+1)`。此分支不要求 tail | `size != -1` 且 tail 已推进；发送缓冲在 host 时再检查每行末 flag 等于 `base+transmitted+1`。GDR 时 Proxy 省去该 CPU 扫描 |
@@ -291,7 +295,7 @@ AllGather 和 ReduceScatter 的设备循环都以**一个用户段**为范围，
 
 | 旧图或术语 | 读图时应对应到的源码行为 |
 | --- | --- |
-| [通信原语图解里的 16 KiB 案例](01_通信原语与算法图解.md) | 教学时主动缩小了 Simple 缓冲，并选了 96 个线程。本页按 4 MiB 和 288 线程算，所以两页的槽容量、块长与尾轮对齐数不同 |
+| [通信原语图解里的 16 KiB 案例](01_通信原语与算法图解.md) | 教学时主动缩小了 Simple 缓冲，并选了 96 个线程。本页用 x86-64 主机默认的 4 MiB 和 288 线程演算，所以两页的槽容量、块长与尾轮对齐数不同 |
 | [五类 Ring 集合通信的流程图](02_Ring五类集合通信_源码精读.md) | 图限定 Ring AllReduce + Simple。该路径在 GPU 上计算每轮的实际块长。部分其他 Ring 集合通信的 LL 路径读取 `lastChunkSize`，Tree 的 Simple/LL128 和 CollNet Simple 用它确定基准块长 |
 | [Host 提交与 GPU 取 FIFO](03_初始化_Channel生成与Kernel执行.md) | `blockIdx.x` 选实际 channel；设备工作项的 `args->bid` 决定用户张量分块。队列记录已被读入 GPU 后，仍要执行该工作项 |
 | [Proxy 与 RDMA](04_Proxy_RDMA与QP_MR资源核算.md) | 普通 NET 使用 `sizesFifo` 记录的请求长度。CollNet 用固定块长按组提交。IB QP 在 NET 请求内再按字节切分 |

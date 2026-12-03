@@ -93,7 +93,7 @@ ncclResult_t bootstrapNetInit() {
       char* env = getenv("NCCL_COMM_ID");
       if (env) {
 /* 中文逐项-变量 V0008：remoteAddr
- * remoteAddr（union ncclSocketAddress；函数 bootstrapNetInit 内）：当前声明类型的值；下面列出它的确定来源或首个使用点，避免仅凭缩写推断用途。
+ * remoteAddr（union ncclSocketAddress；函数 bootstrapNetInit 内）：NCCL_COMM_ID 中的 root 会合地址，作为筛选同子网本地网卡的参照。未设置该环境变量时不进入本局部作用域。
  * 此处未显式给初值；后续首个文本使用点：if (ncclGetSocketAddrFromString(&remoteAddr, env) != ncclSuccess) {。若由输出参数填入，必须先检查填充调用成功再读值。
  */
         union ncclSocketAddress remoteAddr;
@@ -476,7 +476,7 @@ ncclResult_t bootstrapCreateRoot(ncclUniqueId* id, bool idFromEnv) {
   NCCLCHECK(ncclSocketListen(listenSock));
   memcpy(id, &listenSock->addr, sizeof(union ncclSocketAddress));
 /* 中文逐项-变量 V0029：thread
- * thread（pthread_t；函数 bootstrapCreateRoot 内）：后台线程句柄和其任务/停止状态，资源回收前需要停止并join。
+ * thread（pthread_t；函数 bootstrapCreateRoot 内）：bootstrapRoot 线程句柄。创建后立即 pthread_detach，由线程自行退出并回收线程资源。
  * 此处未显式给初值；后续首个文本使用点：pthread_create(&thread, NULL, bootstrapRoot, (void*)listenSock);。若由输出参数填入，必须先检查填充调用成功再读值。
  */
   pthread_t thread;
@@ -527,7 +527,7 @@ ncclResult_t bootstrapGetUniqueId(ncclUniqueId* id) {
   static_assert(sizeof(union ncclSocketAddress) < sizeof(ncclUniqueId), "NetId does not fit inside ncclUniqueId");
   memset(id, 0, sizeof(ncclUniqueId));
 /* 中文逐项-变量 V0030：connectAddr
- * connectAddr（union ncclSocketAddress；函数 bootstrapGetUniqueId 内）：非阻塞网络建链目标地址，重试仍沿用同一连接状态。
+ * connectAddr（union ncclSocketAddress；函数 bootstrapGetUniqueId 内）：直接指向 ID 的地址字段，解析 NCCL_COMM_ID 时把会合地址写入该字段。
  * 初值/来源 connectAddr = (union ncclSocketAddress*) id；按该式计算本轮范围/数量/位置；乘除和取整顺序会影响尾块与数组边界。
  */
   union ncclSocketAddress* connectAddr = (union ncclSocketAddress*) id;

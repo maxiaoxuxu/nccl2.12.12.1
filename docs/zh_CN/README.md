@@ -4,9 +4,9 @@
 
 讲解以源码内的“中文逐项”及“中文精读/中文导读”注释为主体。每个清单符号对应源码内说明，详见[根目录阅读入口](../../START_HERE_ZH.md)和[完整函数/类型索引](07_函数与类型定义索引.md)。建议从 [源码注释阅读入口](06_按问题查找源码.md) 开始，按问题定位到具体代码；其中包含各 API 的布局示例、分片公式、线程角色和调用衔接。
 
-另有三份相互关联的说明：
+按你要追踪的阶段选择对应章节。
 
-- 本页：整体架构、数据结构、源码目录与阅读方法。
+- [Host 提交、GPU 切分与 Proxy 传输](14_Host代理_GPU数据传输与分片.md) 用同一份输入追踪地址、数据片、槽位和网络请求。
 - [初始化、调度与 GPU 执行](03_初始化_Channel生成与Kernel执行.md)：从公开 API 追踪到设备原语，包含 Ring 实例和 P2P 调度。
 - [Proxy、IB 与 QP/MR 资源](04_Proxy_RDMA与QP_MR资源核算.md)：解释网络状态机、连接复用、注册缓存、GDR flush、SRQ 和资源核算。
 
@@ -22,18 +22,18 @@
 4. 让 GPU 执行数据复制及归约。
 5. 跨机时让 CPU Proxy 适时提交网络请求、检查完成并协调缓冲区复用。
 
-下面两条运行分支必须理解同一协议与进度，否则 GPU 可能一直等待 Proxy，或 Proxy 一直等待 GPU：
+下图以使用普通 NET 的跨机操作为例。GPU 和 Proxy 通过同一个连接的协议缓冲及进度信息交接。
 
 ```mermaid
 flowchart TD
   A["公开 API / ncclInfo"] --> B["主机调度与分片"]
   B --> C["ncclWork / channel FIFO"]
-  B --> D["ncclProxyOp"]
+  B -->|"连接需要 Proxy 推进"| D["ncclProxyOp"]
   C --> E["GPU kernel / 原语"]
   D --> F["CPU Proxy / NET 后端"]
   E <--> G["数据缓冲与进度字段"]
   F <--> G
-  F --> H["NIC / 远端连接"]
+  F -->|"提交请求"| H["NIC / 远端连接"]
 ```
 
 同机 P2P 路径可以由 GPU 直接访问对端 GPU 映射，不需要每个数据块都通过 CPU 网络推进。跨机内置 IB 路径即使开启 GDR，仍然由 CPU Proxy 提交 verbs 操作；GDR 解决的是 NIC 访问 GPU 内存的问题。

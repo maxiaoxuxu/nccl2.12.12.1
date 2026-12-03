@@ -537,7 +537,7 @@ __device__ void ncclKernel(struct ncclDevComm* comm, ncclWorkElem first)  {
  */
   int nthreads = blockDim.x;
 /* 中文逐项-变量 V0286：bid
- * bid（int；函数 ncclKernel 内）：当前任务内部的 channel 分片编号，参与张量地址计算；不是网卡或全局 rank 编号。
+ * bid（int；函数 ncclKernel 内）：由 blockIdx.x 得到，用于选择设备通信器中实际执行的 channel。算法的用户张量分块由工作项字段 args->bid 决定。
  * 初值/来源 bid = blockIdx.x；由已有上下文/数组成员读取或定位本轮对象，复用的是该字段引用/值。
  */
   int bid = blockIdx.x;

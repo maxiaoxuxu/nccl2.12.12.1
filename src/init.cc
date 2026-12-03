@@ -1110,7 +1110,7 @@ NCCL_PARAM(Ll128BuffSize, "LL128_BUFFSIZE", -2);
  */
 static ncclResult_t computeBuffSizes(struct ncclComm* comm) {
 /* 中文逐项-变量 V3247：cpuArch、cpuVendor、cpuModel
- * cpuArch（int；函数 computeBuffSizes 内）：当前声明类型的值；下面列出它的确定来源或首个使用点，避免仅凭缩写推断用途。
+ * cpuArch（int；函数 computeBuffSizes 内）：NCCL 拓扑的主机 CPU 架构。ARM 分支改变 Simple 的默认缓冲容量，NCCL_BUFFSIZE 可以覆盖。
  * 此处未显式给初值；后续首个文本使用点：NCCLCHECK(ncclTopoCpuType(comm->topo, &cpuArch, &cpuVendor,
  * &cpuModel));。若由输出参数填入，必须先检查填充调用成功再读值。
  * cpuVendor（int；函数 computeBuffSizes 内）：当前声明类型的值；下面列出它的确定来源或首个使用点，避免仅凭缩写推断用途。

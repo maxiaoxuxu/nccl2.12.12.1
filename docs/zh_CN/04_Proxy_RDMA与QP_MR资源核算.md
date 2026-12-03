@@ -151,7 +151,7 @@ RC QP 本身有 SQ/RQ，可以双向承载相关 verbs 操作；但 NCCL 这一�
 `NCCL_IB_QPS_PER_CONNECTION` 通过 `ncclParamIbQpsPerConn` 控制 send/recv 连接对象的 nqps，默认 1。
 
 - connect 和 accept 按 nqps 循环创建数据 QP。
-- MultiSend 按 nqps 把消息切分，分片按 128B 对齐。
+- `ncclIbMultiSend` 在一次 NET 发送请求内按 `nqps` 拆字节范围。每个 QP 的计划跨度向上对齐到 128 B，实际 WR 长度按各自剩余数据裁截。
 - 一个请求的完成计数与这些 QP 的事件相关。
 - CQ 容量也结合 nqps 配置。
 - 不在这个循环中为每个 QP 重复注册协议 payload buffer。
@@ -174,8 +174,8 @@ sequenceDiagram
   R->>R: 各数据 QP 预挂接收 WQE
   R->>S: RDMA_WRITE 公布 addr/rkey/tag
   S->>S: 匹配 tag 并收齐聚合请求
-  S->>R: RDMA_WRITE payload
-  S->>R: WRITE_WITH_IMM 通知
+  S->>R: 写入数据，末尾用 WRITE_WITH_IMM
+  Note over S,R: 有些请求用单独的零字节 WR 发通知
   R->>R: poll CQ / 必要时 flush
   R->>G: 发布可消费进度
 ```
