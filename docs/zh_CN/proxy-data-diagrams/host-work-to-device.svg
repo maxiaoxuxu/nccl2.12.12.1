@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1044" role="img" aria-labelledby="title summary">
+<title id="title">Host 提交任务字段，GPU 在哪里读到</title><desc id="summary">普通非 Group、非 CUDA Graph。以 Ring AllReduce + Simple 为例，应用提前准备 GPU 缓冲。</desc>
+<defs>
+<pattern id="out-of-range" patternUnits="userSpaceOnUse" width="8" height="8"><rect width="8" height="8" fill="#eef3f7"/><path d="M0 8L8 0" stroke="#a7b4c0" stroke-width="1.5"/></pattern>
+<marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L9 5 L0 10 z" fill="#155f9f"/></marker>
+</defs>
+<g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+<rect width="1200" height="1044" fill="#f0f5f9"/>
+<text x="33" y="51" font-size="34" fill="#172e45" font-weight="700" text-anchor="start">Host 提交任务字段，GPU 在哪里读到</text>
+<text x="34" y="83" font-size="18" fill="#3f586e" font-weight="400" text-anchor="start">普通非 Group、非 CUDA Graph。以 Ring AllReduce + Simple 为例，应用提前准备 GPU 缓冲。</text>
+<rect x="22" y="104" width="1156" height="407" rx="15" fill="#fff" stroke="#c8d8e4" stroke-width="1.4"/>
+<text x="44" y="137" font-size="24" fill="#172e45" font-weight="700" text-anchor="start">应用参数怎样变成一个 GPU 工作项</text>
+<text x="45" y="164" font-size="17" fill="#3f586e" font-weight="400" text-anchor="start">ncclSetupCollKernel 把 eqElem-&gt;work.elems 交给 computeColl。它准备下面的字段。</text>
+<rect x="46" y="178" width="310" height="34" rx="5" fill="#eef3f7" stroke="#c8d8e4" stroke-width="1.4"/>
+<text x="58" y="201" font-size="18" fill="#172e45" font-weight="700" text-anchor="start">Host 中的值</text>
+<rect x="390" y="178" width="351" height="34" rx="5" fill="#eef3f7" stroke="#c8d8e4" stroke-width="1.4"/>
+<text x="402" y="201" font-size="18" fill="#172e45" font-weight="700" text-anchor="start">写入 ncclWorkElem 的字段</text>
+<rect x="775" y="178" width="378" height="34" rx="5" fill="#eef3f7" stroke="#c8d8e4" stroke-width="1.4"/>
+<text x="787" y="201" font-size="18" fill="#172e45" font-weight="700" text-anchor="start">GPU 用字段做什么</text>
+<rect x="46" y="218" width="310" height="35" rx="4" fill="#eef3f7" stroke="#c8d8e4" stroke-width="1.4"/>
+<text x="56" y="242" font-size="17" fill="#172e45" font-weight="400" text-anchor="start">输入与输出指针 sendbuff、recvbuff</text>
+<rect x="390" y="218" width="351" height="35" rx="4" fill="#e0eefb" stroke="#c8d8e4" stroke-width="1.4"/>
+<text x="400" y="242" font-size="17" fill="#172e45" font-weight="400" text-anchor="start">work-&gt;sendbuff、work-&gt;recvbuff</text>
+<rect x="775" y="218" width="378" height="35" rx="4" fill="#e1f2ec" stroke="#c8d8e4" stroke-width="1.4"/>
+<text x="785" y="242" font-size="17" fill="#172e45" font-weight="400" text-anchor="start">args-&gt;sendbuff、args-&gt;recvbuff 定位张量</text>
+<polyline points="358,236 387,236" fill="none" stroke="#155f9f" stroke-width="1.8" marker-end="url(#arrow)"/>
+<polyline points="743,236 772,236" fill="none" stroke="#155f9f" stroke-width="1.8" marker-end="url(#arrow)"/>
+<rect x="46" y="259" width="310" height="35" rx="4" fill="#eef3f7" stroke="#c8d8e4" stroke-width="1.4"/>
+<text x="56" y="283" font-size="17" fill="#172e45" font-weight="400" text-anchor="start">ncclInfo 的 count = 4,197,804</text>
+<rect x="390" y="259" width="351" height="35" rx="4" fill="#e0eefb" stroke="#c8d8e4" stroke-width="1.4"/>
+<text x="400" y="283" font-size="17" fill="#172e45" font-weight="400" text-anchor="start">work-&gt;count</text>
+<rect x="775" y="259" width="378" height="35" rx="4" fill="#e1f2ec" stroke="#c8d8e4" stroke-width="1.4"/>
+<text x="785" y="283" font-size="17" fill="#172e45" font-weight="400" text-anchor="start">args-&gt;count 给设备循环和尾块裁切</text>
+<polyline points="358,277 387,277" fill="none" stroke="#155f9f" stroke-width="1.8" marker-end="url(#arrow)"/>
+<polyline points="743,277 772,277" fill="none" stroke="#155f9f" stroke-width="1.8" marker-end="url(#arrow)"/>
+<rect x="46" y="300" width="310" height="35" rx="4" fill="#eef3f7" stroke="#c8d8e4" stroke-width="1.4"/>
+<text x="56" y="324" font-size="17" fill="#172e45" font-weight="400" text-anchor="start">getAlgoInfo 选中 2 个通道</text>
+<rect x="390" y="300" width="351" height="35" rx="4" fill="#e0eefb" stroke="#c8d8e4" stroke-width="1.4"/>
+<text x="400" y="324" font-size="17" fill="#172e45" font-weight="400" text-anchor="start">work-&gt;nChannels</text>
+<rect x="775" y="300" width="378" height="35" rx="4" fill="#e1f2ec" stroke="#c8d8e4" stroke-width="1.4"/>
+<text x="785" y="324" font-size="17" fill="#172e45" font-weight="400" text-anchor="start">args-&gt;nChannels 参与计算 loopSize</text>
+<polyline points="358,318 387,318" fill="none" stroke="#155f9f" stroke-width="1.8" marker-end="url(#arrow)"/>
+<polyline points="743,318 772,318" fill="none" stroke="#155f9f" stroke-width="1.8" marker-end="url(#arrow)"/>
+<rect x="46" y="341" width="310" height="35" rx="4" fill="#eef3f7" stroke="#c8d8e4" stroke-width="1.4"/>
+<text x="56" y="365" font-size="17" fill="#172e45" font-weight="400" text-anchor="start">算法 Ring，协议 Simple 等</text>
+<rect x="390" y="341" width="351" height="35" rx="4" fill="#e0eefb" stroke="#c8d8e4" stroke-width="1.4"/>
+<text x="400" y="365" font-size="17" fill="#172e45" font-weight="400" text-anchor="start">work-&gt;header.funcIndex</text>
+<rect x="775" y="341" width="378" height="35" rx="4" fill="#e1f2ec" stroke="#c8d8e4" stroke-width="1.4"/>
+<text x="785" y="365" font-size="17" fill="#172e45" font-weight="400" text-anchor="start">ncclKernel 据此分派设备实现</text>
+<polyline points="358,359 387,359" fill="none" stroke="#155f9f" stroke-width="1.8" marker-end="url(#arrow)"/>
+<polyline points="743,359 772,359" fill="none" stroke="#155f9f" stroke-width="1.8" marker-end="url(#arrow)"/>
+<rect x="46" y="382" width="310" height="35" rx="4" fill="#eef3f7" stroke="#c8d8e4" stroke-width="1.4"/>
+<text x="56" y="406" font-size="17" fill="#172e45" font-weight="400" text-anchor="start">info-&gt;nThreads = 288</text>
+<rect x="390" y="382" width="351" height="35" rx="4" fill="#e0eefb" stroke="#c8d8e4" stroke-width="1.4"/>
+<text x="400" y="406" font-size="17" fill="#172e45" font-weight="400" text-anchor="start">work-&gt;header.nWarps = 9</text>
+<rect x="775" y="382" width="378" height="35" rx="4" fill="#e1f2ec" stroke="#c8d8e4" stroke-width="1.4"/>
+<text x="785" y="406" font-size="17" fill="#172e45" font-weight="400" text-anchor="start">设备算 nthreads = 9 × 32，用于块长对齐</text>
+<polyline points="358,400 387,400" fill="none" stroke="#155f9f" stroke-width="1.8" marker-end="url(#arrow)"/>
+<polyline points="743,400 772,400" fill="none" stroke="#155f9f" stroke-width="1.8" marker-end="url(#arrow)"/>
+<rect x="46" y="423" width="310" height="35" rx="4" fill="#eef3f7" stroke="#c8d8e4" stroke-width="1.4"/>
+<text x="56" y="447" font-size="17" fill="#172e45" font-weight="400" text-anchor="start">ncclEnqueueCollKernel 分配编号</text>
+<rect x="390" y="423" width="351" height="35" rx="4" fill="#e0eefb" stroke="#c8d8e4" stroke-width="1.4"/>
+<text x="400" y="447" font-size="17" fill="#172e45" font-weight="400" text-anchor="start">elem-&gt;bid 写入该通道工作项</text>
+<rect x="775" y="423" width="378" height="35" rx="4" fill="#e1f2ec" stroke="#c8d8e4" stroke-width="1.4"/>
+<text x="785" y="447" font-size="17" fill="#172e45" font-weight="400" text-anchor="start">args-&gt;bid 选择本通道负责的地址区间</text>
+<polyline points="358,441 387,441" fill="none" stroke="#155f9f" stroke-width="1.8" marker-end="url(#arrow)"/>
+<polyline points="743,441 772,441" fill="none" stroke="#155f9f" stroke-width="1.8" marker-end="url(#arrow)"/>
+<text x="48" y="486" font-size="17" fill="#3f586e" font-weight="400" text-anchor="start">ArgsCheck 另算 info-&gt;nBytes = 16,791,216 字节，Host 用它选型、估轮数和代理预算。</text>
+<rect x="22" y="531" width="1156" height="289" rx="15" fill="#fff" stroke="#c8d8e4" stroke-width="1.4"/>
+<text x="44" y="564" font-size="24" fill="#172e45" font-weight="700" text-anchor="start">Host 提交工作项后，设备入口从哪里取</text>
+<text x="45" y="591" font-size="17" fill="#3f586e" font-weight="400" text-anchor="start">Host 先完成通道工作队列准备并发布 Proxy 任务，随后发射 kernel。下面画 GPU 获取工作项的两条路径。</text>
+<rect x="46" y="619" width="542" height="104" rx="9" fill="#e0eefb" stroke="#155f9f" stroke-width="1.4"/>
+<text x="61" y="648" font-size="20" fill="#155f9f" font-weight="700" text-anchor="start">通道队列 · 普通工作项</text>
+<text x="61" y="675" font-size="17" fill="#172e45" font-weight="400" text-anchor="start">Host 写 channel-&gt;workFifo；GPU 用 blockIdx.x 选实际通道。</text>
+<text x="61" y="699" font-size="17" fill="#172e45" font-weight="400" text-anchor="start">ncclKernel 读对应 workFifoDev 槽到 ncclShmem.work。</text>
+<rect x="616" y="619" width="537" height="104" rx="9" fill="#e1f2ec" stroke="#196d5d" stroke-width="1.4"/>
+<text x="631" y="648" font-size="20" fill="#196d5d" font-weight="700" text-anchor="start">内联参数 · 通道 0 的首项满足条件时</text>
+<text x="631" y="675" font-size="17" fill="#172e45" font-weight="400" text-anchor="start">Host 将首项预先放入 comm-&gt;args 随 kernel 发射。</text>
+<text x="631" y="699" font-size="17" fill="#172e45" font-weight="400" text-anchor="start">ncclKernel 从参数 first 复制到 ncclShmem.work。</text>
+<polyline points="302,726 302,738 601,738 601,759" fill="none" stroke="#155f9f" stroke-width="1.8" marker-end="url(#arrow)"/>
+<polyline points="888,726 888,738 601,738" fill="none" stroke="#155f9f" stroke-width="1.8"/>
+<rect x="46" y="762" width="1107" height="37" rx="6" fill="#eef3f7" stroke="#c8d8e4" stroke-width="1.4"/>
+<text x="600" y="787" font-size="18" fill="#172e45" font-weight="700" text-anchor="middle">按 funcIndex 拣出对应实现，RunWork 把其中一个工作项交给 runRing 的 args 参数。</text>
+<rect x="22" y="839" width="1156" height="176" rx="15" fill="#fff" stroke="#c8d8e4" stroke-width="1.4"/>
+<text x="44" y="872" font-size="24" fill="#172e45" font-weight="700" text-anchor="start">GPU 同时使用初始化时准备的通信信息</text>
+<text x="45" y="899" font-size="17" fill="#3f586e" font-weight="400" text-anchor="start">devCommSetup 提前把设备通信器与通道信息放到 GPU。kernel 获取工作项的同时读这些信息。</text>
+<rect x="46" y="918" width="542" height="76" rx="9" fill="#eef3f7" stroke="#3f586e" stroke-width="1.4"/>
+<text x="61" y="947" font-size="20" fill="#3f586e" font-weight="700" text-anchor="start">设备通信器 ncclShmem.comm</text>
+<text x="61" y="974" font-size="16" fill="#172e45" font-weight="400" text-anchor="start">nRanks = 4、buffSizes[Simple] 用于算块长和循环跨度。</text>
+<rect x="616" y="918" width="537" height="76" rx="9" fill="#eef3f7" stroke="#3f586e" stroke-width="1.4"/>
+<text x="631" y="947" font-size="20" fill="#3f586e" font-weight="700" text-anchor="start">当前通道 ncclShmem.channel</text>
+<text x="631" y="974" font-size="16" fill="#172e45" font-weight="400" text-anchor="start">ring.index 选当前首发块号，ring.prev 和 ring.next 选邻居。</text>
+</g>
+</svg>

@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 790" role="img" aria-labelledby="title summary">
+<title id="title">GPU 把两个数据片写到哪两个缓冲位置</title><desc id="summary">普通 NET 的专用 Simple 缓冲。跟踪首轮第一个块，假设这一条发送连接从 step = 0 开始。</desc>
+<defs>
+<pattern id="out-of-range" patternUnits="userSpaceOnUse" width="8" height="8"><rect width="8" height="8" fill="#eef3f7"/><path d="M0 8L8 0" stroke="#a7b4c0" stroke-width="1.5"/></pattern>
+<marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L9 5 L0 10 z" fill="#155f9f"/></marker>
+</defs>
+<g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+<rect width="1200" height="790" fill="#f0f5f9"/>
+<text x="33" y="51" font-size="34" fill="#172e45" font-weight="700" text-anchor="start">GPU 把两个数据片写到哪两个缓冲位置</text>
+<text x="34" y="83" font-size="18" fill="#3f586e" font-weight="400" text-anchor="start">普通 NET 的专用 Simple 缓冲。跟踪首轮第一个块，假设这一条发送连接从 step = 0 开始。</text>
+<rect x="22" y="104" width="1156" height="169" rx="15" fill="#fff" stroke="#c8d8e4" stroke-width="1.4"/>
+<text x="44" y="137" font-size="24" fill="#172e45" font-weight="700" text-anchor="start">用户输入张量 · 看 GPU 从哪里读</text>
+<text x="45" y="164" font-size="17" fill="#3f586e" font-weight="400" text-anchor="start">runRing 调用 prims.send(offset, nelem)。genericOp 用块起点加上该片在块内的偏移来选读取位置。</text>
+<rect x="50" y="184" width="549.0" height="49" rx="0" fill="#c5e1fb" stroke="#155f9f" stroke-width="1.4"/>
+<rect x="599.0" y="184" width="549.0" height="49" rx="0" fill="#e1f2ec" stroke="#196d5d" stroke-width="1.4"/>
+<text x="324.5" y="214" font-size="20" fill="#155f9f" font-weight="700" text-anchor="middle">第 1 片 · sendbuff[0, 262,144)</text>
+<text x="873.5" y="214" font-size="20" fill="#196d5d" font-weight="700" text-anchor="middle">第 2 片 · sendbuff[262,144, 524,288)</text>
+<text x="50" y="258" font-size="17" fill="#3f586e" font-weight="400" text-anchor="start">两片的 sliceSize 都是 262,144 个 float，分别搬 1,048,576 字节。</text>
+<rect x="22" y="292" width="1156" height="289" rx="15" fill="#fff" stroke="#c8d8e4" stroke-width="1.4"/>
+<text x="44" y="325" font-size="24" fill="#172e45" font-weight="700" text-anchor="start">当前发送连接的协议缓冲 · 看 GPU 写到哪里</text>
+<text x="45" y="352" font-size="17" fill="#3f586e" font-weight="400" text-anchor="start">waitPeer 先等 head 允许写入。专用缓冲的写起点是 connEltsFifo 加上槽号乘设备侧 stepSize。</text>
+<polyline points="50,381 50,391" fill="none" stroke="#155f9f" stroke-width="1.8"/>
+<polyline points="50,386 324.5,386" fill="none" stroke="#155f9f" stroke-width="1.8"/>
+<polyline points="324.5,381 324.5,391" fill="none" stroke="#155f9f" stroke-width="1.8"/>
+<polyline points="324.5,381 324.5,391" fill="none" stroke="#196d5d" stroke-width="1.8"/>
+<polyline points="324.5,386 599.0,386" fill="none" stroke="#196d5d" stroke-width="1.8"/>
+<polyline points="599.0,381 599.0,391" fill="none" stroke="#196d5d" stroke-width="1.8"/>
+<text x="187.25" y="374" font-size="18" fill="#155f9f" font-weight="700" text-anchor="middle">第 1 片，从槽 0 开始</text>
+<text x="461.75" y="374" font-size="18" fill="#196d5d" font-weight="700" text-anchor="middle">第 2 片，从槽 2 开始</text>
+<rect x="50.0" y="401" width="137.25" height="53" rx="0" fill="#c5e1fb" stroke="#155f9f" stroke-width="1.4"/>
+<text x="118.625" y="434" font-size="19" fill="#155f9f" font-weight="700" text-anchor="middle">槽 0</text>
+<rect x="187.25" y="401" width="137.25" height="53" rx="0" fill="#c5e1fb" stroke="#155f9f" stroke-width="1.4"/>
+<text x="255.875" y="434" font-size="19" fill="#155f9f" font-weight="700" text-anchor="middle">槽 1</text>
+<rect x="324.5" y="401" width="137.25" height="53" rx="0" fill="#e1f2ec" stroke="#196d5d" stroke-width="1.4"/>
+<text x="393.125" y="434" font-size="19" fill="#196d5d" font-weight="700" text-anchor="middle">槽 2</text>
+<rect x="461.75" y="401" width="137.25" height="53" rx="0" fill="#e1f2ec" stroke="#196d5d" stroke-width="1.4"/>
+<text x="530.375" y="434" font-size="19" fill="#196d5d" font-weight="700" text-anchor="middle">槽 3</text>
+<rect x="599.0" y="401" width="137.25" height="53" rx="0" fill="#eef3f7" stroke="#3f586e" stroke-width="1.4"/>
+<text x="667.625" y="434" font-size="19" fill="#3f586e" font-weight="700" text-anchor="middle">槽 4</text>
+<rect x="736.25" y="401" width="137.25" height="53" rx="0" fill="#eef3f7" stroke="#3f586e" stroke-width="1.4"/>
+<text x="804.875" y="434" font-size="19" fill="#3f586e" font-weight="700" text-anchor="middle">槽 5</text>
+<rect x="873.5" y="401" width="137.25" height="53" rx="0" fill="#eef3f7" stroke="#3f586e" stroke-width="1.4"/>
+<text x="942.125" y="434" font-size="19" fill="#3f586e" font-weight="700" text-anchor="middle">槽 6</text>
+<rect x="1010.75" y="401" width="137.25" height="53" rx="0" fill="#eef3f7" stroke="#3f586e" stroke-width="1.4"/>
+<text x="1079.375" y="434" font-size="19" fill="#3f586e" font-weight="700" text-anchor="middle">槽 7</text>
+<text x="50" y="484" font-size="18" fill="#172e45" font-weight="400" text-anchor="start">当前 step 先是 0，第二片从 2 开始。槽号 = step % 8。</text>
+<text x="50" y="513" font-size="18" fill="#172e45" font-weight="400" text-anchor="start">每个槽的 stepSize = 131,072 个 float。一片推进 2 step，因此本例每片占两个槽的容量。</text>
+<text x="50" y="549" font-size="18" fill="#3f586e" font-weight="400" text-anchor="start">每片登记一次 sizesFifo，只写在它的起始槽。本例登记位置依次是槽 0、槽 2。</text>
+<rect x="22" y="599" width="1156" height="165" rx="15" fill="#fff" stroke="#c8d8e4" stroke-width="1.4"/>
+<text x="44" y="632" font-size="24" fill="#172e45" font-weight="700" text-anchor="start">每片独立登记、写入和发布</text>
+<text x="45" y="659" font-size="17" fill="#3f586e" font-weight="400" text-anchor="start">genericOp 先调用 waitPeer 登记长度，再写数据。postPeer 推进 tail，Proxy 就能提交这一片。</text>
+<rect x="48" y="680" width="541" height="64" rx="9" fill="#e0eefb" stroke="#155f9f" stroke-width="1.4"/>
+<text x="63" y="709" font-size="20" fill="#155f9f" font-weight="700" text-anchor="start">第一片 · sizesFifo[0] = 1,048,576</text>
+<text x="63" y="736" font-size="16" fill="#172e45" font-weight="400" text-anchor="start">GPU 写完后发布 tail = 2。</text>
+<rect x="613" y="680" width="541" height="64" rx="9" fill="#e1f2ec" stroke="#196d5d" stroke-width="1.4"/>
+<text x="628" y="709" font-size="20" fill="#196d5d" font-weight="700" text-anchor="start">第二片 · sizesFifo[2] = 1,048,576</text>
+<text x="628" y="736" font-size="16" fill="#172e45" font-weight="400" text-anchor="start">GPU 写完后发布 tail = 4。</text>
+</g>
+</svg>
