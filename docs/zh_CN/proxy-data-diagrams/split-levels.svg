@@ -1,34 +1,43 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 710" role="img" aria-labelledby="title desc">
-<title id="title">从同一个输入张量读懂五层数据切分</title><desc id="desc">沿着每张组合图从上往下读。每层的名字旁边标出对应的源码字段。</desc>
-<defs><marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#145c9e"/></marker><marker id="t" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#087562"/></marker><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#8b4c09"/></marker><marker id="g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#435a72"/></marker></defs>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 783" role="img" aria-labelledby="title desc">
+<title id="title">同一份数据怎样从 Host 准备到网络发送</title><desc id="desc">普通非 Group、非 CUDA Graph 调用。蓝色走 GPU，绿色走 Proxy。两支在协议缓冲交接。</desc>
+<defs><marker id="arrow-145c9e" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L9 5 L0 10 z" fill="#145c9e"/></marker><marker id="arrow-087562" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L9 5 L0 10 z" fill="#087562"/></marker><marker id="arrow-8b4c09" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L9 5 L0 10 z" fill="#8b4c09"/></marker><marker id="arrow-435a72" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L9 5 L0 10 z" fill="#435a72"/></marker></defs>
 <g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
-<rect width="1040" height="710" fill="#fff"/>
-<text x="32" y="46" font-size="30" font-weight="700" fill="#122740" text-anchor="start">从同一个输入张量读懂五层数据切分</text>
-<text x="32" y="78" font-size="18" font-weight="500" fill="#435a72" text-anchor="start">沿着每张组合图从上往下读。每层的名字旁边标出对应的源码字段。</text>
-<rect x="135" y="110" width="770" height="85" rx="11" fill="#eaf3ff" stroke="#8ab6e3" stroke-width="1.5"/>
-<text x="520.0" y="135.5" font-size="18" font-weight="700" fill="#145c9e" text-anchor="middle">1 · 一轮处理多少输入</text>
-<text x="520.0" y="158.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">输入长度 work-&gt;count，通道数 nChannels</text>
-<text x="520.0" y="181.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">一轮起点 gridOffset，一轮跨度 loopSize</text>
-<rect x="135" y="210" width="770" height="85" rx="11" fill="#eaf3ff" stroke="#8ab6e3" stroke-width="1.5"/>
-<text x="520.0" y="235.5" font-size="18" font-weight="700" fill="#145c9e" text-anchor="middle">2 · 这一轮里，哪个通道处理哪块</text>
-<text x="520.0" y="258.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">通道逻辑编号 bid，块号 chunk 或机内索引 headRank</text>
-<text x="520.0" y="281.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">块起点 offset，实际搬运的元素数 nelem</text>
-<rect x="135" y="310" width="770" height="85" rx="11" fill="#eaf3ff" stroke="#8ab6e3" stroke-width="1.5"/>
-<text x="520.0" y="335.5" font-size="18" font-weight="700" fill="#145c9e" text-anchor="middle">3 · GPU 原语怎么搬这一块</text>
-<text x="520.0" y="358.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">Simple 按 sliceSize 分片，推进 StepPerSlice</text>
-<text x="520.0" y="381.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">LL / LL128 将有效数据、标记及补齐填入协议缓冲</text>
-<rect x="135" y="410" width="770" height="85" rx="11" fill="#e8f7f1" stroke="#77bfac" stroke-width="1.5"/>
-<text x="520.0" y="435.5" font-size="18" font-weight="700" fill="#087562" text-anchor="middle">4 · 连接槽位与进度</text>
-<text x="520.0" y="458.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">槽位 = step 对 8 取余；共享缓冲用 offsFifo 选地址</text>
-<text x="520.0" y="481.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">sizesFifo 给出本次登记的字节数</text>
-<rect x="135" y="510" width="770" height="85" rx="11" fill="#e8f7f1" stroke="#77bfac" stroke-width="1.5"/>
-<text x="520.0" y="535.5" font-size="18" font-weight="700" fill="#087562" text-anchor="middle">5 · 网络后端提交</text>
-<text x="520.0" y="558.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">普通 NET 发 Isend；内置 IB 再用 nqps 将请求拆到 QP</text>
-<text x="520.0" y="581.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">CollNet 调 collNetIallreduce，插件执行跨节点归约</text>
-<path d="M520,196L520,209" fill="none" stroke="#145c9e" stroke-width="2.5" marker-end="url(#b)"/>
-<path d="M520,296L520,309" fill="none" stroke="#145c9e" stroke-width="2.5" marker-end="url(#b)"/>
-<path d="M520,396L520,409" fill="none" stroke="#087562" stroke-width="2.5" marker-end="url(#t)"/>
-<path d="M520,496L520,509" fill="none" stroke="#087562" stroke-width="2.5" marker-end="url(#t)"/>
-<text x="520" y="644" font-size="20" font-weight="600" fill="#122740" text-anchor="middle">以下七张图都用 4,197,804 个 float。入口相同，随后按实际源码分支展开。</text>
+<rect width="1040" height="783" fill="white"/>
+<text x="32" y="46" font-size="30" fill="#122740" font-weight="700" text-anchor="start">同一份数据怎样从 Host 准备到网络发送</text>
+<text x="32" y="77" font-size="18" fill="#435a72" font-weight="500" text-anchor="start">普通非 Group、非 CUDA Graph 调用。蓝色走 GPU，绿色走 Proxy。两支在协议缓冲交接。</text>
+<rect x="39" y="102" width="962" height="84" rx="10" fill="#f3f6fa" stroke="#b5c2d2"/>
+<text x="520.0" y="137.0" font-size="19" fill="#435a72" font-weight="700" text-anchor="middle">Host · ncclEnqueueCheck → ArgsCheck → ncclSetupCollKernel → computeColl</text>
+<text x="520.0" y="163.0" font-size="17" fill="#122740" font-weight="500" text-anchor="middle">输入 count × datatype 的字节数 → info-&gt;nBytes，再准备设备工作项 work 和代理任务 proxyOp。</text>
+<path d="M520 187 L520 210" fill="none" stroke="#435a72" stroke-width="2.3" marker-end="url(#arrow-435a72)"/>
+<rect x="39" y="213" width="962" height="89" rx="10" fill="#f3f6fa" stroke="#b5c2d2"/>
+<text x="520.0" y="237.5" font-size="19" fill="#435a72" font-weight="700" text-anchor="middle">Host · ncclEnqueueHostSetup → ncclEnqueueCollKernel</text>
+<text x="520.0" y="263.5" font-size="17" fill="#122740" font-weight="500" text-anchor="middle">选择真实 channelId，给 GPU 工作项写本次逻辑编号 bid，并为需 Proxy 的连接保存代理任务。</text>
+<text x="520.0" y="289.5" font-size="17" fill="#122740" font-weight="500" text-anchor="middle">Host 先发布代理任务，随后 ncclLaunchKernel 启动 GPU 工作。</text>
+<path d="M520 303 L520 322 L267 322 L267 343" fill="none" stroke="#145c9e" stroke-width="2.3" marker-end="url(#arrow-145c9e)"/>
+<path d="M520 303 L520 322 L774 322 L774 343" fill="none" stroke="#087562" stroke-width="2.3" marker-end="url(#arrow-087562)"/>
+<rect x="39" y="345" width="455" height="95" rx="10" fill="#eaf3ff" stroke="#95bce4"/>
+<text x="266.5" y="372.5" font-size="19" fill="#145c9e" font-weight="700" text-anchor="middle">GPU · ncclKernel 按 funcIndex 分派</text>
+<text x="266.5" y="398.5" font-size="17" fill="#122740" font-weight="500" text-anchor="middle">读取 args-&gt;count、args-&gt;nChannels、args-&gt;bid。</text>
+<text x="266.5" y="424.5" font-size="17" fill="#122740" font-weight="500" text-anchor="middle">算法算每轮起点、块起点 offset、有效数 nelem。</text>
+<rect x="546" y="345" width="455" height="95" rx="10" fill="#e8f7f1" stroke="#83beaf"/>
+<text x="773.5" y="372.5" font-size="19" fill="#087562" font-weight="700" text-anchor="middle">Proxy · ncclProxyProgress 取任务</text>
+<text x="773.5" y="398.5" font-size="17" fill="#122740" font-weight="500" text-anchor="middle">读取每条连接的 nsteps、chunkSteps、sliceSteps。</text>
+<text x="773.5" y="424.5" font-size="17" fill="#122740" font-weight="500" text-anchor="middle">建立子项进度，从连接历史得到起点 base。</text>
+<path d="M267 441 L267 478" fill="none" stroke="#145c9e" stroke-width="2.3" marker-end="url(#arrow-145c9e)"/>
+<path d="M774 441 L774 478" fill="none" stroke="#087562" stroke-width="2.3" marker-end="url(#arrow-087562)"/>
+<rect x="39" y="480" width="455" height="103" rx="10" fill="#eaf3ff" stroke="#95bce4"/>
+<text x="266.5" y="511.5" font-size="19" fill="#145c9e" font-weight="700" text-anchor="middle">GPU 原语 · 准备协议数据</text>
+<text x="266.5" y="537.5" font-size="17" fill="#122740" font-weight="500" text-anchor="middle">用 nelem 算每片长度或行数。</text>
+<text x="266.5" y="563.5" font-size="17" fill="#122740" font-weight="500" text-anchor="middle">保存字节数 sizesFifo，写数据并发布就绪。</text>
+<rect x="546" y="480" width="455" height="103" rx="10" fill="#e8f7f1" stroke="#83beaf"/>
+<text x="773.5" y="511.5" font-size="19" fill="#087562" font-weight="700" text-anchor="middle">发送 Proxy · sendProxyProgress</text>
+<text x="773.5" y="537.5" font-size="17" fill="#122740" font-weight="500" text-anchor="middle">用自己的进度找槽，等待长度及协议就绪。</text>
+<text x="773.5" y="563.5" font-size="17" fill="#122740" font-weight="500" text-anchor="middle">普通 NET 调 ncclNetIsend，CollNet 调集合插件。</text>
+<path d="M495 532 L544 532" fill="none" stroke="#087562" stroke-width="2.3" marker-end="url(#arrow-087562)"/>
+<text x="520" y="618" font-size="19" fill="#087562" font-weight="700" text-anchor="middle">共享协议缓冲、长度和就绪标记</text>
+<rect x="39" y="644" width="962" height="94" rx="10" fill="#f3f6fa" stroke="#b5c2d2"/>
+<text x="520.0" y="671.0" font-size="19" fill="#435a72" font-weight="700" text-anchor="middle">两份参数在 Host 上准备好，GPU 和 Proxy 分别推进</text>
+<text x="520.0" y="697.0" font-size="17" fill="#122740" font-weight="500" text-anchor="middle">用户张量的 offset、nelem 由 GPU 算。普通 NET 的 Proxy 从对应槽取得本次发送长度。</text>
+<text x="520.0" y="723.0" font-size="17" fill="#122740" font-weight="500" text-anchor="middle">本次进度预算早在 computeColl 写好，代理在处理请求时逐步累计完成进度。</text>
 </g>
 </svg>

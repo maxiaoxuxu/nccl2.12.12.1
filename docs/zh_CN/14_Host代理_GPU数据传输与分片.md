@@ -2,7 +2,7 @@
 
 如果 GPU 要把一段数据发到另一台机器，**GPU kernel 先把这段数据写入协议缓冲，发送 Proxy 检查它何时可发，网络后端驱动 NIC 传输，接收 GPU 再从自己的协议缓冲读取。** 对 Ring 和 Tree，沿路径发生的归约和转发由 GPU 原语完成。CollNet 的跨节点归约由集合网络插件完成。
 
-本页以指定分析分支的 `1afcc022ccfec3a65884f429401d34b3927d2a8a` 为源码定位点。NET 时序以本版内置 IB 后端为例。想先看数据怎么切，可以从第 5 节读起。第 6 节固定同一份输入，逐图对照 Ring、Tree、CollNet 与三种协议。图中每个关键量直接写含义、源码名和单位。
+本页以指定分析分支的 `1afcc022ccfec3a65884f429401d34b3927d2a8a` 为源码定位点。NET 时序以本版内置 IB 后端为例。想先看数据怎么切，可以从第 5 节读起。第 6 节固定同一份输入，逐图对照 Ring、Tree、CollNet 与三种协议。每张图从赋值的源码函数开始，沿读取方继续追踪变量会怎样改变下一步。
 
 ## 1. 一次调用怎样分给 GPU 和 Proxy
 
@@ -90,9 +90,15 @@ IB 内部的 `ncclIbIrecv` 提交接收完成通知所需的 WR，再把目标�
 
 源码：[默认缓冲大小](../../src/init.cc#L1053-L1142) · [常量与行结构](../../src/include/devcomm.h#L124-L271) · [协议 payload 与 grain](../../src/collectives/device/primitives.h#L42-L215) · [LL](../../src/collectives/device/prims_ll.h#L283-L338) · [LL128](../../src/collectives/device/prims_ll128.h#L961-L1129) · [发送代理协议判定](../../src/transport/net.cc#L2543-L2649)。
 
-## 5. 先认清五层切分，再看具体数字
+## 5. 按源码顺序看谁算地址，谁拿长度去发
 
-![从同一个输入张量读懂五层数据切分和源码变量](proxy-data-diagrams/split-levels.svg)
+![从 Host 算计划、GPU 算地址到 Proxy 读协议状态的实际执行流程](proxy-data-diagrams/split-levels.svg)
+
+图中先看 Host，接着分别看 GPU 与代理两条路径。普通提交时，应用线程调用 `ArgsCheck` 计算 `info->nBytes`，再经 `ncclSetupCollKernel` 调用 `computeColl`。这一阶段把用户缓冲和计数填到 `work`，给 Proxy 填 `nsteps`、`chunkSteps`、`sliceSteps` 等进度参数。GPU 的用户地址是在 kernel 内用工作项和算法计算的。
+
+Host 提交时为每个逻辑分块选一个真实通道。`ncclEnqueueCollKernel` 用 `channelId` 找连接，按传输类型保存代理任务，并把带 `bid` 的设备任务入队。`ncclEnqueueHostSetup` 先通过 `ncclProxyStart` 发布代理任务，应用线程接着调用 `ncclLaunchKernel`。设备端和代理端各按自己的进度执行，跨机发送在协议缓冲、字节数和就绪标记处交接。
+
+源码：[API 入口和普通调用顺序](../../src/enqueue.cc#L3748-L3827) · [Host 生成两份参数](../../src/enqueue.cc#L1909-L1925) · [Host 选通道及发布](../../src/enqueue.cc#L2978-L3166) · [GPU 选择工作项和分派](../../src/collectives/device/common.h#L528-L628)。
 
 下面七个组合都用**每个 rank 输入 4,197,804 个 `float`，也就是 16,791,216 字节**。4 个 rank 分布在 2 个节点，每节点 2 个 rank。每次操作选 2 个 channel（通道）。都用本版非 ARM 平台默认的协议缓冲尺寸。Ring 例中 Simple、LL、LL128 分别固定为 288、512、640 个设备线程，用于算对齐。Tree 用本例拓扑算得的深度 2。CollNet 假设机内选了 2 个 head，也就是负责对外做集合通信的 GPU。各组合单独算，启用哪个组合仍由实际拓扑、调优和后端支持决定。
 
@@ -112,6 +118,16 @@ IB 内部的 `ncclIbIrecv` 提交接收完成通知所需的 WR，再把目标�
 | 一片写进哪个槽 | `step`、`base`、`buffSlot`、`offsFifo` | `step` 是连接累计的进度。代理用 `base` 记本任务在这条连接上的起始进度，`buffSlot` 对 8 取余得到数组下标。共享缓冲再读 `offsFifo` 定位共享区的字节地址 |
 | Proxy 要推进多少，以及一次发多少 | `proxyOp->nsteps`、`sizesFifo[buffSlot]` | 前者是整个任务在一条连接方向上的累计进度预算。后者是 GPU 给本次发送登记的字节数，协议标记和补齐空间按协议计入 |
 | IB 后端怎样再分一次 | `req->send.size`、`comm->nqps`、`req->send.offset` | NET 请求的总字节数、该 IB 连接使用的队列对（QP）数、当前 QP 从请求的哪个字节开始搬 |
+
+| 在实际代码里跟哪个值 | 在哪里产生 | 交给下一步后做什么 |
+| --- | --- | --- |
+| `work->count` → `args->count` | Host `computeColl` 从 `info->count` 复制到设备工作项 | `args` 是 GPU 接到的工作项。Ring AllReduce 用这个值判断是否还有下一轮，也用它截断末块 |
+| `work->bid` 和 `proxyOp->channelId` | Host `ncclEnqueueCollKernel` 为每次逻辑分块选真实通道 | GPU 用 `bid` 决定张量哪一段，代理按 `channelId` 找本次使用的连接 |
+| `work->lastChunkSize` → 设备的 `chunkSize` | Host `computeColl` 在 Tree Simple、Tree LL128 和 CollNet Simple 分支把调整后的块长换成元素数 | 这三个分支直接用它决定设备上相邻块的基准间距。Ring AllReduce 和 Tree LL 用各自的协议规则另算设备块长 |
+| 算法局部变量 `offset`、`nelem` | GPU 的 Ring、Tree、CollNet 循环为本次原语算出 | 以 Ring 的首个 `prims.send(offset, nelem)` 为例，原语以第一个参数选用户张量的读位置，以第二个参数算要搬几个有效元素 |
+| GPU 局部 `step` 与代理的 `sub->base + sub->transmitted` | GPU 用连接的历史 `conn->step` 开始，代理从自己的连接资源和提交进度计算 | 普通 NET 发送双方各自对 8 取余找到同一槽。`nelem` 决定装多少数据，连接进度决定放在哪个槽 |
+| `sizesFifo[buffSlot]` 与 `tail` 或行标记 | GPU 原语在搬运前登记长度，执行写入后使协议就绪 | 代理把长度作为提交字节数，同时按协议检查数据是否已经写好。Simple 中只看见长度时还要继续等 `tail` |
+| `proxyOp->nsteps` → `sub->nsteps` | Host 提前算总进度预算，Proxy 将任务转为连接子项时拿到 | 发送提交被接受后推进 `transmitted`。网络完成后推进 `done`，达到该子项的预算才算结束 |
 
 **三个叫法容易混在一起。**
 
@@ -145,6 +161,10 @@ IB 内部的 `ncclIbIrecv` 提交接收完成通知所需的 WR，再把目标�
 
 **读第二轮。** `gridOffset` 按第一轮基准跨度移到 4,194,304，剩 3,500 个元素。均分给 8 个块后向上取整得 438，再按 512 个元素对齐，`realChunkSize` 变成 512。这里的 512 来自 `(nthreads - 32) × 8 ÷ 每元素字节数`，其中 32 是一个 warp 的线程数。第二轮的第七块是 `bid=1, chunk=2`，起点为 4,197,376，实际还剩 428 个元素。两个 Simple slice 分别登记 1,712 和 0 字节，各推进 2 step。第八块起点已经超出输入，两片的有效数据都为 0，同样按两片推进。整个 collective 的 `count=0` 时，外层从一开始就没有任何一轮。
 
+![跟源码计算第二轮首发块并追踪 428 个元素怎样到发送 Proxy](proxy-data-diagrams/ring-simple-tail-flow.svg)
+
+这张尾块图取 rank 3 的发送路径。选它是因为本例 `runRing` 在每轮就用 `modRanks(ringIx + nranks - 1)` 计算首发块号，rank 3 算出的正是环内块号 2。处理到第二轮之前，这个方向已推进 24 step。对 8 取余后，第二轮的首个 slice 又落在槽 0。GPU 在 `waitPeer` 里先检查发送空间，再登记长度。有效数据写完后，`postPeer` 推进 `tail` 使代理可以发。第二片登记长度为 0 后仍按协议走进度，和槽尚未登记时的 -1 有不同含义。
+
 **读第一片到网络。** 首轮第一块中的前 262,144 个 float 是第一个 slice，登记到发送连接的 `sizesFifo[0]`。下面以 4 个队列对为例，继续跟同一片数据。后端先将请求字节数除以队列对数并向上取整，然后按 128 字节对齐；最后一个有数据的队列对只取实际剩余字节。
 
 ![同一片数据从0号FIFO槽进入内置IB并分给4个队列对](proxy-data-diagrams/ib-request.svg)
@@ -153,7 +173,7 @@ IB 内部的 `ncclIbIrecv` 提交接收完成通知所需的 WR，再把目标�
 
 ![通道0的环内块0怎样沿环归约和分发](proxy-data-diagrams/ring-chunk.svg)
 
-源码：[Ring 地址和收发顺序](../../src/collectives/device/all_reduce.h#L132-L332) · [Simple 两片的具体处理](../../src/collectives/device/prims_simple.h#L577-L698) · [IB 请求按队列对切分](../../src/transport/net_ib.cc#L2986-L3035)。
+源码：[Ring 轮起点、实际块长及地址](../../src/collectives/device/all_reduce.h#L205-L250) · [选首发块](../../src/collectives/device/all_reduce.h#L271-L284) · [Simple 等槽与登记](../../src/collectives/device/prims_simple.h#L318-L388) · [分片、写入及发布](../../src/collectives/device/prims_simple.h#L577-L698) · [Proxy 找槽、等就绪和提交](../../src/transport/net.cc#L2543-L2648) · [IB 按队列对切分](../../src/transport/net_ib.cc#L2986-L3035)。
 
 ### 6.2 Ring + LL，同一块号在通道间交错
 

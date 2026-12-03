@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 1198" role="img" aria-labelledby="title desc">
+<title id="title">跟着源码算 Ring Simple 的尾块</title><desc id="desc">本例 rank 3，通道逻辑编号 bid=1。假设环顺序为 0→1→2→3→0，连接从 step 0 开始。</desc>
+<defs><marker id="arrow-145c9e" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L9 5 L0 10 z" fill="#145c9e"/></marker><marker id="arrow-087562" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L9 5 L0 10 z" fill="#087562"/></marker><marker id="arrow-8b4c09" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L9 5 L0 10 z" fill="#8b4c09"/></marker><marker id="arrow-435a72" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L9 5 L0 10 z" fill="#435a72"/></marker></defs>
+<g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+<rect width="1040" height="1198" fill="white"/>
+<text x="32" y="46" font-size="30" fill="#122740" font-weight="700" text-anchor="start">跟着源码算 Ring Simple 的尾块</text>
+<text x="32" y="77" font-size="18" fill="#435a72" font-weight="500" text-anchor="start">本例 rank 3，通道逻辑编号 bid=1。假设环顺序为 0→1→2→3→0，连接从 step 0 开始。</text>
+<rect x="33" y="109" width="974" height="100" rx="10" fill="#eaf3ff" stroke="#95bce4"/>
+<text x="54" y="139.0" font-size="19" fill="#145c9e" font-weight="700" text-anchor="start">runRing 进入第 2 轮</text>
+<text x="54" y="165.0" font-size="17" fill="#122740" font-weight="500" text-anchor="start">基准每轮跨度 loopSize = 4,194,304，本轮起点 gridOffset = 4,194,304。</text>
+<text x="54" y="191.0" font-size="17" fill="#122740" font-weight="500" text-anchor="start">输入共 4,197,804 个元素，余下 3,500。</text>
+<path d="M520 210 L520 239" fill="none" stroke="#145c9e" stroke-width="2.3" marker-end="url(#arrow-145c9e)"/>
+<rect x="33" y="241" width="974" height="100" rx="10" fill="#eaf3ff" stroke="#95bce4"/>
+<text x="54" y="271.0" font-size="19" fill="#145c9e" font-weight="700" text-anchor="start">runRing 算这轮排块时采用的块长</text>
+<text x="54" y="297.0" font-size="17" fill="#122740" font-weight="500" text-anchor="start">用 2 个通道 × 4 个环内块均分剩余，向上取整是 438 个元素。</text>
+<text x="54" y="323.0" font-size="17" fill="#122740" font-weight="500" text-anchor="start">按本例 512 个元素的线程对齐粒度向上对齐，realChunkSize = 512。</text>
+<path d="M520 342 L520 371" fill="none" stroke="#145c9e" stroke-width="2.3" marker-end="url(#arrow-145c9e)"/>
+<rect x="33" y="373" width="974" height="100" rx="10" fill="#eaf3ff" stroke="#95bce4"/>
+<text x="54" y="403.0" font-size="19" fill="#145c9e" font-weight="700" text-anchor="start">runRing 先选要发送的块，再算张量地址</text>
+<text x="54" y="429.0" font-size="17" fill="#122740" font-weight="500" text-anchor="start">rank 3 的 ringIx=3，首发 chunk=(3 + 4 − 1) % 4 = 2，所以取本轮第七块。</text>
+<text x="54" y="455.0" font-size="17" fill="#122740" font-weight="500" text-anchor="start">offset = gridOffset + (1 × 4 + 2) × 512 = 4,197,376。</text>
+<path d="M520 474 L520 503" fill="none" stroke="#145c9e" stroke-width="2.3" marker-end="url(#arrow-145c9e)"/>
+<rect x="33" y="505" width="974" height="100" rx="10" fill="#eaf3ff" stroke="#95bce4"/>
+<text x="54" y="535.0" font-size="19" fill="#145c9e" font-weight="700" text-anchor="start">runRing 截出有效数据 → prims.send(offset, nelem)</text>
+<text x="54" y="561.0" font-size="17" fill="#122740" font-weight="500" text-anchor="start">nelem = min(512, 4,197,804 − 4,197,376) = 428。</text>
+<text x="54" y="587.0" font-size="17" fill="#122740" font-weight="500" text-anchor="start">因此 GPU 只读 sendbuff[4,197,376, 4,197,804) 的 428 个元素。</text>
+<path d="M520 606 L520 635" fill="none" stroke="#145c9e" stroke-width="2.3" marker-end="url(#arrow-145c9e)"/>
+<rect x="33" y="637" width="974" height="100" rx="10" fill="#eaf3ff" stroke="#95bce4"/>
+<text x="54" y="667.0" font-size="19" fill="#145c9e" font-weight="700" text-anchor="start">genericOp 先估算每片搬多少，再按余量截断</text>
+<text x="54" y="693.0" font-size="17" fill="#122740" font-weight="500" text-anchor="start">向上取整(428 ÷ (16 × 2)) × 16 = 224。候选 sliceSize = max(224, 262,144 ÷ 32) = 8,192。</text>
+<text x="54" y="719.0" font-size="17" fill="#122740" font-weight="500" text-anchor="start">本例两片各推进 2 step。第一片只搬剩余的 428 个元素，第二片没有有效元素。</text>
+<path d="M520 738 L520 767" fill="none" stroke="#145c9e" stroke-width="2.3" marker-end="url(#arrow-145c9e)"/>
+<rect x="33" y="769" width="974" height="100" rx="10" fill="#eaf3ff" stroke="#95bce4"/>
+<text x="54" y="799.0" font-size="19" fill="#145c9e" font-weight="700" text-anchor="start">第一片 GPU 处理 · step 24 → 26</text>
+<text x="54" y="825.0" font-size="17" fill="#122740" font-weight="500" text-anchor="start">waitPeer 等发送空间，在槽 0 登记 sizesFifo[0] = 1,712 字节。</text>
+<text x="54" y="851.0" font-size="17" fill="#122740" font-weight="500" text-anchor="start">GPU 写入 428 个元素后，postPeer 发布 tail=26。</text>
+<path d="M520 870 L520 899" fill="none" stroke="#145c9e" stroke-width="2.3" marker-end="url(#arrow-145c9e)"/>
+<rect x="33" y="901" width="974" height="100" rx="10" fill="#eaf3ff" stroke="#95bce4"/>
+<text x="54" y="931.0" font-size="19" fill="#145c9e" font-weight="700" text-anchor="start">第二片 GPU 处理 · step 26 → 28</text>
+<text x="54" y="957.0" font-size="17" fill="#122740" font-weight="500" text-anchor="start">waitPeer 等发送空间，在槽 2 登记 sizesFifo[2] = 0，随后 postPeer 发布 tail=28。</text>
+<text x="54" y="983.0" font-size="17" fill="#122740" font-weight="500" text-anchor="start">0 表示这片已登记但没有有效数据，-1 表示该槽还没有登记。</text>
+<path d="M520 1002 L520 1031" fill="none" stroke="#145c9e" stroke-width="2.3" marker-end="url(#arrow-145c9e)"/>
+<rect x="33" y="1033" width="974" height="100" rx="10" fill="#e8f7f1" stroke="#83beaf"/>
+<text x="54" y="1063.0" font-size="19" fill="#087562" font-weight="700" text-anchor="start">每片各自交给 sendProxyProgress</text>
+<text x="54" y="1089.0" font-size="17" fill="#122740" font-weight="500" text-anchor="start">代理对 (sub-&gt;base + sub-&gt;transmitted) 取余得槽号，再检查长度与 tail。</text>
+<text x="54" y="1115.0" font-size="17" fill="#122740" font-weight="500" text-anchor="start">第一片数据写完即可提交。第二片发布后，代理也按这片的 2 step 推进。</text>
+</g>
+</svg>
