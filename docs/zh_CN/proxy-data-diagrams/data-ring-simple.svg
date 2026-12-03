@@ -10,13 +10,13 @@
 <text x="34" y="83" font-size="18" fill="#3f586e" font-weight="400" text-anchor="start">每 rank 输入 4,197,804 个 float，4 个 rank、2 个通道。下标以元素计，右端点不包含。</text>
 <rect x="22" y="104" width="1156" height="185" rx="15" fill="#fff" stroke="#c8d8e4" stroke-width="1.4"/>
 <text x="44" y="137" font-size="24" fill="#172e45" font-weight="700" text-anchor="start">整段输入 · 先用 loopSize 划出每轮</text>
-<text x="45" y="164" font-size="17" fill="#3f586e" font-weight="400" text-anchor="start">设备每轮的基准跨度 loopSize = nChannels × nRanks × chunkSize = 2 × 4 × 524,288 = 4,194,304 个元素。</text>
+<text x="45" y="164" font-size="17" fill="#3f586e" font-weight="400" text-anchor="start">设备每轮的基准跨度 loopSize = nChannels × nranks × chunkSize = 2 × 4 × 524,288 = 4,194,304 个元素。</text>
 <rect x="53" y="181" width="697" height="42" rx="0" fill="#e0eefb" stroke="#155f9f" stroke-width="1.4"/>
-<text x="401.5" y="208" font-size="20" fill="#155f9f" font-weight="700" text-anchor="middle">首轮输入</text>
+<text x="401.5" y="208" font-size="20" fill="#155f9f" font-weight="700" text-anchor="middle">首轮 · 4,194,304 个元素</text>
 <rect x="750" y="181" width="391" height="42" rx="0" fill="#ffebce" stroke="#884909" stroke-width="1.4"/>
 <text x="945.5" y="208" font-size="20" fill="#884909" font-weight="700" text-anchor="middle">末轮剩 3,500 个元素</text>
 <text x="53" y="253" font-size="18" fill="#172e45" font-weight="400" text-anchor="start">gridOffset = 0</text>
-<text x="738" y="253" font-size="18" fill="#884909" font-weight="400" text-anchor="end">末轮 gridOffset = 4,194,304</text>
+<text x="738" y="253" font-size="18" fill="#884909" font-weight="400" text-anchor="end">下一轮 gridOffset = 0 + loopSize = 4,194,304</text>
 <text x="1141" y="253" font-size="18" fill="#3f586e" font-weight="400" text-anchor="end">输入末尾 4,197,804</text>
 <text x="53" y="276" font-size="16" fill="#3f586e" font-weight="400" text-anchor="start">因轮之间的数据量差异很大，这一行采用示意宽度。下方再放大每轮。</text>
 <rect x="22" y="306" width="1156" height="394" rx="15" fill="#fff" stroke="#c8d8e4" stroke-width="1.4"/>
@@ -89,15 +89,18 @@
 <rect x="1005.0" y="807" width="136.0" height="44" rx="0" fill="url(#out-of-range)" stroke="#a7b4c0" stroke-width="1.4"/>
 <text x="1073.0" y="835" font-size="18" fill="#172e45" font-weight="400" text-anchor="middle">0 个</text>
 <text x="1073.0" y="875" font-size="16" fill="#3f586e" font-weight="400" text-anchor="middle">bid 1 · chunk 3</text>
-<text x="53" y="910" font-size="19" fill="#884909" font-weight="700" text-anchor="start">只放大橙色块 · offset = 4,197,376，输入末尾 count = 4,197,804。</text>
+<text x="53" y="910" font-size="19" fill="#884909" font-weight="700" text-anchor="start">放大尾轮第七块 · offset = 4,194,304 + (1 × 4 + 2) × 512 = 4,197,376</text>
 <polyline points="53,931 53,941" fill="none" stroke="#884909" stroke-width="1.8"/>
 <polyline points="53,936 913,936" fill="none" stroke="#884909" stroke-width="1.8"/>
 <polyline points="913,931 913,941" fill="none" stroke="#884909" stroke-width="1.8"/>
 <text x="927" y="942" font-size="18" fill="#884909" font-weight="700" text-anchor="start">realChunkSize = 512</text>
 <rect x="53" y="949" width="718.90625" height="43" rx="0" fill="#ffebce" stroke="#884909" stroke-width="1.4"/>
 <rect x="771.90625" y="949" width="141.09375" height="43" rx="0" fill="url(#out-of-range)" stroke="#a7b4c0" stroke-width="1.4"/>
-<text x="53" y="1026" font-size="19" fill="#884909" font-weight="700" text-anchor="start">nelem = min(512, 4,197,804 − 4,197,376) = 428 个元素。GPU 只读橙色这一段。</text>
-<text x="53" y="1056" font-size="17" fill="#3f586e" font-weight="400" text-anchor="start">斜线区在输入末尾之外，用来标出计划块还剩多少位置。</text>
-<text x="53" y="1090" font-size="17" fill="#3f586e" font-weight="400" text-anchor="start">这块实际切成 428 和 0 个元素的原语分片。</text>
+<path d="M771.90625 944 V1006" fill="none" stroke="#884909" stroke-width="2.5"/>
+<text x="411" y="977" font-size="18" fill="#884909" font-weight="700" text-anchor="middle">有效区间 · 428 个元素</text>
+<text x="843" y="977" font-size="17" fill="#172e45" font-weight="700" text-anchor="middle">越界 84 个</text>
+<text x="772" y="1026" font-size="17" fill="#884909" font-weight="700" text-anchor="middle">输入末尾 count = 4,197,804</text>
+<text x="53" y="1057" font-size="18" fill="#884909" font-weight="700" text-anchor="start">第 1 片 · sliceSize 从初值 8,192 裁到 428，登记 1,712 字节，连接进度加 2</text>
+<text x="53" y="1090" font-size="18" fill="#172e45" font-weight="700" text-anchor="start">第 2 片 · sliceSize 裁到 0，登记 0 字节，连接进度仍加 2</text>
 </g>
 </svg>

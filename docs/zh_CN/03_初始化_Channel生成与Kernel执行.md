@@ -184,7 +184,7 @@ time = latency * latencyCount + nBytes / (1000 * bandwidth)
 | 单位 | 作用 |
 | --- | --- |
 | step | 协议循环缓冲区的进度单位 |
-| slice | 一次原语推进的数据段，可跨 sliceSteps 个 step |
+| Simple 的 slice | 算法块内单次处理的数据片，连接进度一次增加 sliceSteps。LL128 的 DataEltPerSlice 表示一个 warp 的协议装填单位 |
 | chunk | 算法层分块，可跨 chunkSteps 个 step |
 | loop | 覆盖一批 channel/rank 分块的一轮算法处理 |
 
@@ -206,12 +206,10 @@ time = latency * latencyCount + nBytes / (1000 * bandwidth)
 
 `setupLaunch` 设置发射参数并标记本批最后记录。设备端 [common.h](../../src/collectives/device/common.h) 的 `ncclKernel`：
 
-1. 根据 blockIdx.x 选实际 channel，取出当前 work 后用 work 的 bid 计算这次操作的用户地址。
-2. 把 communicator/channel 信息载入 shared memory。
-3. 特殊情况下直接使用作为参数传入的首工作元素，减少首项延迟。
-4. 从 work FIFO 取记录并释放相应主机 FIFO 槽位。
-5. 按 funcIndex 执行模板 RunWork 或设备函数表。
-6. 碰到 isLast 或中止条件退出。
+1. 按 `blockIdx.x` 选实际 channel，将设备 communicator 和通道信息读入共享内存。
+2. 通道 0 首项满足内联条件时，从 kernel 参数 `first` 取工作描述。其余情况通过 `workFifoDev` 取工作描述，读入后更新队列消费进度。
+3. 按 `funcIndex` 选择算法和协议。算法用该工作项的 `args->bid`、`args->nChannels` 等字段计算用户张量地址。
+4. 当前工作做完后继续读队列，到 `isLast` 或中止条件时退出。
 
 FIFO 记录已被读入 GPU 与用户通信已经完成是不同概念。前者允许 CPU 复用工作描述槽，后者还需要实际数据计算和网络操作结束。
 

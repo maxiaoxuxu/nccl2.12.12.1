@@ -21,15 +21,26 @@ class Page(HTMLParser):
         super().__init__()
         self.images, self.scripts, self.ids = [], {}, set()
         self.active = None
+        self.image_depths, self.anchors = [], []
+        self.details_depth, self.summary_count = 0, 0
         self.feed(text)
+        assert self.details_depth == 0
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         if 'id' in attrs:
             assert attrs['id'] not in self.ids, ('Duplicate ID', attrs['id'])
             self.ids.add(attrs['id'])
+        if tag == 'a' and attrs.get('href', '').startswith('#'):
+            self.anchors.append(attrs['href'][1:])
+        if tag == 'details':
+            self.details_depth += 1
+        if tag == 'summary':
+            assert self.details_depth > 0, 'Summary outside details'
+            self.summary_count += 1
         if tag == 'img':
             self.images.append(attrs.get('src', ''))
+            self.image_depths.append(self.details_depth)
             assert attrs.get('alt'), 'Missing image description'
         if tag in ('script', 'link', 'iframe', 'object'):
             assert not (attrs.get('src') or attrs.get('href') or attrs.get('data')), ('External resource', tag, attrs)
@@ -42,6 +53,9 @@ class Page(HTMLParser):
             self.scripts[self.active] += data
 
     def handle_endtag(self, tag):
+        if tag == 'details':
+            assert self.details_depth > 0, 'Unexpected details closing tag'
+            self.details_depth -= 1
         if tag == 'script':
             self.active = None
 
@@ -78,15 +92,29 @@ def main():
     assert embedded == canonical
     assert len(ids) == len(canonical['functions']) == 1178
     proxy = Page((DOC/'14_Host代理_GPU数据传输与分片_离线版.html').read_text(encoding='utf-8'))
-    proxy_svgs = {path.read_bytes() for path in (DOC/'proxy-data-diagrams').glob('*.svg')}
-    assert proxy_svgs
-    decoded_images = set()
+    chapter = (DOC/'14_Host代理_GPU数据传输与分片.md').read_text(encoding='utf-8')
+    proxy_svgs, expected_depths = [], []
+    depth = 0
+    for line in chapter.splitlines():
+        if line == '<details>':
+            depth += 1
+        elif line == '</details>':
+            depth -= 1
+        match = re.fullmatch(r'!\[[^\]]+\]\((proxy-data-diagrams/[^)]+\.svg)\)', line)
+        if match:
+            proxy_svgs.append((DOC/match[1]).read_bytes())
+            expected_depths.append(depth)
+    assert proxy_svgs and set(expected_depths) == {0, 1}
+    decoded_images = []
     for uri in proxy.images:
         assert uri.startswith('data:image/svg+xml;base64,')
         data = base64.b64decode(uri.partition(',')[2], validate=True)
         ET.fromstring(data)
-        decoded_images.add(data)
-    assert len(proxy.images) == len(proxy_svgs) and decoded_images == proxy_svgs
+        decoded_images.append(data)
+    assert decoded_images == proxy_svgs, 'Diagrams must follow the reading order in Markdown'
+    assert proxy.image_depths == expected_depths, 'Diagram expanders must match Markdown'
+    assert proxy.summary_count == chapter.count('<summary>') > 0
+    assert proxy.anchors and all(anchor in proxy.ids for anchor in proxy.anchors)
     # Check both canonical chapters and legacy link stubs. Ignore fenced code,
     # where examples can intentionally contain Markdown-like strings.
     links = 0

@@ -74,6 +74,6 @@
 <rect x="144.85791015625" y="949" width="768.14208984375" height="43" rx="0" fill="url(#out-of-range)" stroke="#a7b4c0" stroke-width="1.4"/>
 <text x="53" y="1026" font-size="19" fill="#884909" font-weight="700" text-anchor="start">nelem = min(32,768, 4,197,804 − 4,194,304) = 3,500 个元素。GPU 只读橙色这一段。</text>
 <text x="53" y="1056" font-size="17" fill="#3f586e" font-weight="400" text-anchor="start">斜线区在输入末尾之外，用来标出计划块还剩多少位置。</text>
-<text x="53" y="1090" font-size="17" fill="#3f586e" font-weight="400" text-anchor="start">这块实际切成 3,500 个元素的原语分片。</text>
+<text x="53" y="1090" font-size="17" fill="#3f586e" font-weight="400" text-anchor="start">GPU 本片只处理 3,500 个 float。跨节点插件调用按每个子项的固定块长 131,072 字节组批。</text>
 </g>
 </svg>

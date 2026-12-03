@@ -94,10 +94,29 @@ def inline(text, images):
 def markdown(text, images, prefix):
     lines = text.splitlines()
     out, headings = [], []
+    details = []
     i = 0
     while i < len(lines):
         line = lines[i]
         if not line.strip():
+            i += 1
+            continue
+        if line == '<details>':
+            details.append(False)
+            out.append('<details class="panel">')
+            i += 1
+            continue
+        summary = re.fullmatch(r'<summary>(.+)</summary>', line)
+        if summary:
+            assert details and not details[-1], 'Expected a single summary inside details'
+            details[-1] = True
+            out.append('<summary>'+inline(summary[1], images)+'</summary>')
+            i += 1
+            continue
+        if line == '</details>':
+            assert details and details[-1], 'Expected details with a summary'
+            details.pop()
+            out.append(line)
             i += 1
             continue
         if line.startswith('```'):
@@ -149,10 +168,11 @@ def markdown(text, images, prefix):
             continue
         paragraph = [line]
         i += 1
-        while i < len(lines) and lines[i].strip() and not re.match(r'^(#|```|\||> |\d+\. |[-*] )', lines[i]):
+        while i < len(lines) and lines[i].strip() and not re.match(r'^(#|```|\||> |</?details>|<summary>|\d+\. |[-*] )', lines[i]):
             paragraph.append(lines[i])
             i += 1
         out.append('<p>'+inline(' '.join(paragraph), images)+'</p>')
+    assert not details, 'Unclosed details'
     return '\n'.join(out), headings
 
 

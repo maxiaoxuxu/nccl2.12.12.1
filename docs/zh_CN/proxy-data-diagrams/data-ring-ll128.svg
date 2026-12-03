@@ -10,7 +10,7 @@
 <text x="34" y="83" font-size="18" fill="#3f586e" font-weight="400" text-anchor="start">每 rank 输入 4,197,804 个 float，4 个 rank、2 个通道。下标以元素计，右端点不包含。</text>
 <rect x="22" y="104" width="1156" height="185" rx="15" fill="#fff" stroke="#c8d8e4" stroke-width="1.4"/>
 <text x="44" y="137" font-size="24" fill="#172e45" font-weight="700" text-anchor="start">整段输入 · 先用 loopSize 划出每轮</text>
-<text x="45" y="164" font-size="17" fill="#3f586e" font-weight="400" text-anchor="start">设备每轮的基准跨度 loopSize = nChannels × nRanks × chunkSize = 2 × 4 × 144,000 = 1,152,000 个元素。</text>
+<text x="45" y="164" font-size="17" fill="#3f586e" font-weight="400" text-anchor="start">设备每轮的基准跨度 loopSize = nChannels × nranks × chunkSize = 2 × 4 × 144,000 = 1,152,000 个元素。</text>
 <rect x="53" y="181" width="345" height="42" rx="0" fill="#e0eefb" stroke="#155f9f" stroke-width="1.4"/>
 <text x="225.5" y="208" font-size="20" fill="#155f9f" font-weight="700" text-anchor="middle">首轮输入</text>
 <rect x="398" y="181" width="351" height="42" rx="0" fill="#eef3f7" stroke="#3f586e" stroke-width="1.4"/>

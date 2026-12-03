@@ -198,6 +198,8 @@ sequenceDiagram
 
 ## 12. 发送与接收 Proxy 状态机
 
+下面是普通 NET 的代理状态机。发送 Proxy 按 `sizesFifo[buffSlot]` 取得这次发送的字节数，再根据协议判断就绪。CollNet 的 Simple 路径从 `sizesFifo` 和 `tail` 判断就绪，向集合网络插件提交时按同组子项数乘固定块长计算总字节数。[普通 NET 发送推进](../../src/transport/net.cc#L2543-L2648) · [CollNet 计算插件长度](../../src/transport/coll_net.cc#L1972-L2044)。
+
 [transport/net.cc](../../src/transport/net.cc) 中，发送方向主要推进：
 
 | 阶段 | 行为 |

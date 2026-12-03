@@ -14,21 +14,21 @@
 
 教学图选取 4 rank 环 `0→1→2→3→0`，看 rank0 时 `ringRanks=[0,1,2,3]`。真实 Ring 可因 channel 改变顺序，计算时务必重新读取数组。例如全局排列 `[2,0,3,1]` 中，rank3 的 ring.index=1，devUserRanks=[3,1,2,0]；用户rank、全局数组位置和相对rank0的index并不相同。AR按index安排临时归约块，RS按devUserRanks里的用户rank安排输出归属。
 
-### 数据先在哪里被切开？
+### 先看 Ring AllReduce + Simple
 
 ```mermaid
 flowchart TD
-  A["API: count、datatype、root/op"] --> B["enqueue / computeColl: 算法、协议、nChannels、chunkSteps"]
-  B --> C["GPU WorkElem: bid、count、lastChunkSize"]
-  C --> D["设备 runRing: gridOffset 和 realChunkSize"]
-  D --> E["用户张量的 offset、nelem"]
-  E --> F["Primitives::genericOp: 按 SlicePerChunk 切 slice"]
-  F --> G["waitPeer: head / tail / step%8；实际缓冲地址"]
-  G --> H["ReduceOrCopyMulti: GPU 线程计算/拷贝"]
-  H --> I["postPeer: 可见性约束与进度发布"]
+  A["computeColl 准备工作项"] --> B["GPU 读取 count、nChannels 和 bid"]
+  B --> C["runRing 计算 gridOffset 和 realChunkSize"]
+  C --> D["按块号确定用户 offset 和 nelem"]
+  D --> E["Simple genericOp 把块分成两片"]
+  E --> F["waitPeer 等可用槽，登记长度"]
+  F --> G["GPU 复制或归约，postPeer 发布进度"]
 ```
 
-**重要区别**：`chunkSize` 是算法块容量（设备侧以 `T` 元素为单位）；`realChunkSize` 是该轮真实分配的对齐块容量；`nelem` 是尾部有效元素数；`sliceSize` 是原语一次工作片段元素数；`step` 是循环缓冲的协议进度，单位不是字节。一个可见的 ring 箭头不是一次硬件 RDMA WQE。
+Ring AllReduce 的 GPU 代码自行计算一轮的块长。切到 LL 或 LL128 后，它使用相应协议的对齐粒度、原语和标记。`lastChunkSize` 在本版部分其他 Ring 集合通信的 LL 路径用于尾轮，也由 Tree Simple、Tree LL128 和 CollNet Simple 作为设备基准块长读取。
+
+`chunkSize` 是设备基准块长，`realChunkSize` 是本轮给各块排地址时用的对齐块长，`nelem` 限制该块内要处理的有效元素。`args->bid` 是本次操作中用于切分张量的通道逻辑编号。GPU 入口的 `blockIdx.x` 则用来选实际通道。看 [同一输入怎样从整段切成各块与各片](14_Host代理_GPU数据传输与分片.md)。
 
 ## 1. AllGather：每张卡贡献一段，所有卡最后按 rank 顺序拼接
 
