@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 815" role="img" aria-labelledby="title desc">
+<title id="title">同一总数据量下，四个 Ring API 怎么取地址</title><desc id="desc">用 Simple 协议。只看首轮 gridOffset = 0、通道逻辑编号 bid = 1。</desc>
+<defs><marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#145c9e"/></marker><marker id="t" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#087562"/></marker><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#8b4c09"/></marker><marker id="g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#435a72"/></marker></defs>
+<g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+<rect width="1040" height="815" fill="#fff"/>
+<text x="32" y="46" font-size="30" font-weight="700" fill="#122740" text-anchor="start">同一总数据量下，四个 Ring API 怎么取地址</text>
+<text x="32" y="78" font-size="18" font-weight="500" fill="#435a72" text-anchor="start">用 Simple 协议。只看首轮 gridOffset = 0、通道逻辑编号 bid = 1。</text>
+<rect x="31" y="103" width="978" height="62" rx="11" fill="#f3f6fa" stroke="#afbed0" stroke-width="1.5"/>
+<text x="520.0" y="128.5" font-size="18" font-weight="700" fill="#435a72" text-anchor="middle">4,197,804 个 float 可分为 4 个用户段</text>
+<text x="520.0" y="151.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">每用户段 1,049,451 个 float（4,197,804 字节），每个元素 4 字节。</text>
+<rect x="31" y="183" width="978" height="139" rx="11" fill="#eaf3ff" stroke="#8ab6e3" stroke-width="1.5"/>
+<text x="520.0" y="201.0" font-size="18" font-weight="700" fill="#145c9e" text-anchor="middle">AllGather · 保留各 rank 的段</text>
+<text x="520.0" y="224.0" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">每个 rank 输入一段；设备 work-&gt;count = 4,197,804 字节。</text>
+<text x="520.0" y="247.0" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">一轮跨度 loopSize = 4,194,304 字节（在一个用户段内）。</text>
+<text x="520.0" y="270.0" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">通道块起点 chunkOffset = 2,097,152 字节。若 rankDest = 2，</text>
+<text x="520.0" y="293.0" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">对应输出 [10,492,760, 12,589,912) 字节。</text>
+<text x="520.0" y="316.0" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">一个块分两片，每片实际 1,048,576 字节，推进 2 step。</text>
+<rect x="31" y="332" width="978" height="139" rx="11" fill="#e8f7f1" stroke="#77bfac" stroke-width="1.5"/>
+<text x="520.0" y="350.0" font-size="18" font-weight="700" fill="#087562" text-anchor="middle">ReduceScatter · 归约后保留本 rank 段</text>
+<text x="520.0" y="373.0" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">每 rank 输入四段；设备 work-&gt;count = 1,049,451 个元素。</text>
+<text x="520.0" y="396.0" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">一轮跨度 loopSize = 1,048,576 元素（在一个用户段内）。</text>
+<text x="520.0" y="419.0" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">通道块起点 chunkOffset = 524,288 元素。若 rankDest = 2，</text>
+<text x="520.0" y="442.0" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">读输入 [2,623,190, 3,147,478)，最终写本 rank 的短输出。</text>
+<text x="520.0" y="465.0" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">一个块分两片，每片实际 1,048,576 字节，推进 2 step。</text>
+<rect x="31" y="481" width="978" height="139" rx="11" fill="#eaf3ff" stroke="#8ab6e3" stroke-width="1.5"/>
+<text x="520.0" y="510.5" font-size="18" font-weight="700" fill="#145c9e" text-anchor="middle">Broadcast · 由 root 发送，沿环保存转发</text>
+<text x="520.0" y="533.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">设备 work-&gt;count = 16,791,216 字节。</text>
+<text x="520.0" y="556.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">一轮跨度 loopSize = 1,048,576 字节（整个输入内）。</text>
+<text x="520.0" y="579.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">通道块起点 offset = 524,288 字节，区间 [524,288, 1,048,576)。</text>
+<text x="520.0" y="602.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">只有一片 sliceSize = 524,288 字节，占用 1 个连接 step。</text>
+<rect x="31" y="630" width="978" height="139" rx="11" fill="#e8f7f1" stroke="#77bfac" stroke-width="1.5"/>
+<text x="520.0" y="659.5" font-size="18" font-weight="700" fill="#087562" text-anchor="middle">Reduce · 沿环逐跳归约，写入 root</text>
+<text x="520.0" y="682.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">设备 work-&gt;count = 4,197,804 个元素。</text>
+<text x="520.0" y="705.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">一轮跨度 loopSize = 262,144 元素（整个输入内）。</text>
+<text x="520.0" y="728.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">通道块起点 offset = 131,072 元素，区间 [131,072, 262,144)。</text>
+<text x="520.0" y="751.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">只有一片 sliceSize = 131,072 元素（524,288 字节），占 1 step。</text>
+</g>
+</svg>

@@ -1,34 +1,34 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 570" role="img" aria-labelledby="title desc">
-<title id="title">从用户张量切到一次网络请求</title><desc id="desc">示例为 Ring AllReduce + Simple。左侧和右侧的变量使用不同单位。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 710" role="img" aria-labelledby="title desc">
+<title id="title">从同一个输入张量读懂五层数据切分</title><desc id="desc">沿着每张组合图从上往下读。每层的名字旁边标出对应的源码字段。</desc>
 <defs><marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#145c9e"/></marker><marker id="t" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#087562"/></marker><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#8b4c09"/></marker><marker id="g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#435a72"/></marker></defs>
 <g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
-<rect width="1040" height="570" fill="#fff"/>
-<text x="32" y="46" font-size="30" font-weight="700" fill="#122740" text-anchor="start">从用户张量切到一次网络请求</text>
-<text x="32" y="78" font-size="18" font-weight="500" fill="#435a72" text-anchor="start">示例为 Ring AllReduce + Simple。左侧和右侧的变量使用不同单位。</text>
-<rect x="42" y="107" width="420" height="78" rx="11" fill="#eaf3ff" stroke="#8ab6e3" stroke-width="1.5"/>
-<text x="252.0" y="138.5" font-size="22" font-weight="700" fill="#145c9e" text-anchor="middle">张量与 channel</text>
-<text x="252.0" y="165.5" font-size="19" font-weight="500" fill="#122740" text-anchor="middle">count、C、bid</text>
-<rect x="42" y="222" width="420" height="78" rx="11" fill="#eaf3ff" stroke="#8ab6e3" stroke-width="1.5"/>
-<text x="252.0" y="253.5" font-size="22" font-weight="700" fill="#145c9e" text-anchor="middle">算法地址块 chunk</text>
-<text x="252.0" y="280.5" font-size="19" font-weight="500" fill="#122740" text-anchor="middle">gridOffset、chunk、realChunkSize</text>
-<rect x="42" y="337" width="420" height="78" rx="11" fill="#eaf3ff" stroke="#8ab6e3" stroke-width="1.5"/>
-<text x="252.0" y="368.5" font-size="22" font-weight="700" fill="#145c9e" text-anchor="middle">GPU 原语 slice</text>
-<text x="252.0" y="395.5" font-size="19" font-weight="500" fill="#122740" text-anchor="middle">sliceSize、offset、nelem</text>
-<path d="M252,186L252,220" fill="none" stroke="#145c9e" stroke-width="2.5" marker-end="url(#b)"/>
-<path d="M252,301L252,335" fill="none" stroke="#145c9e" stroke-width="2.5" marker-end="url(#b)"/>
-<rect x="578" y="107" width="420" height="78" rx="11" fill="#e8f7f1" stroke="#77bfac" stroke-width="1.5"/>
-<text x="788.0" y="138.5" font-size="22" font-weight="700" fill="#087562" text-anchor="middle">连接 FIFO step</text>
-<text x="788.0" y="165.5" font-size="19" font-weight="500" fill="#122740" text-anchor="middle">step、slot、head、tail</text>
-<rect x="578" y="222" width="420" height="78" rx="11" fill="#e8f7f1" stroke="#77bfac" stroke-width="1.5"/>
-<text x="788.0" y="253.5" font-size="22" font-weight="700" fill="#087562" text-anchor="middle">NET 异步 request</text>
-<text x="788.0" y="280.5" font-size="19" font-weight="500" fill="#122740" text-anchor="middle">sizesFifo[slot]、mhandle</text>
-<rect x="578" y="337" width="420" height="78" rx="11" fill="#e8f7f1" stroke="#77bfac" stroke-width="1.5"/>
-<text x="788.0" y="368.5" font-size="22" font-weight="700" fill="#087562" text-anchor="middle">IB 连接的多个 QP</text>
-<text x="788.0" y="395.5" font-size="19" font-weight="500" fill="#122740" text-anchor="middle">nqps、send.offset、WQE</text>
-<path d="M788,186L788,220" fill="none" stroke="#087562" stroke-width="2.5" marker-end="url(#t)"/>
-<path d="M788,301L788,335" fill="none" stroke="#087562" stroke-width="2.5" marker-end="url(#t)"/>
-<path d="M462,376L510,376L510,146L576,146" fill="none" stroke="#8b4c09" stroke-width="2.5" marker-end="url(#a)"/>
-<rect x="42" y="474" width="956" height="60" rx="11" fill="#fff2dc" stroke="#dfb577" stroke-width="1.5"/>
-<text x="520.0" y="510.0" font-size="18" font-weight="700" fill="#8b4c09" text-anchor="middle">Simple Ring AR：1 个 chunk → 2 个 slice，每 slice 推进 2 个 FIFO step</text>
+<rect width="1040" height="710" fill="#fff"/>
+<text x="32" y="46" font-size="30" font-weight="700" fill="#122740" text-anchor="start">从同一个输入张量读懂五层数据切分</text>
+<text x="32" y="78" font-size="18" font-weight="500" fill="#435a72" text-anchor="start">沿着每张组合图从上往下读。每层的名字旁边标出对应的源码字段。</text>
+<rect x="135" y="110" width="770" height="85" rx="11" fill="#eaf3ff" stroke="#8ab6e3" stroke-width="1.5"/>
+<text x="520.0" y="135.5" font-size="18" font-weight="700" fill="#145c9e" text-anchor="middle">1 · 一轮处理多少输入</text>
+<text x="520.0" y="158.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">输入长度 work-&gt;count，通道数 nChannels</text>
+<text x="520.0" y="181.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">一轮起点 gridOffset，一轮跨度 loopSize</text>
+<rect x="135" y="210" width="770" height="85" rx="11" fill="#eaf3ff" stroke="#8ab6e3" stroke-width="1.5"/>
+<text x="520.0" y="235.5" font-size="18" font-weight="700" fill="#145c9e" text-anchor="middle">2 · 这一轮里，哪个通道处理哪块</text>
+<text x="520.0" y="258.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">通道逻辑编号 bid，块号 chunk 或机内索引 headRank</text>
+<text x="520.0" y="281.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">块起点 offset，实际搬运的元素数 nelem</text>
+<rect x="135" y="310" width="770" height="85" rx="11" fill="#eaf3ff" stroke="#8ab6e3" stroke-width="1.5"/>
+<text x="520.0" y="335.5" font-size="18" font-weight="700" fill="#145c9e" text-anchor="middle">3 · GPU 原语怎么搬这一块</text>
+<text x="520.0" y="358.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">Simple 按 sliceSize 分片，推进 StepPerSlice</text>
+<text x="520.0" y="381.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">LL / LL128 将有效数据、标记及补齐填入协议缓冲</text>
+<rect x="135" y="410" width="770" height="85" rx="11" fill="#e8f7f1" stroke="#77bfac" stroke-width="1.5"/>
+<text x="520.0" y="435.5" font-size="18" font-weight="700" fill="#087562" text-anchor="middle">4 · 连接槽位与进度</text>
+<text x="520.0" y="458.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">槽位 = step 对 8 取余；共享缓冲用 offsFifo 选地址</text>
+<text x="520.0" y="481.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">sizesFifo 给出本次登记的字节数</text>
+<rect x="135" y="510" width="770" height="85" rx="11" fill="#e8f7f1" stroke="#77bfac" stroke-width="1.5"/>
+<text x="520.0" y="535.5" font-size="18" font-weight="700" fill="#087562" text-anchor="middle">5 · 网络后端提交</text>
+<text x="520.0" y="558.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">普通 NET 发 Isend；内置 IB 再用 nqps 将请求拆到 QP</text>
+<text x="520.0" y="581.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">CollNet 调 collNetIallreduce，插件执行跨节点归约</text>
+<path d="M520,196L520,209" fill="none" stroke="#145c9e" stroke-width="2.5" marker-end="url(#b)"/>
+<path d="M520,296L520,309" fill="none" stroke="#145c9e" stroke-width="2.5" marker-end="url(#b)"/>
+<path d="M520,396L520,409" fill="none" stroke="#087562" stroke-width="2.5" marker-end="url(#t)"/>
+<path d="M520,496L520,509" fill="none" stroke="#087562" stroke-width="2.5" marker-end="url(#t)"/>
+<text x="520" y="644" font-size="20" font-weight="600" fill="#122740" text-anchor="middle">以下七张图都用 4,197,804 个 float。入口相同，随后按实际源码分支展开。</text>
 </g>
 </svg>

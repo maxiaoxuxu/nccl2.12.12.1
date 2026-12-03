@@ -17,13 +17,13 @@
 <text x="105.0" y="263.0" font-size="18" font-weight="700" fill="#435a72" text-anchor="middle">发送 GPU</text>
 <text x="105.0" y="286.0" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">用户 sendbuff</text>
 <rect x="220" y="230" width="163" height="77" rx="11" fill="#e8f7f1" stroke="#77bfac" stroke-width="1.5"/>
-<text x="301.5" y="263.0" font-size="18" font-weight="700" fill="#087562" text-anchor="middle">A 协议缓冲</text>
+<text x="301.5" y="263.0" font-size="18" font-weight="700" fill="#087562" text-anchor="middle">发送协议缓冲</text>
 <text x="301.5" y="286.0" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">host 或 GPU</text>
 <rect x="421" y="230" width="198" height="77" rx="11" fill="#e8f7f1" stroke="#77bfac" stroke-width="1.5"/>
 <text x="520.0" y="263.0" font-size="18" font-weight="700" fill="#087562" text-anchor="middle">两端 IB NIC</text>
 <text x="520.0" y="286.0" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">DMA 读 → 写</text>
 <rect x="657" y="230" width="163" height="77" rx="11" fill="#e8f7f1" stroke="#77bfac" stroke-width="1.5"/>
-<text x="738.5" y="263.0" font-size="18" font-weight="700" fill="#087562" text-anchor="middle">B 协议缓冲</text>
+<text x="738.5" y="263.0" font-size="18" font-weight="700" fill="#087562" text-anchor="middle">接收协议缓冲</text>
 <text x="738.5" y="286.0" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">host 或 GPU</text>
 <rect x="855" y="230" width="160" height="77" rx="11" fill="#f3f6fa" stroke="#afbed0" stroke-width="1.5"/>
 <text x="935.0" y="263.0" font-size="18" font-weight="700" fill="#435a72" text-anchor="middle">接收 GPU</text>

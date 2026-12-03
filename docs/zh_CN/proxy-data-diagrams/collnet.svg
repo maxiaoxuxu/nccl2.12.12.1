@@ -6,16 +6,16 @@
 <text x="32" y="46" font-size="30" font-weight="700" fill="#122740" text-anchor="start">CollNet 的一个 head 分片怎样归约</text>
 <text x="32" y="78" font-size="18" font-weight="500" fill="#435a72" text-anchor="start">图只追踪 head 1 的分片。每个节点对同一逻辑地址执行机内归约。</text>
 <rect x="31" y="105" width="406" height="66" rx="11" fill="#eaf3ff" stroke="#8ab6e3" stroke-width="1.5"/>
-<text x="234.0" y="132.5" font-size="18" font-weight="700" fill="#145c9e" text-anchor="middle">节点 A 的 GPU 输入</text>
+<text x="234.0" y="132.5" font-size="18" font-weight="700" fill="#145c9e" text-anchor="middle">节点 0 的 GPU 输入</text>
 <text x="234.0" y="155.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">Scatter 同一分片给 head 1</text>
 <rect x="603" y="105" width="406" height="66" rx="11" fill="#eaf3ff" stroke="#8ab6e3" stroke-width="1.5"/>
-<text x="806.0" y="132.5" font-size="18" font-weight="700" fill="#145c9e" text-anchor="middle">节点 B 的 GPU 输入</text>
+<text x="806.0" y="132.5" font-size="18" font-weight="700" fill="#145c9e" text-anchor="middle">节点 1 的 GPU 输入</text>
 <text x="806.0" y="155.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">Scatter 同一分片给 head 1</text>
 <rect x="31" y="212" width="406" height="66" rx="11" fill="#fff2dc" stroke="#dfb577" stroke-width="1.5"/>
-<text x="234.0" y="239.5" font-size="18" font-weight="700" fill="#8b4c09" text-anchor="middle">节点 A · head 1</text>
+<text x="234.0" y="239.5" font-size="18" font-weight="700" fill="#8b4c09" text-anchor="middle">节点 0 · head 1</text>
 <text x="234.0" y="262.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">机内 Reduce</text>
 <rect x="603" y="212" width="406" height="66" rx="11" fill="#fff2dc" stroke="#dfb577" stroke-width="1.5"/>
-<text x="806.0" y="239.5" font-size="18" font-weight="700" fill="#8b4c09" text-anchor="middle">节点 B · head 1</text>
+<text x="806.0" y="239.5" font-size="18" font-weight="700" fill="#8b4c09" text-anchor="middle">节点 1 · head 1</text>
 <text x="806.0" y="262.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">机内 Reduce</text>
 <rect x="294" y="313" width="452" height="67" rx="11" fill="#e8f7f1" stroke="#77bfac" stroke-width="1.5"/>
 <text x="520.0" y="341.0" font-size="18" font-weight="700" fill="#087562" text-anchor="middle">CollNet 插件 · Iallreduce</text>
