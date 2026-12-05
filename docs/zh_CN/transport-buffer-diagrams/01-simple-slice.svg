@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 632" width="1040" height="632" role="img" aria-labelledby="title summary"><title id="title">一片数据的去向 · P2P Write + Simple</title><desc id="summary">例子固定为 A→B，channelId=0，connIndex=0，step=2。只传 256 个 float。</desc><defs><marker id="blue-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 1 L9 5 L0 9 z" fill="#1267a1"/></marker><marker id="green-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 1 L9 5 L0 9 z" fill="#126b58"/></marker><marker id="orange-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 1 L9 5 L0 9 z" fill="#8e4608"/></marker><marker id="purple-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 1 L9 5 L0 9 z" fill="#554087"/></marker><pattern id="padding" patternUnits="userSpaceOnUse" width="8" height="8"><rect width="8" height="8" fill="#edf2f6"/><path d="M0 8L8 0" stroke="#bccbd6"/></pattern></defs><g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
+<rect x="0" y="0" width="1040" height="632" rx="0" fill="#f4f8fb" stroke="none"/>
+<text x="28" y="42" font-size="30" font-weight="700" fill="#17324a" text-anchor="start">一片数据的去向 · P2P Write + Simple</text>
+<text x="29" y="74" font-size="18" font-weight="400" fill="#486477" text-anchor="start">例子固定为 A→B，channelId=0，connIndex=0，step=2。只传 256 个 float。</text>
+<rect x="26" y="102" width="252" height="239" rx="12" fill="#fff" stroke="#c4d5e0"/>
+<rect x="313" y="102" width="701" height="239" rx="12" fill="#fff" stroke="#c4d5e0"/>
+<text x="43" y="139" font-size="24" font-weight="700" fill="#1267a1" text-anchor="start">GPU A 的显存</text>
+<text x="331" y="139" font-size="24" font-weight="700" fill="#1267a1" text-anchor="start">GPU B 的显存</text>
+<rect x="42" y="164" width="213" height="128" rx="10" fill="#e3f1fc" stroke="#c4d5e0"/>
+<text x="59" y="194" font-size="21" font-weight="700" fill="#17324a" text-anchor="start">A 的用户输入</text>
+<text x="59" y="223" font-size="17" font-weight="400" fill="#486477" text-anchor="start">sendbuff</text>
+<text x="59" y="248" font-size="17" font-weight="400" fill="#486477" text-anchor="start">元素 [1024, 1280)</text>
+<text x="59" y="273" font-size="17" font-weight="400" fill="#486477" text-anchor="start">256 float = 1,024 B</text>
+<rect x="369" y="164" width="291" height="128" rx="10" fill="#ffead1" stroke="#c4d5e0"/>
+<text x="386" y="194" font-size="21" font-weight="700" fill="#17324a" text-anchor="start">B 的 NCCL 槽 2</text>
+<text x="386" y="223" font-size="17" font-weight="400" fill="#486477" text-anchor="start">buffs[SIMPLE] + 槽距 × 2</text>
+<text x="386" y="248" font-size="17" font-weight="400" fill="#486477" text-anchor="start">相对分配块起点的字节区间</text>
+<text x="386" y="273" font-size="17" font-weight="400" fill="#486477" text-anchor="start">[6,492,160, 6,493,184)</text>
+<rect x="775" y="164" width="220" height="128" rx="10" fill="#e3f1fc" stroke="#c4d5e0"/>
+<text x="792" y="194" font-size="21" font-weight="700" fill="#17324a" text-anchor="start">B 的用户输出</text>
+<text x="792" y="223" font-size="17" font-weight="400" fill="#486477" text-anchor="start">recvbuff</text>
+<text x="792" y="248" font-size="17" font-weight="400" fill="#486477" text-anchor="start">元素 [1024, 1280)</text>
+<text x="792" y="273" font-size="17" font-weight="400" fill="#486477" text-anchor="start">收到同一片 1,024 B</text>
+<text x="313" y="197" font-size="18" font-weight="700" fill="#1267a1" text-anchor="middle">A 写</text>
+<path d="M257 221 H363" fill="none" stroke="#1267a1" stroke-width="2.5" marker-end="url(#blue-arrow)"/>
+<text x="717" y="197" font-size="18" font-weight="700" fill="#1267a1" text-anchor="middle">B 读并复制</text>
+<path d="M663 221 H769" fill="none" stroke="#1267a1" stroke-width="2.5" marker-end="url(#blue-arrow)"/>
+<text x="42" y="322" font-size="18" font-weight="700" fill="#126b58" text-anchor="start">head 在 A 的控制区</text>
+<text x="369" y="322" font-size="18" font-weight="700" fill="#126b58" text-anchor="start">tail 在 B 的控制区</text>
+<text x="43" y="376" font-size="21" font-weight="700" fill="#17324a" text-anchor="start">先搬数据，再通知对方。下面从上往下读。</text>
+<rect x="44" y="394" width="952" height="44" rx="6" fill="#fff" stroke="#d2dfe8"/>
+<text x="57" y="424" font-size="18" font-weight="700" fill="#126b58" text-anchor="start">1  A 等可写</text>
+<text x="278" y="424" font-size="17" font-weight="400" fill="#17324a" text-anchor="start">A 读到 head = 2，检查 2 + 8 ≥ 3，通过。</text>
+<rect x="44" y="445" width="952" height="44" rx="6" fill="#eaf1f6" stroke="#d2dfe8"/>
+<text x="57" y="475" font-size="18" font-weight="700" fill="#1267a1" text-anchor="start">2  A 写 1,024 B</text>
+<text x="278" y="475" font-size="17" font-weight="400" fill="#17324a" text-anchor="start">A 写 B 的槽 2，随后把 tail 更新为 3。</text>
+<rect x="44" y="496" width="952" height="44" rx="6" fill="#fff" stroke="#d2dfe8"/>
+<text x="57" y="526" font-size="18" font-weight="700" fill="#8e4608" text-anchor="start">3  B 读槽 2</text>
+<text x="278" y="526" font-size="17" font-weight="400" fill="#17324a" text-anchor="start">B 看到 tail ≥ 3，读同一个槽并写本地 recvbuff。</text>
+<rect x="44" y="547" width="952" height="44" rx="6" fill="#eaf1f6" stroke="#d2dfe8"/>
+<text x="57" y="577" font-size="18" font-weight="700" fill="#126b58" text-anchor="start">4  B 归还槽位</text>
+<text x="278" y="577" font-size="17" font-weight="400" fill="#17324a" text-anchor="start">B 更新 A 控制区的 head = 3，后续可复用槽 2。</text>
+</g></svg>

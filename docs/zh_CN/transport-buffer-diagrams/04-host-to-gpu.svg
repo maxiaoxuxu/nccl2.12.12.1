@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 580" width="1040" height="580" role="img" aria-labelledby="title summary"><title id="title">GPU 怎样得到地址 · 以 A 看见 B 的 Simple 缓冲为例</title><desc id="summary">从上向下读。紫色传递地址或描述，蓝色在运行时使用地址读写那片数据。</desc><defs><marker id="blue-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 1 L9 5 L0 9 z" fill="#1267a1"/></marker><marker id="green-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 1 L9 5 L0 9 z" fill="#126b58"/></marker><marker id="orange-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 1 L9 5 L0 9 z" fill="#8e4608"/></marker><marker id="purple-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 1 L9 5 L0 9 z" fill="#554087"/></marker><pattern id="padding" patternUnits="userSpaceOnUse" width="8" height="8"><rect width="8" height="8" fill="#edf2f6"/><path d="M0 8L8 0" stroke="#bccbd6"/></pattern></defs><g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
+<rect x="0" y="0" width="1040" height="580" rx="0" fill="#f4f8fb" stroke="none"/>
+<text x="28" y="42" font-size="30" font-weight="700" fill="#17324a" text-anchor="start">GPU 怎样得到地址 · 以 A 看见 B 的 Simple 缓冲为例</text>
+<text x="29" y="74" font-size="18" font-weight="400" fill="#486477" text-anchor="start">从上向下读。紫色传递地址或描述，蓝色在运行时使用地址读写那片数据。</text>
+<rect x="32" y="110" width="450" height="118" rx="10" fill="#eee8fa" stroke="#c4d5e0"/>
+<text x="49" y="140" font-size="21" font-weight="700" fill="#17324a" text-anchor="start">建链阶段 · B 申请接收块</text>
+<text x="49" y="169" font-size="17" font-weight="400" fill="#486477" text-anchor="start">P2P recv setup 计算 recvSize</text>
+<text x="49" y="194" font-size="17" font-weight="400" fill="#486477" text-anchor="start">B Proxy 返回显存地址和 CUDA IPC 句柄</text>
+<rect x="559" y="110" width="450" height="118" rx="10" fill="#eee8fa" stroke="#c4d5e0"/>
+<text x="576" y="140" font-size="21" font-weight="700" fill="#17324a" text-anchor="start">建链阶段 · A 映射 B 的块</text>
+<text x="576" y="169" font-size="17" font-weight="400" fill="#486477" text-anchor="start">A 收到 B 的 p2pConnectInfo</text>
+<text x="576" y="194" font-size="17" font-weight="400" fill="#486477" text-anchor="start">同进程用 peer 地址，跨进程打开 IPC</text>
+<path d="M485 167 H553" fill="none" stroke="#554087" stroke-width="2.5" marker-end="url(#purple-arrow)"/>
+<text x="521" y="147" font-size="16" font-weight="700" fill="#554087" text-anchor="middle">交换</text>
+<path d="M784 232 V264" fill="none" stroke="#554087" stroke-width="2.5" marker-end="url(#purple-arrow)"/>
+<rect x="559" y="271" width="450" height="103" rx="10" fill="#eee8fa" stroke="#c4d5e0"/>
+<text x="576" y="301" font-size="21" font-weight="700" fill="#17324a" text-anchor="start">A 的 Host peers 表</text>
+<text x="576" y="330" font-size="17" font-weight="400" fill="#486477" text-anchor="start">peers[B].send[0].conn.buffs[SIMPLE]</text>
+<text x="576" y="355" font-size="17" font-weight="400" fill="#486477" text-anchor="start">= B 分配块的本地 GPU 视图 + 5,443,584 B</text>
+<rect x="32" y="271" width="450" height="103" rx="10" fill="#e3f1fc" stroke="#c4d5e0"/>
+<text x="49" y="301" font-size="21" font-weight="700" fill="#17324a" text-anchor="start">A 的设备 devPeers 表</text>
+<text x="49" y="330" font-size="17" font-weight="400" fill="#486477" text-anchor="start">devPeers[B].send[0].conn</text>
+<text x="49" y="355" font-size="17" font-weight="400" fill="#486477" text-anchor="start">保存相同的 Simple 基址和 head、tail 指针</text>
+<path d="M555 321 H489" fill="none" stroke="#554087" stroke-width="2.5" marker-end="url(#purple-arrow)"/>
+<text x="520" y="301" font-size="16" font-weight="700" fill="#554087" text-anchor="middle">H2D</text>
+<path d="M251 377 V407" fill="none" stroke="#1267a1" stroke-width="2.5" marker-end="url(#blue-arrow)"/>
+<rect x="32" y="414" width="450" height="106" rx="10" fill="#e3f1fc" stroke="#c4d5e0"/>
+<text x="49" y="444" font-size="21" font-weight="700" fill="#17324a" text-anchor="start">通信阶段 · GPU A 的 Simple 原语</text>
+<text x="49" y="473" font-size="17" font-weight="400" fill="#486477" text-anchor="start">按 step % 8 选槽 2，加 1,048,576 B</text>
+<text x="49" y="498" font-size="17" font-weight="400" fill="#486477" text-anchor="start">数据从 A 的 sendbuff 写入 B 的实际槽</text>
+<rect x="559" y="414" width="450" height="106" rx="10" fill="#ffead1" stroke="#c4d5e0"/>
+<text x="576" y="444" font-size="21" font-weight="700" fill="#17324a" text-anchor="start">B 的显存槽 2</text>
+<text x="576" y="473" font-size="17" font-weight="400" fill="#486477" text-anchor="start">写入分配块的 [6,492,160, 6,493,184)</text>
+<text x="576" y="498" font-size="17" font-weight="400" fill="#486477" text-anchor="start">B 从自己 recv 连接里的同一块读取</text>
+<path d="M486 469 H553" fill="none" stroke="#1267a1" stroke-width="2.5" marker-end="url(#blue-arrow)"/>
+<text x="33" y="551" font-size="18" font-weight="400" fill="#486477" text-anchor="start">紫色的 H2D 复制携带 connector。蓝色的数据写入发生在 kernel 开始执行以后。</text>
+</g></svg>

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 540" width="1040" height="540" role="img" aria-labelledby="title summary"><title id="title">CollNet · 四片结果中，GPU 怎样找到第 4 片</title><desc id="summary">例子为 nChannels=8，group 0，槽 2。接收半区的偏移从共享池基址计算。</desc><defs><marker id="blue-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 1 L9 5 L0 9 z" fill="#1267a1"/></marker><marker id="green-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 1 L9 5 L0 9 z" fill="#126b58"/></marker><marker id="orange-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 1 L9 5 L0 9 z" fill="#8e4608"/></marker><marker id="purple-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 1 L9 5 L0 9 z" fill="#554087"/></marker><pattern id="padding" patternUnits="userSpaceOnUse" width="8" height="8"><rect width="8" height="8" fill="#edf2f6"/><path d="M0 8L8 0" stroke="#bccbd6"/></pattern></defs><g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
+<rect x="0" y="0" width="1040" height="540" rx="0" fill="#f4f8fb" stroke="none"/>
+<text x="28" y="42" font-size="30" font-weight="700" fill="#17324a" text-anchor="start">CollNet · 四片结果中，GPU 怎样找到第 4 片</text>
+<text x="29" y="74" font-size="18" font-weight="400" fill="#486477" text-anchor="start">例子为 nChannels=8，group 0，槽 2。接收半区的偏移从共享池基址计算。</text>
+<rect x="30" y="113" width="296" height="108" rx="10" fill="#e3f1fc" stroke="#c4d5e0"/>
+<text x="47" y="143" font-size="21" font-weight="700" fill="#17324a" text-anchor="start">发送半区</text>
+<text x="47" y="172" font-size="17" font-weight="400" fill="#486477" text-anchor="start">head GPU 写机内处理后的片</text>
+<text x="47" y="197" font-size="17" font-weight="400" fill="#486477" text-anchor="start">group 0 从 8,388,608 B 开始</text>
+<rect x="397" y="113" width="247" height="108" rx="10" fill="#eee8fa" stroke="#c4d5e0"/>
+<text x="414" y="143" font-size="21" font-weight="700" fill="#17324a" text-anchor="start">外部 CollNet 插件</text>
+<text x="414" y="172" font-size="17" font-weight="400" fill="#486477" text-anchor="start">iallreduce 处理全组</text>
+<text x="414" y="197" font-size="17" font-weight="400" fill="#486477" text-anchor="start">输出共 1,048,576 B</text>
+<rect x="716" y="113" width="294" height="108" rx="10" fill="#e1f4ed" stroke="#c4d5e0"/>
+<text x="733" y="143" font-size="21" font-weight="700" fill="#17324a" text-anchor="start">接收半区</text>
+<text x="733" y="172" font-size="17" font-weight="400" fill="#486477" text-anchor="start">reqFifo 给出整组目标地址</text>
+<text x="733" y="197" font-size="17" font-weight="400" fill="#486477" text-anchor="start">从 41,943,040 B 开始</text>
+<path d="M329 168 H391" fill="none" stroke="#1267a1" stroke-width="2.5" marker-end="url(#blue-arrow)"/>
+<path d="M647 168 H710" fill="none" stroke="#1267a1" stroke-width="2.5" marker-end="url(#blue-arrow)"/>
+<text x="43" y="267" font-size="19" font-weight="700" fill="#17324a" text-anchor="start">放大接收区这一组。每片 262,144 B，只高亮 GPU 此处要读的第 4 片。</text>
+<rect x="44" y="289" width="238" height="82" rx="0" fill="#e1f4ed" stroke="#c4d5e0"/>
+<text x="163" y="321" font-size="20" font-weight="700" fill="#126b58" text-anchor="middle">子任务 0 · 第 1 片</text>
+<text x="163" y="350" font-size="17" font-weight="400" fill="#126b58" text-anchor="middle">起点 41,943,040 B</text>
+<rect x="282" y="289" width="238" height="82" rx="0" fill="#e1f4ed" stroke="#c4d5e0"/>
+<text x="401" y="321" font-size="20" font-weight="700" fill="#126b58" text-anchor="middle">子任务 1 · 第 2 片</text>
+<text x="401" y="350" font-size="17" font-weight="400" fill="#126b58" text-anchor="middle">起点 42,205,184 B</text>
+<rect x="520" y="289" width="238" height="82" rx="0" fill="#e1f4ed" stroke="#c4d5e0"/>
+<text x="639" y="321" font-size="20" font-weight="700" fill="#126b58" text-anchor="middle">子任务 2 · 第 3 片</text>
+<text x="639" y="350" font-size="17" font-weight="400" fill="#126b58" text-anchor="middle">起点 42,467,328 B</text>
+<rect x="758" y="289" width="238" height="82" rx="0" fill="#ffead1" stroke="#c4d5e0"/>
+<text x="877" y="321" font-size="20" font-weight="700" fill="#8e4608" text-anchor="middle">子任务 3 · 第 4 片</text>
+<text x="877" y="350" font-size="17" font-weight="400" fill="#8e4608" text-anchor="middle">起点 42,729,472 B</text>
+<path d="M877 374 V406" fill="none" stroke="#8e4608" stroke-width="2.5" marker-end="url(#orange-arrow)"/>
+<rect x="44" y="412" width="952" height="89" rx="10" fill="#ffead1" stroke="#c4d5e0"/>
+<text x="61" y="442" font-size="21" font-weight="700" fill="#17324a" text-anchor="start">Recv Proxy 先给第 4 片的设备连接写偏移，再发布 tail</text>
+<text x="61" y="471" font-size="17" font-weight="400" fill="#486477" text-anchor="start">offsFifo[2] = 42,729,472 B。GPU 从 devPeers[nRanks].recv[0].conn 取池基址，再加这个偏移。</text>
+</g></svg>

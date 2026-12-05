@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 517" width="1040" height="517" role="img" aria-labelledby="title summary"><title id="title">4 MiB 的 Simple 区怎样用 · 放大槽 2</title><desc id="summary">上面以 Simple 基址为 0，下面以槽 2 的首地址为 0。两级都是字节偏移。</desc><defs><marker id="blue-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 1 L9 5 L0 9 z" fill="#1267a1"/></marker><marker id="green-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 1 L9 5 L0 9 z" fill="#126b58"/></marker><marker id="orange-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 1 L9 5 L0 9 z" fill="#8e4608"/></marker><marker id="purple-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 1 L9 5 L0 9 z" fill="#554087"/></marker><pattern id="padding" patternUnits="userSpaceOnUse" width="8" height="8"><rect width="8" height="8" fill="#edf2f6"/><path d="M0 8L8 0" stroke="#bccbd6"/></pattern></defs><g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
+<rect x="0" y="0" width="1040" height="517" rx="0" fill="#f4f8fb" stroke="none"/>
+<text x="28" y="42" font-size="30" font-weight="700" fill="#17324a" text-anchor="start">4 MiB 的 Simple 区怎样用 · 放大槽 2</text>
+<text x="29" y="74" font-size="18" font-weight="400" fill="#486477" text-anchor="start">上面以 Simple 基址为 0，下面以槽 2 的首地址为 0。两级都是字节偏移。</text>
+<text x="40" y="119" font-size="22" font-weight="700" fill="#17324a" text-anchor="start">整个协议区  4,194,304 B  ÷  NCCL_STEPS 8  =  每槽 524,288 B</text>
+<rect x="40" y="147" width="120" height="74" rx="0" fill="#e3f1fc" stroke="#c4d5e0"/>
+<text x="100" y="175" font-size="21" font-weight="700" fill="#1267a1" text-anchor="middle">槽 0</text>
+<text x="100" y="204" font-size="16" font-weight="400" fill="#17324a" text-anchor="middle">0</text>
+<rect x="160" y="147" width="120" height="74" rx="0" fill="#e3f1fc" stroke="#c4d5e0"/>
+<text x="220" y="175" font-size="21" font-weight="700" fill="#1267a1" text-anchor="middle">槽 1</text>
+<text x="220" y="204" font-size="16" font-weight="400" fill="#17324a" text-anchor="middle">524,288</text>
+<rect x="280" y="147" width="120" height="74" rx="0" fill="#ffead1" stroke="#8e4608"/>
+<text x="340" y="175" font-size="21" font-weight="700" fill="#8e4608" text-anchor="middle">槽 2</text>
+<text x="340" y="204" font-size="16" font-weight="400" fill="#17324a" text-anchor="middle">1,048,576</text>
+<rect x="400" y="147" width="120" height="74" rx="0" fill="#e3f1fc" stroke="#c4d5e0"/>
+<text x="460" y="175" font-size="21" font-weight="700" fill="#1267a1" text-anchor="middle">槽 3</text>
+<text x="460" y="204" font-size="16" font-weight="400" fill="#17324a" text-anchor="middle">1,572,864</text>
+<rect x="520" y="147" width="120" height="74" rx="0" fill="#e3f1fc" stroke="#c4d5e0"/>
+<text x="580" y="175" font-size="21" font-weight="700" fill="#1267a1" text-anchor="middle">槽 4</text>
+<text x="580" y="204" font-size="16" font-weight="400" fill="#17324a" text-anchor="middle">2,097,152</text>
+<rect x="640" y="147" width="120" height="74" rx="0" fill="#e3f1fc" stroke="#c4d5e0"/>
+<text x="700" y="175" font-size="21" font-weight="700" fill="#1267a1" text-anchor="middle">槽 5</text>
+<text x="700" y="204" font-size="16" font-weight="400" fill="#17324a" text-anchor="middle">2,621,440</text>
+<rect x="760" y="147" width="120" height="74" rx="0" fill="#e3f1fc" stroke="#c4d5e0"/>
+<text x="820" y="175" font-size="21" font-weight="700" fill="#1267a1" text-anchor="middle">槽 6</text>
+<text x="820" y="204" font-size="16" font-weight="400" fill="#17324a" text-anchor="middle">3,145,728</text>
+<rect x="880" y="147" width="120" height="74" rx="0" fill="#e3f1fc" stroke="#c4d5e0"/>
+<text x="940" y="175" font-size="21" font-weight="700" fill="#1267a1" text-anchor="middle">槽 7</text>
+<text x="940" y="204" font-size="16" font-weight="400" fill="#17324a" text-anchor="middle">3,670,016</text>
+<text x="998" y="245" font-size="16" font-weight="400" fill="#486477" text-anchor="end">Simple 区末尾 4,194,304</text>
+<path d="M280 225 L42 320" fill="none" stroke="#8e4608" stroke-width="2.5" stroke-dasharray="7 6"/>
+<path d="M400 225 L994 320" fill="none" stroke="#8e4608" stroke-width="2.5" stroke-dasharray="7 6"/>
+<rect x="36" y="283" width="383" height="34" rx="4" fill="#f4f8fb"/>
+<text x="42" y="306" font-size="21" font-weight="700" fill="#8e4608" text-anchor="start">槽 2 放大 · 整个槽保留 512 KiB</text>
+<rect x="42" y="326" width="950" height="78" rx="0" fill="#edf2f6" stroke="#c4d5e0"/>
+<rect x="42" y="326" width="240" height="78" rx="0" fill="#ffead1" stroke="#8e4608"/>
+<text x="55" y="355" font-size="20" font-weight="700" fill="#8e4608" text-anchor="start">本片写入 1,024 B</text>
+<text x="55" y="382" font-size="18" font-weight="400" fill="#8e4608" text-anchor="start">256 float × 4 B</text>
+<text x="312" y="369" font-size="19" font-weight="400" fill="#486477" text-anchor="start">这一片写到槽内 1,024 B 即结束</text>
+<text x="42" y="433" font-size="17" font-weight="400" fill="#17324a" text-anchor="start">槽内 0 B</text>
+<text x="282" y="433" font-size="17" font-weight="400" fill="#17324a" text-anchor="middle">槽内 1,024 B</text>
+<text x="992" y="433" font-size="17" font-weight="400" fill="#17324a" text-anchor="end">槽内 524,288 B</text>
+<text x="42" y="477" font-size="18" font-weight="400" fill="#17324a" text-anchor="start">合回 Simple 基址：本片 [1,048,576, 1,049,600) · 槽 2 [1,048,576, 1,572,864)</text>
+<text x="42" y="503" font-size="16" font-weight="400" fill="#486477" text-anchor="start">为看清实际写入范围，底部的 1,024 B 段采用放大宽度。</text>
+</g></svg>

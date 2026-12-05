@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 574" width="1040" height="574" role="img" aria-labelledby="title summary"><title id="title">A 的 2 MiB 和 B 的 10 MiB 是怎样得到的</title><desc id="summary">P2P Write · 默认 x86-64 · 每端先累加自己的字节数，再各自按 2 MiB 对齐。</desc><defs><marker id="blue-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 1 L9 5 L0 9 z" fill="#1267a1"/></marker><marker id="green-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 1 L9 5 L0 9 z" fill="#126b58"/></marker><marker id="orange-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 1 L9 5 L0 9 z" fill="#8e4608"/></marker><marker id="purple-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 1 L9 5 L0 9 z" fill="#554087"/></marker><pattern id="padding" patternUnits="userSpaceOnUse" width="8" height="8"><rect width="8" height="8" fill="#edf2f6"/><path d="M0 8L8 0" stroke="#bccbd6"/></pattern></defs><g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
+<rect x="0" y="0" width="1040" height="574" rx="0" fill="#f4f8fb" stroke="none"/>
+<text x="28" y="42" font-size="30" font-weight="700" fill="#17324a" text-anchor="start">A 的 2 MiB 和 B 的 10 MiB 是怎样得到的</text>
+<text x="29" y="74" font-size="18" font-weight="400" fill="#486477" text-anchor="start">P2P Write · 默认 x86-64 · 每端先累加自己的字节数，再各自按 2 MiB 对齐。</text>
+<path d="M46.0 104 V113 M46.0 149 V190 M46.0 241 V283" fill="none" stroke="#a7b8c5" stroke-width="2.5"/>
+<text x="46" y="100" font-size="17" font-weight="400" fill="#486477" text-anchor="middle">0 MiB</text>
+<path d="M235.6 104 V113 M235.6 149 V190 M235.6 241 V283" fill="none" stroke="#a7b8c5" stroke-width="2.5"/>
+<text x="235.6" y="100" font-size="17" font-weight="400" fill="#486477" text-anchor="middle">2 MiB</text>
+<path d="M425.2 104 V113 M425.2 149 V190 M425.2 241 V283" fill="none" stroke="#a7b8c5" stroke-width="2.5"/>
+<text x="425.2" y="100" font-size="17" font-weight="400" fill="#486477" text-anchor="middle">4 MiB</text>
+<path d="M614.8 104 V113 M614.8 149 V190 M614.8 241 V283" fill="none" stroke="#a7b8c5" stroke-width="2.5"/>
+<text x="614.8" y="100" font-size="17" font-weight="400" fill="#486477" text-anchor="middle">6 MiB</text>
+<path d="M804.4 104 V113 M804.4 149 V190 M804.4 241 V283" fill="none" stroke="#a7b8c5" stroke-width="2.5"/>
+<text x="804.4" y="100" font-size="17" font-weight="400" fill="#486477" text-anchor="middle">8 MiB</text>
+<path d="M994.0 104 V113 M994.0 149 V190 M994.0 241 V283" fill="none" stroke="#a7b8c5" stroke-width="2.5"/>
+<text x="994" y="100" font-size="17" font-weight="400" fill="#486477" text-anchor="middle">10 MiB</text>
+<text x="47" y="138" font-size="21" font-weight="700" fill="#17324a" text-anchor="start">A：只有 4,096 B 的发送控制区</text>
+<rect x="46" y="150" width="189.6" height="39" rx="0" fill="url(#padding)" stroke="#c4d5e0"/>
+<rect x="46" y="150" width="3" height="39" rx="0" fill="#554087" stroke="none"/>
+<text x="258" y="176" font-size="19" font-weight="700" fill="#554087" text-anchor="start">申请 2,097,152 B（2 MiB）</text>
+<text x="47" y="228" font-size="21" font-weight="700" fill="#17324a" text-anchor="start">B：接收控制区后面依次是 LL、LL128、Simple</text>
+<rect x="46" y="242" width="3" height="40" rx="0" fill="#554087" stroke="#c4d5e0"/>
+<rect x="46.3703" y="242" width="47.4" height="40" rx="0" fill="#e1f4ed" stroke="#c4d5e0"/>
+<rect x="93.7703" y="242" width="444.375" height="40" rx="0" fill="#e3f1fc" stroke="#c4d5e0"/>
+<rect x="538.145" y="242" width="379.2" height="40" rx="0" fill="#ffead1" stroke="#c4d5e0"/>
+<rect x="917.345" y="242" width="76.6547" height="40" rx="0" fill="url(#padding)" stroke="#c4d5e0"/>
+<text x="315.958" y="268" font-size="19" font-weight="700" fill="#1267a1" text-anchor="middle">LL128</text>
+<text x="727.745" y="268" font-size="19" font-weight="700" fill="#8e4608" text-anchor="middle">Simple</text>
+<text x="994" y="311" font-size="19" font-weight="700" fill="#17324a" text-anchor="end">申请 10,485,760 B（10 MiB）</text>
+<path d="M46 242 V282" fill="none" stroke="#554087" stroke-width="3"/>
+<text x="46" y="317" font-size="19" font-weight="700" fill="#17324a" text-anchor="start">B 分配块的放大索引 · 以下按相对基址的字节数读</text>
+<rect x="46" y="326" width="948" height="31" rx="3" fill="#fff" stroke="#c4d5e0"/>
+<text x="58" y="347" font-size="17" font-weight="700" fill="#554087" text-anchor="start">接收控制区</text>
+<text x="260" y="347" font-size="17" font-weight="400" fill="#17324a" text-anchor="start">[0, 4,096)</text>
+<text x="733" y="347" font-size="17" font-weight="400" fill="#17324a" text-anchor="start">4,096 B</text>
+<rect x="46" y="361" width="948" height="31" rx="3" fill="#edf3f8" stroke="#c4d5e0"/>
+<text x="58" y="382" font-size="17" font-weight="700" fill="#126b58" text-anchor="start">LL</text>
+<text x="260" y="382" font-size="17" font-weight="400" fill="#17324a" text-anchor="start">[4,096, 528,384)</text>
+<text x="733" y="382" font-size="17" font-weight="400" fill="#17324a" text-anchor="start">524,288 B</text>
+<rect x="46" y="396" width="948" height="31" rx="3" fill="#fff" stroke="#c4d5e0"/>
+<text x="58" y="417" font-size="17" font-weight="700" fill="#1267a1" text-anchor="start">LL128</text>
+<text x="260" y="417" font-size="17" font-weight="400" fill="#17324a" text-anchor="start">[528,384, 5,443,584)</text>
+<text x="733" y="417" font-size="17" font-weight="400" fill="#17324a" text-anchor="start">4,915,200 B</text>
+<rect x="46" y="431" width="948" height="31" rx="3" fill="#edf3f8" stroke="#c4d5e0"/>
+<text x="58" y="452" font-size="17" font-weight="700" fill="#8e4608" text-anchor="start">Simple</text>
+<text x="260" y="452" font-size="17" font-weight="400" fill="#17324a" text-anchor="start">[5,443,584, 9,637,888)</text>
+<text x="733" y="452" font-size="17" font-weight="400" fill="#17324a" text-anchor="start">4,194,304 B</text>
+<rect x="46" y="466" width="948" height="31" rx="3" fill="#fff" stroke="#c4d5e0"/>
+<text x="58" y="487" font-size="17" font-weight="700" fill="#486477" text-anchor="start">对齐余量</text>
+<text x="260" y="487" font-size="17" font-weight="400" fill="#17324a" text-anchor="start">[9,637,888, 10,485,760)</text>
+<text x="733" y="487" font-size="17" font-weight="400" fill="#17324a" text-anchor="start">847,872 B</text>
+<text x="46" y="542" font-size="20" font-weight="700" fill="#17324a" text-anchor="start">单方向共两块：2,097,152 B + 10,485,760 B = 12,582,912 B（12 MiB）。</text>
+</g></svg>

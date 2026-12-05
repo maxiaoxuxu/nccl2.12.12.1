@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 517" width="1040" height="517" role="img" aria-labelledby="title summary"><title id="title">SHM · 两个地址指向同一块主机共享页</title><desc id="summary">A→B 仍传 1,024 B。这里的 Simple 槽在 B 创建的共享段里，两边 GPU 都访问这份主机内存。</desc><defs><marker id="blue-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 1 L9 5 L0 9 z" fill="#1267a1"/></marker><marker id="green-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 1 L9 5 L0 9 z" fill="#126b58"/></marker><marker id="orange-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 1 L9 5 L0 9 z" fill="#8e4608"/></marker><marker id="purple-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 1 L9 5 L0 9 z" fill="#554087"/></marker><pattern id="padding" patternUnits="userSpaceOnUse" width="8" height="8"><rect width="8" height="8" fill="#edf2f6"/><path d="M0 8L8 0" stroke="#bccbd6"/></pattern></defs><g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
+<rect x="0" y="0" width="1040" height="517" rx="0" fill="#f4f8fb" stroke="none"/>
+<text x="28" y="42" font-size="30" font-weight="700" fill="#17324a" text-anchor="start">SHM · 两个地址指向同一块主机共享页</text>
+<text x="29" y="74" font-size="18" font-weight="400" fill="#486477" text-anchor="start">A→B 仍传 1,024 B。这里的 Simple 槽在 B 创建的共享段里，两边 GPU 都访问这份主机内存。</text>
+<rect x="34" y="116" width="411" height="105" rx="10" fill="#e3f1fc" stroke="#c4d5e0"/>
+<text x="51" y="146" font-size="21" font-weight="700" fill="#17324a" text-anchor="start">A 的进程与 GPU</text>
+<text x="51" y="175" font-size="17" font-weight="400" fill="#486477" text-anchor="start">打开 B 的共享段得到 devRemHostMem</text>
+<text x="51" y="200" font-size="17" font-weight="400" fill="#486477" text-anchor="start">A 用自己的 GPU 地址写槽 2</text>
+<rect x="595" y="116" width="411" height="105" rx="10" fill="#e1f4ed" stroke="#c4d5e0"/>
+<text x="612" y="146" font-size="21" font-weight="700" fill="#17324a" text-anchor="start">B 的进程与 GPU</text>
+<text x="612" y="175" font-size="17" font-weight="400" fill="#486477" text-anchor="start">创建并映射得到 devHostMem</text>
+<text x="612" y="200" font-size="17" font-weight="400" fill="#486477" text-anchor="start">B 用自己的 GPU 地址读槽 2</text>
+<path d="M229 225 V252 H359 V280" fill="none" stroke="#1267a1" stroke-width="2.5" marker-end="url(#blue-arrow)"/>
+<path d="M676 280 V252 H794 V226" fill="none" stroke="#126b58" stroke-width="2.5" marker-end="url(#green-arrow)"/>
+<text x="239" y="248" font-size="16" font-weight="700" fill="#1267a1" text-anchor="start">GPU 写</text>
+<text x="734" y="248" font-size="16" font-weight="700" fill="#126b58" text-anchor="start">GPU 读</text>
+<rect x="130" y="286" width="780" height="144" rx="12" fill="#fff" stroke="#c4d5e0"/>
+<text x="150" y="321" font-size="22" font-weight="700" fill="#17324a" text-anchor="start">同一份 /dev/shm 接收段 · B 创建，共 9,637,888 B</text>
+<rect x="149" y="341" width="737" height="43" rx="6" fill="#ffead1" stroke="#8e4608"/>
+<text x="164" y="369" font-size="18" font-weight="700" fill="#8e4608" text-anchor="start">Simple 槽 2 的本片：相对共享段起点 [6,492,160, 6,493,184)</text>
+<text x="150" y="411" font-size="17" font-weight="400" fill="#486477" text-anchor="start">A 写完发布 B 控制区的 tail。B 加载后更新 A 发送共享段的 head。</text>
+<text x="35" y="470" font-size="20" font-weight="700" fill="#554087" text-anchor="start">mmap → cudaHostRegister（Mapped）→ cudaHostGetDevicePointer</text>
+<text x="35" y="496" font-size="17" font-weight="400" fill="#486477" text-anchor="start">两边分别做映射和注册。上述槽只在这一份接收共享段里存放一次。</text>
+</g></svg>

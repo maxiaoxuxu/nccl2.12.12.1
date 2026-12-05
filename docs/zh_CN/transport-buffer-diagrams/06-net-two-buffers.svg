@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 545" width="1040" height="545" role="img" aria-labelledby="title summary"><title id="title">NET · 1,024 B 从 A 的本地槽搬到 B 的本地槽</title><desc id="summary">普通 NET 独占、无 GDR。每端本地 Simple 槽距为 524,288 B，两个本地基址各自独立。</desc><defs><marker id="blue-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 1 L9 5 L0 9 z" fill="#1267a1"/></marker><marker id="green-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 1 L9 5 L0 9 z" fill="#126b58"/></marker><marker id="orange-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 1 L9 5 L0 9 z" fill="#8e4608"/></marker><marker id="purple-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 1 L9 5 L0 9 z" fill="#554087"/></marker><pattern id="padding" patternUnits="userSpaceOnUse" width="8" height="8"><rect width="8" height="8" fill="#edf2f6"/><path d="M0 8L8 0" stroke="#bccbd6"/></pattern></defs><g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
+<rect x="0" y="0" width="1040" height="545" rx="0" fill="#f4f8fb" stroke="none"/>
+<text x="28" y="42" font-size="30" font-weight="700" fill="#17324a" text-anchor="start">NET · 1,024 B 从 A 的本地槽搬到 B 的本地槽</text>
+<text x="29" y="74" font-size="18" font-weight="400" fill="#486477" text-anchor="start">普通 NET 独占、无 GDR。每端本地 Simple 槽距为 524,288 B，两个本地基址各自独立。</text>
+<rect x="29" y="109" width="300" height="136" rx="10" fill="#e3f1fc" stroke="#c4d5e0"/>
+<text x="46" y="139" font-size="21" font-weight="700" fill="#17324a" text-anchor="start">节点 A · 发送缓冲</text>
+<text x="46" y="168" font-size="17" font-weight="400" fill="#486477" text-anchor="start">GPU A 写本地 Simple 槽 2</text>
+<text x="46" y="193" font-size="17" font-weight="400" fill="#486477" text-anchor="start">A 基址 + 1,048,576 B</text>
+<text x="46" y="218" font-size="17" font-weight="400" fill="#486477" text-anchor="start">该片长度：1,024 B</text>
+<rect x="402" y="109" width="234" height="136" rx="10" fill="#eee8fa" stroke="#c4d5e0"/>
+<text x="419" y="139" font-size="21" font-weight="700" fill="#17324a" text-anchor="start">网络后端</text>
+<text x="419" y="168" font-size="17" font-weight="400" fill="#486477" text-anchor="start">从 A 的槽取数据</text>
+<text x="419" y="193" font-size="17" font-weight="400" fill="#486477" text-anchor="start">将相同的 1,024 B</text>
+<text x="419" y="218" font-size="17" font-weight="400" fill="#486477" text-anchor="start">放到 B 的接收槽</text>
+<rect x="711" y="109" width="300" height="136" rx="10" fill="#ffead1" stroke="#c4d5e0"/>
+<text x="728" y="139" font-size="21" font-weight="700" fill="#17324a" text-anchor="start">节点 B · 接收缓冲</text>
+<text x="728" y="168" font-size="17" font-weight="400" fill="#486477" text-anchor="start">GPU B 读本地 Simple 槽 2</text>
+<text x="728" y="193" font-size="17" font-weight="400" fill="#486477" text-anchor="start">B 基址 + 1,048,576 B</text>
+<text x="728" y="218" font-size="17" font-weight="400" fill="#486477" text-anchor="start">读到相同的 1,024 B</text>
+<path d="M332 185 H396" fill="none" stroke="#1267a1" stroke-width="2.5" marker-end="url(#blue-arrow)"/>
+<path d="M639 185 H705" fill="none" stroke="#1267a1" stroke-width="2.5" marker-end="url(#blue-arrow)"/>
+<text x="365" y="163" font-size="16" font-weight="700" fill="#1267a1" text-anchor="middle">发送</text>
+<text x="672" y="163" font-size="16" font-weight="700" fill="#1267a1" text-anchor="middle">接收</text>
+<text x="44" y="280" font-size="21" font-weight="700" fill="#17324a" text-anchor="start">下面是后端交接与 GPU 可以读取之间的顺序。</text>
+<rect x="44" y="297" width="952" height="44" rx="6" fill="#fff" stroke="#d2dfe8"/>
+<text x="57" y="327" font-size="18" font-weight="700" fill="#126b58" text-anchor="start">1  接收 Proxy</text>
+<text x="278" y="327" font-size="17" font-weight="400" fill="#17324a" text-anchor="start">先调用 irecv，把 B 的接收槽地址交给后端。</text>
+<rect x="44" y="348" width="952" height="44" rx="6" fill="#eaf1f6" stroke="#d2dfe8"/>
+<text x="57" y="378" font-size="18" font-weight="700" fill="#1267a1" text-anchor="start">2  发送 Proxy</text>
+<text x="278" y="378" font-size="17" font-weight="400" fill="#17324a" text-anchor="start">等 A 写完并发布 tail，从 A 的槽提交 isend。</text>
+<rect x="44" y="399" width="952" height="44" rx="6" fill="#fff" stroke="#d2dfe8"/>
+<text x="57" y="429" font-size="18" font-weight="700" fill="#126b58" text-anchor="start">3  接收 Proxy</text>
+<text x="278" y="429" font-size="17" font-weight="400" fill="#17324a" text-anchor="start">test 检查完成，适用时 flush，然后更新 B 的 tail。</text>
+<rect x="44" y="450" width="952" height="44" rx="6" fill="#eaf1f6" stroke="#d2dfe8"/>
+<text x="57" y="480" font-size="18" font-weight="700" fill="#8e4608" text-anchor="start">4  GPU B</text>
+<text x="278" y="480" font-size="17" font-weight="400" fill="#17324a" text-anchor="start">看到 B 的 tail 后才读本地槽，消费后更新 head。</text>
+</g></svg>
