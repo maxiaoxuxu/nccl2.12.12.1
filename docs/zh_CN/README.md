@@ -7,6 +7,7 @@
 按你要追踪的阶段选择对应章节。
 
 - [Host 提交、GPU 切分与 Proxy 传输](14_Host代理_GPU数据传输与分片.md) 用同一份输入追踪地址、数据片、槽位和网络请求。
+- [四种 Transport 的中转缓冲区与 GPU 接收](15_四种Transport中转缓冲区与GPU接收.md) 从分配大小、注册和指针赋值，追到设备读取地址与接收条件。
 - [初始化、调度与 GPU 执行](03_初始化_Channel生成与Kernel执行.md)：从公开 API 追踪到设备原语，包含 Ring 实例和 P2P 调度。
 - [Proxy、IB 与 QP/MR 资源](04_Proxy_RDMA与QP_MR资源核算.md)：解释网络状态机、连接复用、注册缓存、GDR flush、SRQ 和资源核算。
 

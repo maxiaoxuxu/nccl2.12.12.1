@@ -39,6 +39,7 @@ GitHub不会直接运行仓库中的HTML：打开文件页面，使用 Download 
 | 12 | [使用方法与编号说明](docs/zh_CN/12_使用方法与编号说明.md) | 第一次怎么打开、具体操作、注释编号与图示符号解释、常见问题 |
 | 13 | [Source Insight与VS Code源码图示跳转](docs/zh_CN/13_SourceInsight与VSCode_源码图示跳转.md) | 项目任务、自定义命令、可选快捷键、当前文件/行号定位与排错 |
 | 14 | [Host 代理、GPU 数据传输与分片](docs/zh_CN/14_Host代理_GPU数据传输与分片.md) | 双端收发时序、三协议等待条件、不同算法的地址与步数计算 |
+| 15 | [四种 Transport 的中转缓冲区与 GPU 接收](docs/zh_CN/15_四种Transport中转缓冲区与GPU接收.md) | P2P、SHM、NET、CollNet 的分配数量、容量、注册、Host 到 GPU 指针传递和接收原语 |
 
 `docs/zh_CN/logic/`保存按源文件展开的步骤；`visuals/`保存可单独编辑的SVG与逐轮数据模型。`annotation-coverage.json`是注释符号清单，`source-checksums.json`用于验证原始源码未变，`function-logic.json`是函数搜索页的生成输入。
 
