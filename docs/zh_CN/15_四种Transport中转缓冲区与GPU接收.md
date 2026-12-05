@@ -1,127 +1,134 @@
 # NCCL 2.12.12 四种 Transport 的中转缓冲区与 GPU 接收
 
-这篇只先回答三个问题。**一片数据放在哪儿？这些数字怎么来的？GPU 怎么知道何时去读？** 全文先用 A 发给 B 的一个例子。各节先讲例子，后面的折叠区可以展开看结构体字段、赋值位置和源码。
+**第一次按 1 → 2 → 3 → 4 读。** 先跟同一片 256 个 float，逐步看 Host 填哪些字段、GPU 用这些字段做什么、最后再算容量。熟悉这条主线以后，第 5 节起对照其他传输方式。详细字段表和源码仍在本章各节的折叠区。
 
-| 想先弄懂什么 | 从这里读 |
-| --- | --- |
-| 一片数据从 A 到 B 的过程 | [1. 先看发生了什么](#slice-example) |
-| 哪些数字是代码给的，哪些是算出来的 | [2. 数字从哪里来](#sizes) |
-| `buffs`、`head`、`tail`、`step` 和两个 FIFO 是干嘛的 | [3. GPU 靠哪些字段收发](#connector-fields) |
-| 换一种 Transport，数据放到哪里 | [4. P2P](#p2p) · [5. SHM](#shm) · [6. NET](#net) · [7. CollNet](#collnet) |
-| 换协议以后，GPU 怎么知道已经收到 | [8. Simple、LL、LL128](#primitives) |
+| 顺序 | 先回答的问题 | 重点看哪些名字 |
+| --- | --- | --- |
+| [1. 跟一片数据](#slice-example) | A 的输入怎样变成 B 的输出？ | `sendbuff`、`recvbuff`、`count` |
+| [2. Host 把连接接好](#publication) | 谁申请显存，GPU 怎样得到这些地址？ | `ncclConnector`、`transportResources`、`ncclConnInfo`、`devPeers` |
+| [3. GPU 用连接收发](#connector-fields) | 谁读写 `head/tail`，谁真正搬数据？ | `connStepPtr`、`step`、`connEltsFifo`、`srcs[]/dsts[]` |
+| [4. 算容量](#sizes) | 1 KiB、512 KiB、4 MiB、10 MiB 分别怎么算？ | `buffSizes[]`、`NCCL_STEPS`、`sendSize`、`recvSize` |
+| [5. P2P 的其他走法](#p2p-exchange) · [6. SHM](#shm) · [7. NET](#net) · [8. CollNet](#collnet) · [9. 协议对照](#primitives) | 换了路径，谁提供地址、谁发布进度？ | `devRemHostMem`、`sizesFifo`、`offsFifo`、`reqFifo` |
 
-本文对应 [NCCL 2.12.12](../../makefiles/version.mk)，源码行号以分析分支的 [6a44fae](https://github.com/maxiaoxuxu/nccl2.12.12.1/tree/6a44fae37dcdeca8ff27803bd0b0c6bf64166e10) 为准。主例使用 x86-64 主机、默认协议容量、一个通道上的 A→B 单向 P2P Write，协议选 Simple。主例省略用户缓冲直达的优化，先看经过中转内存的路径。
+本文对应 [NCCL 2.12.12](../../makefiles/version.mk)，源码行号以分析分支的 [6a44fae](https://github.com/maxiaoxuxu/nccl2.12.12.1/tree/6a44fae37dcdeca8ff27803bd0b0c6bf64166e10) 为准。
 
 <a name="slice-example"></a>
-## 1. 先看发生了什么
+## 1. 先跟一片数据
 
-应用已经给了 A 的输入数组 `sendbuff` 和 B 的输出数组 `recvbuff`。**算例给定**本次搬运下标 1024 到 1279 的 256 个 `float`。每个 4 字节，所以这一片大小是 `256 × 4 = 1,024 B`。
+两个 rank 做 `ncclBroadcast()`，A 是 rank 0 和 root，B 是 rank 1。**算例给定**此次选择 Ring + Simple，只用通道 0。这条 A→B 的边走 P2P Write，且由两端直接访问显存。A 传给 API 的输入指针已经指到原数组下标 1024，B 的输出指针也指到自己的下标 1024，`count=256`、`datatype=ncclFloat32`。所以 kernel 从相对 API 指针的偏移 0 开始，实际搬原数组的 `[1024,1280)`。再给定前两步已完成，本片进入时 `step=2`。
 
-1. **A 先写中转内存。** 这里中转内存在 B 的显存里。A 从输入数组取出 1,024 B，写进 B 的第 2 号槽。槽就是这块中转区中一个可以反复使用的位置。
-2. **A 写完才通知 B。** A 把共享的进度值 `tail` 更新为 3，表示第 2 步的数据已经写好。B 一直读这个值，看到 3 才读槽 2。
-3. **B 读完才归还这个位置。** B 把槽里的 1,024 B 复制到自己的输出数组，再把 `head` 更新为 3。A 之后再次转到槽 2，可以通过这个值确认上一轮已读完。
+A 写 256 个 float 到 B 显存里的中转槽 2，再把 `tail` 更新为 3。B 看到 3 后从槽 2 复制到输出，读完把 `head` 更新为 3。这里先记住这三个问题：**去哪儿搬、何时能搬、本次搬多少**。后面再分别找到保存这些信息的字段。
 
 ![同一片 1,024 B 经过 A 的用户输入、B 的中转槽和 B 的用户输出](transport-buffer-diagrams/01-simple-slice.svg)
 
-图里 **1,024 B** 是本片实际搬的数据，**槽 2** 是这次用的位置，**3** 是写完或读完后的进度。这三个数字分别解决大小、地址和时机的问题。下一节单算大小，第三节再讲程序怎么找位置和同步。
-
-<a name="sizes"></a>
-## 2. 数字从哪里来
-
-### 2.1 先把代码明写的值找出来
-
-以下四种来源贯穿示例。**算例给定**是本文选的具体输入。**源码定义**是代码里直接写好的字面值或默认表达式。**代码计算**需要把定义代入公式执行，`sizeof` 也属于这一类。**运行时更新**来自这次收发的实际进度。
-
-| 来源 | 在哪里看到这个数 | 这个数拿来干什么 |
-| --- | --- | --- |
-| 算例给定 | 256 个 `float`，例子从 `step=2` 看 | 256 决定本片搬多少。`2` 指我们观察连接的哪一步 |
-| 源码定义 | `#define NCCL_STEPS 8` | 每个独占协议区有 8 个可以轮转的位置。地址用 `step % 8` 选位置 |
-| 源码定义 | `#define DEFAULT_BUFFSIZE (1 << 22)` | x86-64 默认情况下，Simple 的整块数据区使用这个表达式。计算结果是 4,194,304 B |
-| 源码定义 | `#define MEM_ALIGN 4096` | 两个控制结构都含一个 4,096 字节的 union 成员，用来保证控制结构至少占这么多空间 |
-| 源码定义 | `#define CUDA_IPC_MIN 2097152UL` | 此版本 P2P 申请显存时，用 2,097,152 B 作向上对齐单位 |
-| 源码定义 | LL 的 `NCCL_LL_LINES_PER_THREAD=8`、`NCCL_LL_MAX_NTHREADS=512` | 用这两个定值算 LL 每步预留多少行 |
-| 源码定义 | LL128 的 `NCCL_LL128_ELEMS_PER_THREAD=120`、`NCCL_LL128_MAX_NTHREADS=640` | 用这两个定值算 LL128 每步预留多少个 64 位存储单位 |
-
-源码见 [Simple 的默认表达式及覆盖规则](../../src/init.cc#L1053)、[MEM_ALIGN 和 CUDA_IPC_MIN](../../src/include/comm.h#L55)、[NCCL_STEPS](../../src/include/devcomm.h#L124)、[LL 的两个常量](../../src/include/devcomm.h#L198)、[LL128 的两个常量](../../src/include/devcomm.h#L255)。
-
-### 2.2 再用这些定义手算三种数据区
-
-先算 Simple。`1 << 22` 就是 `2^22`，等于 **4,194,304 B = 4 MiB**。除以代码定义的 8 槽，得到 **524,288 B/槽 = 512 KiB/槽**。GPU 里面 `connEltsFifo` 是 `float*`，加 1 走 4 B，所以代码的 `stepSize` 再除以 `sizeof(float)=4`，存的是 **131,072 个元素/槽**。
-
-然后算 LL、LL128。这两行用到的两个 sizeof 结果分别由各自类型得到。LL 的一行是由四个 32 位字段组成的 union 视图，`sizeof(ncclLLFifoLine)=16 B`。LL128 的公式用 `sizeof(uint64_t)=8 B`。代入顺序如下。
-
-| 代码计算的量 | 第一步 | 第二步 | 结果 |
-| --- | --- | --- | ---: |
-| LL 的总容量 | `8 行 × 512 = 4,096 行/step` | `4,096 × 16 B × 8 step` | **524,288 B** |
-| LL128 的总容量 | `120 个 64 位单位 × 640 = 76,800 个单位/step` | `76,800 × 8 B × 8 step` | **4,915,200 B** |
-| Simple 的总容量 | `1 << 22 = 4,194,304 B` | 整块分 8 槽供原语轮转 | **4,194,304 B** |
-
-这三个**容量**最后通过 `computeBuffSizes()` 写入 `comm->buffSizes[]`。索引 0、1、2 依次对应 LL、LL128、Simple。这个例子在运行时用 Simple，只写槽 2 的 **1,024 B**。**4 MiB 是整个 Simple 区，512 KiB 是相邻两个槽首地址之间的距离，1 KiB 是本次实际写入。**
-
-![把 Simple 的 4 MiB 分成八槽，再放大槽 2，比较 512 KiB 预留和 1 KiB 实际写入](transport-buffer-diagrams/02-simple-slots.svg)
-
-源码见 [默认公式和 buffSizes 写入](../../src/init.cc#L1053)、[LL 行格式](../../src/include/devcomm.h#L137)、[Simple 设备构造函数计算 stepSize](../../src/collectives/device/prims_simple.h#L1245)。
-
-<a name="p2p-size"></a>
-### 2.3 最后算 A 申请 2 MiB、B 申请 10 MiB
-
-**先算控制结构。** 源码直接定义的是 `MEM_ALIGN=4096`。`ncclSendMem` 和 `ncclRecvMem` 的 union 各有一个 4,096 B 数组，其余同 union 的成员占用更小。按本例的 64 位布局，**由 `sizeof` 得出的结果**才是两个结构各 4,096 B。源码见 [两个控制结构](../../src/include/comm.h#L92)。
-
-**再顺着 P2P Write 的 setup 算。** A 只申请发送控制结构，B 的接收结构后面把三个协议区都留出来。下面是 B 的 `recvSize` 在几条语句执行之后的值。
-
-| 代码做到哪一步 | 代入 | 得到的当前大小 |
-| --- | --- | ---: |
-| A 初始化 `sendSize` | `sizeof(ncclSendMem)`，Write 这条分支不在发送控制结构后追加 Simple | 4,096 B |
-| B 初始化 `recvSize` | `sizeof(ncclRecvMem)` | 4,096 B |
-| B 加上 LL | `4,096 + 524,288` | 528,384 B |
-| B 再加 LL128 | `528,384 + 4,915,200` | 5,443,584 B |
-| B 再加 Simple | `5,443,584 + 4,194,304` | 9,637,888 B |
-
-**最后两边分别对齐。** `ALIGN_SIZE(size, CUDA_IPC_MIN)` 等价于向上选到能放下该块的最小 2 MiB 整数倍。A 的 4,096 B 用 **1 个 2 MiB** 单位。B 的 9,637,888 B 大于 8 MiB、小于 10 MiB，用 **5 个 2 MiB** 单位。因此 A 申请 **2,097,152 B**，B 申请 **10,485,760 B**。这两个值才是交给分配器的请求量，一条方向的两端合计 **12,582,912 B = 12 MiB**。
-
-![P2P Write 的两块分配，紫色是控制区，斜纹是按 2 MiB 对齐产生的余量](transport-buffer-diagrams/03-p2p-allocation.svg)
-
-**同一个数字还能拿来定位数据。** 上表里 `5,443,584 B` 是 B 加入 Simple 以前已经占用的字节数，所以它就是 Simple 的起点。槽 2 比这个起点晚 `2 × 524,288 = 1,048,576 B`，本片因此从 B 分配块的 `6,492,160 B` 开始。再加本片的 1,024 B，得到右端点 `6,493,184 B`。
-
-源码见 [sendSize 的赋值和对齐](../../src/transport/p2p.cc#L552)、[recvSize 的累加和对齐](../../src/transport/p2p.cc#L671)、[ALIGN_SIZE 宏](../../src/include/align.h#L32)、[将 size 交给分配器](../../src/transport/p2p.cc#L961)。
-
-### 2.4 为什么别的机器上可能得到别的数
-
-`computeBuffSizes()` 先按主机架构选默认值，再检查 `NCCL_LL_BUFFSIZE`、`NCCL_LL128_BUFFSIZE` 和 `NCCL_BUFFSIZE`。例如在 x86-64 手动设 `NCCL_BUFFSIZE=2097152`，Simple 整块变为 2 MiB，每槽变为 262,144 B。B 对齐前的容量变为 `4,096 + 524,288 + 4,915,200 + 2,097,152 = 7,540,736 B`，所以 B 申请 **8 MiB**。如果应用仍搬同样 256 个 float，本片仍为 1,024 B。ARM 的默认 Simple 值是源码定义的 `1 << 20`，同样可以沿这条链重算。[配置与其他分配验算](#allocation-reference)
+用户输入和输出由应用给出。图里的中转槽由 NCCL 建链时准备。源码见 [Broadcast 入口](../../src/collectives/broadcast.cc#L43)和[设备端发送与接收分支](../../src/collectives/device/broadcast.h#L186)。
 
 <a name="publication"></a>
-## 3. GPU 靠哪些字段收发
+<a name="p2p"></a>
+## 2. Host 怎样把地址和进度字段接到 GPU
 
-CPU 初始化连接时先准备好两边要用的内存。CPU 端有一张连接表 `peers`，其中每个 `ncclConnector` 像一条连接记录。它里面负责告诉 GPU **去哪里读写、什么时候读写**的成员叫 `conn`，类型是 `ncclConnInfo`。建链完成后，CPU 把连接描述复制到设备侧的 `devPeers`。运行时 GPU 从这张设备表里取地址和进度指针。
+### 2.1 先定位要填写的连接条目
 
-在例子里，A 查自己的 `devPeers[B].send[0].conn`，B 查自己的 `devPeers[A].recv[0].conn`。这个 `0` 是在该对端下面所选的**连接条目**。第 1 节运行时用的 **槽 2** 是数据区里的位置。
+`initChannel()` 给每个通道分配 Host 表 `peers` 和设备表 `devPeers`。用对端 rank 找到表项 `ncclPeer`，再从里面选 `send[]` 或 `recv[]`。同一条 A→B 的边，在 A 是 `channels[0].peers[1].send[0]`，在 B 是 `channels[0].peers[0].recv[0]`。最后的 `0` 是 `connIndex`，它选的是**连接条目**。数据区里的**槽 2** 要到 kernel 运行时才算。
+
+这两个条目都是 `ncclConnector`。`selectTransport()` 选择 `p2pTransport.send` 或 `p2pTransport.recv`，先执行 `connector->transportComm = transportComm`，再调该表的 `setup()`。这时要分清四份记录。
+
+| 源码里的名字 | 这个阶段需要它做什么 | 谁随后使用 |
+| --- | --- | --- |
+| `connector->transportComm` | 记住本方向用哪组 `setup/connect/free` 函数 | Host 后面建链和释放时由它找到对应函数 |
+| `connector->transportResources` | P2P setup 把创建的方向资源对象挂在这里。它保存本地显存地址和需关闭的 IPC 映射等信息 | Host 的 connect 和 free 用它取回本地资源记录 |
+| `ncclConnect* connect` | 保存需要告诉对端的信息。P2P 按 `p2pConnectInfo` 填 `rank`、`read`、`p2pBuff` | bootstrap 把这份记录交给对端，供对端 connect 恢复地址 |
+| `connector->conn` | 里面是类型为 `ncclConnInfo` 的收发描述。connect 将 GPU 要读的基址、进度指针填在这里 | 整项 connector 复制到设备后，GPU 从 `devPeers` 找到它 |
+
+源码见 [两张表的分配](../../src/channel.cc#L66)、[选择并填写方向条目](../../src/transport.cc#L99)、[P2P 的资源和交换信息](../../src/transport/p2p.cc#L21)。
+
+### 2.2 setup 先拿到本端地址，connect 再找到对端地址
+
+1. A 的 `p2pSendSetup()` 算 `sendSize`，B 的 `p2pRecvSetup()` 算 `recvSize`。本例选 Write，`info->read=0`，三个协议的数据区都留在 B 的接收块。具体字节数见 [第 4 节](#sizes)。
+2. 两端都以 `ncclProxyMsgSetup` 把申请大小交给 Proxy。`p2pProxySetup()` 从 `reqBuff` 取出 `size`，调用 `ncclCudaCalloc((char**)&p2pBuff->directPtr, size)`，再以 `cudaIpcGetMemHandle()` 把句柄存到 `p2pBuff->devIpc`。回到各自进程，`p2pMap(..., &resources->devMem, ...)` 把本端能用的 GPU 地址放进资源记录。A 的 `devMem` 指向 `ncclSendMem`，B 的 `devMem` 指向 `ncclRecvMem`。
+3. bootstrap 交换双方的 `p2pConnectInfo`。A 的 `p2pSendConnect()` 用收到的 **B** 的信息调用 `p2pMap()`，把结果放到 `remDevMem`，因此 A 的 `remDevMem` 指向 B 的接收块。反过来，B 的 `p2pRecvConnect()` 令自己的 `remDevMem` 指向 A 的发送块。同进程时使用可访问的 peer 地址，跨进程时用 IPC 句柄取得当前进程的映射地址。
+
+读资源变量时还要辨认它属于哪个对象。`p2pSendSetup()` 的 `send->transportResources` 是 Host connector 保存的 `p2pSendResources*`。`p2pProxySetup()` 的 `connection->transportResources = p2pBuff->directPtr` 属于 Proxy 的连接对象，保存的是**原始显存分配地址**，之后的 Proxy free 用它释放分配。名字相同，拿到的对象类型和后续用途各有明确来源。
+
+源码见 [发送 setup](../../src/transport/p2p.cc#L513)、[接收 setup](../../src/transport/p2p.cc#L637)、[Proxy 申请和导出句柄](../../src/transport/p2p.cc#L961)、[p2pMap 填地址](../../src/transport/p2p.cc#L430)、[bootstrap 交换记录](../../src/transport.cc#L487)。
+
+### 2.3 把 A、B 的 connect 放在一起看
+
+以下是主例实际走到的 Write 分支，省略读路径和校验。
+
+~~~cpp
+// A：p2pSendConnect
+char* buff = (char*)(remDevMem+1);
+for (int p=0; p<NCCL_NUM_PROTOCOLS; p++) {
+  send->conn.buffs[p] = buff;
+  buff += send->comm->buffSizes[p];
+}
+send->conn.tail = &remDevMem->tail;
+send->conn.head = &resources->devMem->head;
+~~~
+
+~~~cpp
+// B：p2pRecvConnect
+char* buff = (char*)(resources->devMem+1);
+for (int p=0; p<NCCL_NUM_PROTOCOLS; p++) {
+  recv->conn.buffs[p] = buff;
+  buff += recv->comm->buffSizes[p];
+}
+recv->conn.tail = &resources->devMem->tail;
+recv->conn.head = &remDevMem->head;
+~~~
+
+| 填入的字段 | A 从哪得到它 | B 从哪得到它 | 最终两边访问的地方 |
+| --- | --- | --- | --- |
+| `buffs[SIMPLE]` | B 显存的对端视图 `remDevMem`，先过控制结构再跳过 LL 和 LL128 | B 显存的本地视图 `devMem`，用相同的布局 | **B 的 Simple 区起点**，还要加本次槽的距离 |
+| `tail` | `&remDevMem->tail` | `&resources->devMem->tail` | **B 控制区的数值**，由 A 写完后更新，B 等这个值 |
+| `head` | `&resources->devMem->head` | `&remDevMem->head` | **A 控制区的数值**，由 B 读完后更新，A 等这个值 |
+
+`remDevMem+1` 此时还是结构体指针，跨过一个 `ncclRecvMem`。转成 `char* buff` 之后，`buff += buffSizes[p]` 每次走指定的字节数。这两种加法决定了 `buffs[SIMPLE]` 为什么正好落在 B 数据块里的 Simple 起点。源码见 [A 怎么填 conn](../../src/transport/p2p.cc#L733) 与 [B 怎么填 conn](../../src/transport/p2p.cc#L813)。
+
+### 2.4 从 Host 表复制到设备表
+
+`ncclTransportP2pSetup()` 调完 `connect()` 后设 `connected=1`，再用 `cudaMemcpyAsync(..., sizeof(struct ncclConnector), cudaMemcpyHostToDevice, ...)` 将本条记录复制到 `devPeers`。至此 A 的设备表有 `devPeers[1].send[0].conn`，B 的设备表有 `devPeers[0].recv[0].conn`。这一步复制连接记录，其中的 `buffs/head/tail` 仍指向已经分配的内存。用户的 256 个 float 由第 3 节的 kernel 收发。
 
 ![从 B 申请内存到 A 的 GPU 使用该地址，从上往下看初始化，最后再看 GPU 写入](transport-buffer-diagrams/04-host-to-gpu.svg)
 
+源码见 [connect 和复制到 devPeers](../../src/transport.cc#L511)、[建链 stream 同步](../../src/transport.cc#L536)、[kernel 取当前通道描述](../../src/collectives/device/common.h#L549)。
+
 <a name="connector-fields"></a>
-### 3.1 把每个成员读成一个问题
+<a name="p2p-simple-code"></a>
+## 3. GPU 按字段做四件事：选数据、等进度、复制、通知
 
-| 你想知道什么 | 源码成员 | 用这次收发解释 |
+### 3.1 工作项选用户数据，连接表选中转区
+
+`ncclBroadcast()` 把 `sendbuff/recvbuff/count/root` 存进 `ncclInfo`，`computeColl()` 再将这些信息写进 `ncclWorkElem`。设备的 `runRing()` 取 `inputBuf/outputBuf`、`size=args->count` 和 `root`。A 在例子里就地广播，`inputBuf==outputBuf`，因此执行 `prims.send(offset, nelem)`。两卡时 B 的 `nextRank==root`，执行 `prims.recv(offset, nelem)`。
+
+主例 `bid=0`、第一轮 `gridOffset=0`，于是 `offset=0`。`nelem=min(realChunkSize, size-offset)` 在这里限制为 256。所以 **工作项**决定用户数组里取哪 256 个元素，**连接记录**决定中转时要去哪个槽。源码见 [Host 填工作项](../../src/enqueue.cc#L1519)、[Broadcast 计算 offset 和 nelem](../../src/collectives/device/broadcast.h#L166)、[调用 send/recv](../../src/collectives/device/broadcast.h#L200) 与 [每片一步的常量](../../src/include/collectives.h#L259)。
+
+### 3.2 loadSendConn 和 loadRecvConn 给不同线程绑定进度地址
+
+构造原语时从 `ring->prev/next` 得到对端。Broadcast 调用构造函数时用默认 `group=0`，所以 `connIndex=group >> 16=0`。随后 `loadSendConn()/loadRecvConn()` 找设备表里的方向条目，从 `conn->step` 恢复本次开始步数，把 `conn->buffs[SIMPLE]` 转成 `T* connEltsFifo`。
+
+接着看 `connStepPtr`，它在不同角色的线程里会指向不同位置。`connStepCache` 则保存等待线程上次从该指针读出的**数值**。
+
+| 线程角色 | 在 load 阶段拿到的 `connStepPtr` | 运行时用它做什么 |
 | --- | --- | --- |
-| 这条连接的 Simple 数据区从哪里开始？ | `conn.buffs[NCCL_PROTO_SIMPLE]` | A、B 各自的 P2P `connect()` 把 B 显存里 Simple 的基址放在这里。GPU 读这个地址，再加槽 2 的距离 |
-| 这一片写完了吗？ | `conn.tail` 指向一个进度数，读值写作 `*conn.tail` | 这次 A 写完第 2 步，就把这个数更新为 3。B 读到 3 才去看槽 2 的数据 |
-| 这个位置能给下一片再用了吗？ | `conn.head` 指向一个进度数，读值写作 `*conn.head` | 这次 B 读完第 2 步，才把进度更新为 3。A 转到第 10 步仍用槽 2，凭这个进度可以覆盖先前的数据 |
-| 上一个工作结束后，这条连接用到了哪一步？ | `conn.step` | 设备原语保存下次要接着使用的步数。`step % 8` 算的是槽的位置 |
-| CPU 要发多少字节到网络？ | NET 的 `conn.sizesFifo[slot]` | 发送 GPU 给 CPU 发送线程留一个本片长度。例如 Simple 的槽 2 写 1,024，CPU 发送时用这个长度 |
-| 这次分到的是共享内存中的哪个位置？ | 共享 NET 和 CollNet 的 `conn.offsFifo[slot]` | CPU 写一个**相对数据区起点的字节偏移**，GPU 把它加到 `buffs[SIMPLE]` 上找数据。这个数组的项是距离，`sizesFifo` 的项是长度 |
+| A 的 `RoleWaitSend` | `conn->head` | 读 B 已消费到哪里，判断能否写当前槽 |
+| A 的 `RolePostSend` | `conn->tail` | A 搬完以后把 3 写到 B 控制区 |
+| B 的 `RoleWaitRecv` | `conn->tail` | 等 A 发布到 3，再把该片地址交给搬运线程 |
+| B 的 `RolePostRecv` | `conn->head` | B 搬完以后把 3 写到 A 控制区 |
 
-因此 `head` 和 `tail` 两个字段本身保存**地址**。GPU 通过该地址读写的 2、3，才是**运行时更新**的进度。可以顺着代码的这四个动作看。
+源码见 [原语构造、连接号与角色分配](../../src/collectives/device/prims_simple.h#L1245)、[loadSendConn](../../src/collectives/device/prims_simple.h#L1104)与 [loadRecvConn](../../src/collectives/device/prims_simple.h#L1000)。
 
-| 在源码里看到的动作 | 本片做了什么 |
-| --- | --- |
-| 发送端 `waitPeer()` 读 `*head` | 这片起始为 `step=2`，每片推进一步。已知 `head=2` 及 `NCCL_STEPS=8`，`2+8 >= 2+1`，可以写。假设下次打算以 `step=10` 覆盖槽 2，必须等到 `head>=3` |
-| A 写数据并 `postPeer()` | 写完这 1,024 B，并完成对应的内存顺序操作后，A 发布 `tail=3` |
-| 接收端 `waitPeer()` 读 `*tail` | `tail=2` 时继续等，`tail>=3` 才以槽 2 的地址作为数据源 |
-| B 处理完再 `postPeer()` | B 将 `head` 发布为 3，A 后续可以复用槽 2 |
+### 3.3 waitPeer 找槽，worker 搬运，postPeer 发布进度
 
-**控制数和数据区各在哪里？** 在 P2P Write 这个例子里，`ncclSendMem` 是 A 的发送控制区，`head` 实际存在 A 的这里。`ncclRecvMem` 是 B 的接收控制区，`tail` 实际存在 B 的这里。B 的 LL、LL128、Simple 数据区接在这个控制结构之后。换成 NET 时，GPU 和它所在机器的 CPU 线程之间也使用这些字段交接，详见第 6 节。
+1. **等进度。** `waitPeer()` 比较 `connStepCache + (isSendNotRecv ? NCCL_STEPS : 0)` 和 `step + StepPerSlice`。在这片上，目标是 `2+1=3`。A 比较 `head+8`，B 比较 `tail`。假设 A 下次到第 10 步还要用槽 2，`head>=3` 才满足 `head+8>=11`，此时才可覆盖旧数据。
+2. **算地址。** 普通中转走 `ptrs[index] = connEltsFifo + (step%NCCL_STEPS)*stepSize`。`stepSize=131,072` 个 float，`step%8=2`，所以指针增加 262,144 个 float，对应 `1,048,576 B`。`ptrs` 指向块内共享的 `srcs[]` 或 `dsts[]`，专门给搬运线程传地址。
+3. **搬数据。** `subBarrier()` 之后，负责搬运的线程通过 `ReduceOrCopyMulti()` 读写地址列表。A 调普通 `send()`，把工作项来的输入地址放 `srcs[0]`，`waitPeer()` 把槽地址放在 `dsts[0]`。B 调普通 `recv()`，地址恰好反过来，`srcs[0]` 指槽，`dsts[0]` 指本地用户输出。worker 从源复制 256 个元素到目标。
+4. **通知。** 完成搬运与相应的线程同步后，发送侧发布前还有 `__threadfence_system()`。`postPeer()` 执行 `step += StepPerSlice` 和 `*connStepPtr = step`，所以 A 发布 `tail=3`，B 发布 `head=3`。原语结束时，发布进度线程还会把本角色的 `step` 写回设备连接，供下一个工作项继续。
 
-源码见 [字段定义](../../src/include/devcomm.h#L314)、[接收线程取地址和 tail](../../src/collectives/device/prims_simple.h#L1000)、[发送线程取 head](../../src/collectives/device/prims_simple.h#L1104)、[等待判断](../../src/collectives/device/prims_simple.h#L347)、[推进进度](../../src/collectives/device/prims_simple.h#L415)。
+源码见 [等待和选槽](../../src/collectives/device/prims_simple.h#L318)、[等待线程与搬运线程如何交接地址](../../src/collectives/device/prims_simple.h#L620)、[postPeer 写进度](../../src/collectives/device/prims_simple.h#L420)、[原语结束时保存 step](../../src/collectives/device/prims_simple.h#L1342)。
+
+读到网络路径时，再区分两个 FIFO 字段。`sizesFifo[slot]` 回答“本片有多少字节”，`offsFifo[slot]` 回答“共享池中的这片从哪里开始”。它们在 [第 7 节](#net) 随发送和接收代码出现。
 
 <details>
 <summary>展开公共结构体、字段和连接复制顺序</summary>
@@ -166,7 +173,7 @@ P2P 操作也可在预连接阶段补建 connector，直接更新设备 `devPeer
 | `uint64_t* tail` | `connect()` 绑定到接收控制字段，某些 NET/CollNet 路径改用 `gdcSync` 的 GPU 视图 | `RoleWaitRecv` 读 `*tail` 等待已发布的数据。`RolePostSend` 或接收 Proxy 在数据就绪后更新它 |
 | `int direct` | Setup 写位标记，如 `NCCL_DIRECT_WRITE/READ`、`NCCL_IPC_WRITE/READ` 或 `NCCL_DIRECT_NIC` | Simple 装载连接时结合模板参数、工作项标记和连接号决定能否用用户缓冲直达。`DIRECT_NIC` 标记 NIC 数据路径的能力 |
 | `int shared` | NET setup 把 `req.shared` 与 `conn.shared` 一起设置 | Host 用于该连接的共享模式处理。设备选择动态地址时检查 `conn.offsFifo` 是否为空 |
-| `void** ptrExchange` | P2P connect 填 `&ncclSendMem.ptrExchange`，是指向一个地址槽的指针 | `setDataPtrs()` 的提供方写入地址编码，消费方取地址后清空。见 [4.4](#p2p-exchange) |
+| `void** ptrExchange` | P2P connect 填 `&ncclSendMem.ptrExchange`，是指向一个地址槽的指针 | `setDataPtrs()` 的提供方写入地址编码，消费方取地址后清空。见 [用户缓冲直达](#p2p-exchange) |
 | `uint64_t* redOpArgExchange` | P2P connect 填发送控制区两个标量槽的首地址 | Direct Read 提供者写带就绪位的高低两半，接收归约线程重组到 `ncclShmem.redOpArgs[1+index]` |
 | `int* sizesFifo` | NET send/recv connect 及 CollNet send connect 绑定到相应接收控制结构的数组 | 发送 GPU 写槽的字节数，发送 Proxy 据此发请求。NET 发送侧 `-1` 表示待 GPU 填写 |
 | `int* offsFifo` | 共享 NET 或 CollNet connect 绑定到相应接收控制结构的偏移数组 | Proxy 写相对池基址的字节偏移，Simple GPU 原语取 `offsFifo[step % 8]`。`T*` 加法需将偏移除以 `sizeof(T)` |
@@ -234,15 +241,73 @@ P2P 操作也可在预连接阶段补建 connector，直接更新设备 `devPeer
 
 </details>
 
-<a name="p2p"></a>
-## 4. P2P · 两张 GPU 访问同一块显存
+<a name="sizes"></a>
+## 4. 数字从哪里来
+
+### 4.1 先把代码明写的值找出来
+
+以下四种来源贯穿示例。**算例给定**是本文选的具体输入。**源码定义**是代码里直接写好的字面值或默认表达式。**代码计算**需要把定义代入公式执行，`sizeof` 也属于这一类。**运行时更新**来自这次收发的实际进度。
+
+| 来源 | 在哪里看到这个数 | 这个数拿来干什么 |
+| --- | --- | --- |
+| 算例给定 | 256 个 `float`，例子从 `step=2` 看 | 256 决定本片搬多少。`2` 指我们观察连接的哪一步 |
+| 源码定义 | `#define NCCL_STEPS 8` | 每个独占协议区有 8 个可以轮转的位置。地址用 `step % 8` 选位置 |
+| 源码定义 | `#define DEFAULT_BUFFSIZE (1 << 22)` | x86-64 默认情况下，Simple 的整块数据区使用这个表达式。计算结果是 4,194,304 B |
+| 源码定义 | `#define MEM_ALIGN 4096` | 两个控制结构都含一个 4,096 字节的 union 成员，用来保证控制结构至少占这么多空间 |
+| 源码定义 | `#define CUDA_IPC_MIN 2097152UL` | 此版本 P2P 申请显存时，用 2,097,152 B 作向上对齐单位 |
+| 源码定义 | LL 的 `NCCL_LL_LINES_PER_THREAD=8`、`NCCL_LL_MAX_NTHREADS=512` | 用这两个定值算 LL 每步预留多少行 |
+| 源码定义 | LL128 的 `NCCL_LL128_ELEMS_PER_THREAD=120`、`NCCL_LL128_MAX_NTHREADS=640` | 用这两个定值算 LL128 每步预留多少个 64 位存储单位 |
+
+源码见 [Simple 的默认表达式及覆盖规则](../../src/init.cc#L1053)、[MEM_ALIGN 和 CUDA_IPC_MIN](../../src/include/comm.h#L55)、[NCCL_STEPS](../../src/include/devcomm.h#L124)、[LL 的两个常量](../../src/include/devcomm.h#L198)、[LL128 的两个常量](../../src/include/devcomm.h#L255)。
+
+### 4.2 再用这些定义手算三种数据区
+
+先算 Simple。`1 << 22` 就是 `2^22`，等于 **4,194,304 B = 4 MiB**。除以代码定义的 8 槽，得到 **524,288 B/槽 = 512 KiB/槽**。GPU 里面 `connEltsFifo` 是 `float*`，加 1 走 4 B，所以代码的 `stepSize` 再除以 `sizeof(float)=4`，存的是 **131,072 个元素/槽**。
+
+然后算 LL、LL128。这两行用到的两个 sizeof 结果分别由各自类型得到。LL 的一行是由四个 32 位字段组成的 union 视图，`sizeof(ncclLLFifoLine)=16 B`。LL128 的公式用 `sizeof(uint64_t)=8 B`。代入顺序如下。
+
+| 代码计算的量 | 第一步 | 第二步 | 结果 |
+| --- | --- | --- | ---: |
+| LL 的总容量 | `8 行 × 512 = 4,096 行/step` | `4,096 × 16 B × 8 step` | **524,288 B** |
+| LL128 的总容量 | `120 个 64 位单位 × 640 = 76,800 个单位/step` | `76,800 × 8 B × 8 step` | **4,915,200 B** |
+| Simple 的总容量 | `1 << 22 = 4,194,304 B` | 整块分 8 槽供原语轮转 | **4,194,304 B** |
+
+这三个**容量**最后通过 `computeBuffSizes()` 写入 `comm->buffSizes[]`。索引 0、1、2 依次对应 LL、LL128、Simple。这个例子在运行时用 Simple，只写槽 2 的 **1,024 B**。**4 MiB 是整个 Simple 区，512 KiB 是相邻两个槽首地址之间的距离，1 KiB 是本次实际写入。**
+
+![把 Simple 的 4 MiB 分成八槽，再放大槽 2，比较 512 KiB 预留和 1 KiB 实际写入](transport-buffer-diagrams/02-simple-slots.svg)
+
+源码见 [默认公式和 buffSizes 写入](../../src/init.cc#L1053)、[LL 行格式](../../src/include/devcomm.h#L137)、[Simple 设备构造函数计算 stepSize](../../src/collectives/device/prims_simple.h#L1245)。
+
+<a name="p2p-size"></a>
+### 4.3 最后算 A 申请 2 MiB、B 申请 10 MiB
+
+**先算控制结构。** 源码直接定义的是 `MEM_ALIGN=4096`。`ncclSendMem` 和 `ncclRecvMem` 的 union 各有一个 4,096 B 数组，其余同 union 的成员占用更小。按本例的 64 位布局，**由 `sizeof` 得出的结果**才是两个结构各 4,096 B。源码见 [两个控制结构](../../src/include/comm.h#L92)。
+
+**再顺着 P2P Write 的 setup 算。** A 只申请发送控制结构，B 的接收结构后面把三个协议区都留出来。下面是 B 的 `recvSize` 在几条语句执行之后的值。
+
+| 代码做到哪一步 | 代入 | 得到的当前大小 |
+| --- | --- | ---: |
+| A 初始化 `sendSize` | `sizeof(ncclSendMem)`，Write 这条分支不在发送控制结构后追加 Simple | 4,096 B |
+| B 初始化 `recvSize` | `sizeof(ncclRecvMem)` | 4,096 B |
+| B 加上 LL | `4,096 + 524,288` | 528,384 B |
+| B 再加 LL128 | `528,384 + 4,915,200` | 5,443,584 B |
+| B 再加 Simple | `5,443,584 + 4,194,304` | 9,637,888 B |
+
+**最后两边分别对齐。** `ALIGN_SIZE(size, CUDA_IPC_MIN)` 等价于向上选到能放下该块的最小 2 MiB 整数倍。A 的 4,096 B 用 **1 个 2 MiB** 单位。B 的 9,637,888 B 大于 8 MiB、小于 10 MiB，用 **5 个 2 MiB** 单位。因此 A 申请 **2,097,152 B**，B 申请 **10,485,760 B**。这两个值才是交给分配器的请求量，一条方向的两端合计 **12,582,912 B = 12 MiB**。
+
+![P2P Write 的两块分配，紫色是控制区，斜纹是按 2 MiB 对齐产生的余量](transport-buffer-diagrams/03-p2p-allocation.svg)
+
+**同一个数字还能拿来定位数据。** 上表里 `5,443,584 B` 是 B 加入 Simple 以前已经占用的字节数，所以它就是 Simple 的起点。槽 2 比这个起点晚 `2 × 524,288 = 1,048,576 B`，本片因此从 B 分配块的 `6,492,160 B` 开始。再加本片的 1,024 B，得到右端点 `6,493,184 B`。
+
+源码见 [sendSize 的赋值和对齐](../../src/transport/p2p.cc#L552)、[recvSize 的累加和对齐](../../src/transport/p2p.cc#L671)、[ALIGN_SIZE 宏](../../src/include/align.h#L32)、[将 size 交给分配器](../../src/transport/p2p.cc#L961)。
+
+### 4.4 为什么别的机器上可能得到别的数
+
+`computeBuffSizes()` 先按主机架构选默认值，再检查 `NCCL_LL_BUFFSIZE`、`NCCL_LL128_BUFFSIZE` 和 `NCCL_BUFFSIZE`。例如在 x86-64 手动设 `NCCL_BUFFSIZE=2097152`，Simple 整块变为 2 MiB，每槽变为 262,144 B。B 对齐前的容量变为 `4,096 + 524,288 + 4,915,200 + 2,097,152 = 7,540,736 B`，所以 B 申请 **8 MiB**。如果应用仍搬同样 256 个 float，本片仍为 1,024 B。ARM 的默认 Simple 值是源码定义的 `1 << 20`，同样可以沿这条链重算。[配置与其他分配验算](#allocation-reference)
+
+## 5. P2P Read 和用户缓冲直达
 
 **数据放哪儿。** P2P Write：A 写 B 的显存，B 读自己的这块显存。P2P Read：Simple 区移到 A 的显存，B 从 A 的显存读；LL 和 LL128 仍放在接收侧。两种方式都先让本端拿到能访问对方显存的地址。
-
-<a name="p2p-simple-code"></a>
-**用哪几个字段找地址。** `p2pSendSetup()/p2pRecvSetup()` 拿到显存地址后，用 `resources->devMem` 保存**本方向申请的块**在本进程能用的地址。`p2pSendConnect()/p2pRecvConnect()` 再从收到的对端信息得到 `remDevMem`。Write 中，A 从 `remDevMem` 找到 B 的 Simple 区，B 从本地 `resources->devMem` 找到同一区域，两边分别给自己的 `conn.buffs[SIMPLE]` 赋值。这里的 `p2pBuff.directPtr` 是分配方给的地址，`p2pBuff.devIpc` 是跨进程打开同一分配的凭据。
-
-**运行时怎么用。** A 和 B 的原语都从连接里取 Simple 基址，加 `slot × 524,288 B`。第 2 槽的增量是 1,048,576 B。A 写完发布 `tail`，B 读完更新 `head`，回到第 1 节的四步。若是 Read 的 Simple 路径，区起点换成 A 发送控制结构之后，槽号和进度概念相同。
 
 <a name="p2p-exchange"></a>
 ### 用户缓冲直接读写时，两个交换字段还做什么
@@ -349,7 +414,7 @@ sequenceDiagram
 
 ##### 展开 ptrExchange、redOpArgExchange 与 directBuff 的读写握手
 
-在 [4.1 的中转例子](#p2p-simple-code)里，`buffs[SIMPLE]` 指向 NCCL 协议区。Simple 原语有些调用还可以选择 **直接读写用户缓冲**。建链时分配协议区的公式仍由 `info->read` 决定。运行时能否绕过这片协议区，再由原语模板 `Direct`、调用方是否请求 direct、`conn.direct`、`regUsed`、`connIndex` 等决定。`loadRecvConn()/loadSendConn()` 先设置 `DirectRead/DirectWrite` 角色标志，`setDataPtrs()` 处理交换，`waitPeer()` 再选择实际地址。带 `offsFifo` 的路径优先用共享池槽位。
+在 [第 3 节的中转例子](#p2p-simple-code)里，`buffs[SIMPLE]` 指向 NCCL 协议区。Simple 原语有些调用还可以选择 **直接读写用户缓冲**。建链时分配协议区的公式仍由 `info->read` 决定。运行时能否绕过这片协议区，再由原语模板 `Direct`、调用方是否请求 direct、`conn.direct`、`regUsed`、`connIndex` 等决定。`loadRecvConn()/loadSendConn()` 先设置 `DirectRead/DirectWrite` 角色标志，`setDataPtrs()` 处理交换，`waitPeer()` 再选择实际地址。带 `offsFifo` 的路径优先用共享池槽位。
 
 | 字段 | 建链时赋给连接的值 | kernel 运行时，该位置里面放什么 |
 | --- | --- | --- |
@@ -425,7 +490,7 @@ sequenceDiagram
 </details>
 
 <a name="shm"></a>
-## 5. SHM · 两张 GPU 访问同一段主机内存
+## 6. SHM · 两张 GPU 访问同一段主机内存
 
 **数据放哪儿。** A 写入 B 创建的主机共享内存，B 再从这段主机内存读。CPU 通过 `mmap()` 打开共享段，再调用 `cudaHostRegister()` 和 `cudaHostGetDevicePointer()`，让 GPU 也能用对应地址访问它。
 
@@ -434,6 +499,18 @@ sequenceDiagram
 **用哪几个字段。** B 用 `devHostMem` 记住自己创建的这段内存供 GPU 使用的地址。A 打开 B 的段，用 `devRemHostMem` 记住 A 的 GPU 能用的地址。两边都有 CPU 可用的 `hostMem/remHostMem`。`shmName` 用于打开同一个共享对象，`shmSize` 告诉对方应映射多少字节。建链之后 GPU 直接使用从这些字段生成的 `conn.buffs[]`，数据阶段仍用 `tail/head` 配合。
 
 **大小怎么算。** 本例 A 只创建 4,096 B 的发送控制段。B 创建 `4,096 + 524,288 + 4,915,200 + 4,194,304 = 9,637,888 B` 的接收段。两端一共创建两个对象，请求长度合计 **9,641,984 B**。P2P 的 2 MiB 向上对齐只出现在 P2P 的分配代码中，这里直接把算好的长度交给共享内存打开函数。
+
+#### 回到 connect 函数，比较两侧赋值
+
+| 读哪句 | 这句把什么接到了运行时 |
+| --- | --- |
+| A 调 `ncclShmOpen(..., &resources->remHostMem, &resources->devRemHostMem, 0)` | 用对端告诉 A 的名字与长度，把 **B 的接收共享段** 打开。第一个输出给 CPU 用，第二个输出给 GPU 用 |
+| A 执行 `send->conn.buffs[p] = (char*)(resources->devRemHostMem+1) + offset` | 把 A 的 GPU 所见的 B 端协议区起点交给 Simple。`+1` 先跨过 B 的接收控制结构，然后按协议加字节偏移 |
+| B 执行 `recv->conn.buffs[p] = (char*)(resources->devHostMem+1) + offset` | B 用自己创建的接收段的 GPU 映射找到同一个协议区 |
+| A 的 `conn.tail = &devRemHostMem->tail`，B 的 `conn.tail = &devHostMem->tail` | 这两个地址指向 B 创建的共享段中的同一个进度值。A 写完，B 才能看到进度 |
+| A 的 `conn.head = &devHostMem->head`，B 的 `conn.head = &devRemHostMem->head` | 两个地址指向 A 创建的发送共享段中的同一个消费进度。B 读完后更新它 |
+
+因此第 3 节的 `connEltsFifo` 算槽、等 `tail`、更新 `head` 都能沿用。变化发生在 Host 填表时，填的是映射后的主机内存地址。源码见 [shmSendConnect](../../src/transport/shm.cc#L333) 和 [shmRecvConnect](../../src/transport/shm.cc#L410)。
 
 <a name="shm-member-reference"></a>
 源码见 [SHM 申请与建立连接](../../src/transport/shm.cc#L187)、[主机共享页如何映射给 GPU](../../src/misc/shmutils.cc#L180)。
@@ -487,7 +564,7 @@ sequenceDiagram
 </details>
 
 <a name="net"></a>
-## 6. NET · 两台机器各有一个本地中转区
+## 7. NET · 两台机器各有一个本地中转区
 
 **数据放哪儿。** 以独占缓冲、未用 GDR 的情况举例。GPU A 写 A 本地能被 GPU 访问的主机内存。CPU 侧的 **Proxy** 是推进网络发送和接收的线程。A 的 Proxy 把这片交给网络后端，网络后端把数据写入 B 的本地中转区，GPU B 再从 B 的本地槽读。如果使用 GPUDirect RDMA，符合条件的协议数据区可以分配在显存里，网卡可以访问注册好的显存。
 
@@ -505,6 +582,21 @@ sequenceDiagram
 固定槽距可以用 `buffs + 槽号 × 槽距` 算地址。共享模式下一块大内存由多个连接使用，Proxy 选定本次要用的位置，所以必须把**离大块内存起点多远**告诉 GPU。它写的位置就是 `offsFifo[本连接槽号]`。例如它给槽 2 写了 `6,553,600`，GPU 就从 `conn.buffs[SIMPLE] + 6,553,600 B` 开始访问。`sizesFifo[2]=1,024` 则描述从这里实际读写多少。这两个数可以同时存在，解决的是不同问题。
 
 这个偏移的来源是**代码计算**。展开仍用默认 Simple 容量，`slotSize=4,194,304/(8×4)=131,072 B`。这里的 `4` 是代码定义的 `SENDRECV_SLICEFACTOR`。每个 channel 预留的位置数 `NCCL_SHARED_STEPS=16` 也是代码定义。**算例给定** `channelId=3`、该 channel 里的池内位置是 `2`，于是全池编号为 `3×16+2=50`，乘槽距得到 `50×131,072=6,553,600 B`。这个例子里的 channel 3 专门用来讲共享模式；第 1 节的 P2P 仍用 channel 0。
+
+#### 用 NET 的几句源码把 GPU 和 CPU 接上
+
+看普通 NET + Simple 的 A→B。同一片数据在 A 和 B **各有一个本地中转槽**。每一侧各有自己的 `head/tail`，互相联系两台机器的是网卡发送/接收请求。
+
+| 阶段 | 源码怎样用字段 | 现在谁可以继续 |
+| --- | --- | --- |
+| Host 注册协议区 | `sendProxyConnect()/recvProxyConnect()` 把每个已用协议的 `resources->buffers[p]` 和 `resources->buffSizes[p]` 传给 `ncclNetRegMr()`，输出写 `resources->mhandles[p]`。`sendConnect()/recvConnect()` 则从 `connectMap` 取 GPU 视图填 `conn.buffs[p]` | GPU 用 `conn.buffs[p]` 算地址，Proxy 以后提交网络请求时拿同一注册范围的句柄 |
+| A 的 GPU 写本地槽 | `waitPeer()` 在启用 `sizesFifo` 时执行 `connSizesFifoPtr[step%NCCL_STEPS] = nelts*sizeof(T)`，随后数据线程写槽，发布线程写 A 本地的 `tail` | A 的 Proxy 看到 `sizesFifo[buffSlot] != -1` 且 `*recvTail > base+transmitted`，从本地槽调用 `ncclNetIsend(..., buff, size, ..., mhandle, ...)`。此处变量名 `recvTail` 指 A 本地控制结构的字段 |
+| B 的 Proxy 准备和完成接收 | 在收到数据前用 `ptrs[subCount]` 装 B 本地目标槽、`sizes[subCount]` 装可接收上限、`mhandles[subCount]` 装这个区的注册句柄，然后调用 `ncclNetIrecv()`。接收和必要的可见性操作完成后，写 `*recvTail = sub->base + sub->transmitted` | B 的 GPU 从本地 `tail` 获知本槽可读，再从自己的 `buffs[SIMPLE]` 取这一片 |
+| B 的 GPU 消费完 | `postPeer()` 写 B 的本地 `head`，接收 Proxy 用 `done = *sendHead` 读取这个进度 | B 的 Proxy 知道 GPU 已消费，可按状态机重新使用位置 |
+
+在共享模式里，接收 CPU 还先执行 `offsFifo[buffSlot] = offset`，并把 `localBuff+offset` 作为本机接收地址。GPU 在 `waitPeer()` 里从自己的 `conn.offsFifo` 读到相同的字节距离，转为元素偏移后访问同一片数据。这就是前面 `6,553,600` 的实际用途。
+
+源码见 [NET 发送侧注册](../../src/transport/net.cc#L1755)、[设备登记长度](../../src/collectives/device/prims_simple.h#L354)、[CPU 发送等待与请求](../../src/transport/net.cc#L2553)、[CPU 填接收请求](../../src/transport/net.cc#L3143)与[接收进度发布](../../src/transport/net.cc#L3425)。
 
 <a name="net-member-reference"></a>
 源码见 [NET 记录结构](../../src/transport/net.cc#L122)、[内存登记](../../src/transport/net.cc#L1755)、[共享槽下标与字节偏移](../../src/transport/net.cc#L1184)、[GPU 用 offsFifo 算地址](../../src/collectives/device/prims_simple.h#L354)。
@@ -719,7 +811,7 @@ sequenceDiagram
 </details>
 
 <a name="collnet"></a>
-## 7. CollNet · GPU 要读的是已经求和或归约的一片结果
+## 8. CollNet · GPU 要读的是已经求和或归约的一片结果
 
 **数据放哪儿。** 本机负责对接网络的 GPU 先把准备好的数据写到发送区。集合网络插件按操作要求处理各节点的数据，把结果写到接收区。负责对接的 GPU 随后从接收区读自己的那一片。
 
@@ -729,6 +821,14 @@ sequenceDiagram
 **图里的数字怎么算。** 这是独立的算例，给定 `nChannels=8`、这组有四片、每片 262,144 B。使用默认 Simple 容量时，`4,194,304/8 = 524,288 B` 是每个预留位置的跨度。接收数据在池的后半部分，接收半区槽 2 的组起点为 `(8+2)×8×524,288 = 41,943,040 B`。第 4 片从组起点再走三片，得到 `41,943,040 + 3×262,144 = 42,729,472 B`。这里组起点供插件写一整组，最后这个偏移才是该 GPU 读的地址。
 
 ![插件写入四片结果，GPU 的 offsFifo 指向其中第 4 片](transport-buffer-diagrams/07-collnet-group.svg)
+
+#### 从 reqFifo 追到 GPU 真正读取结果的位置
+
+1. 接收 Proxy 计算整组的目标偏移，执行 `reqFifo[group][buffSlot].recvBuff = localBuff + offset`。`recvBuff` 里保存的是这**整组结果的目标地址**，给发送 Proxy 调用集合网络插件时使用。
+2. 发送 Proxy 调 `collNetIallreduce(..., sendAddress, reqFifo[group][buffSlot].recvBuff, count, ...)`。请求完成后执行 `reqFifo[group][buffSlot].recvBuff = NULL`，让接收 Proxy 知道插件已处理完这一组。
+3. 接收 Proxy 给**各自的 GPU 连接**填 `offsFifo[buffSlot] = offset + (s%COLLNET_GROUP_NSUBS)*args->chunkSize`，再更新 `tail`。这里 `s` 是当前子项的索引，`s % COLLNET_GROUP_NSUBS` 得到它在这组内的位置。例如本例第 4 片是组内下标 3，先用第 2 步的整组起点，再加三片长度。GPU 的 `loadRecvConn()` 取 `buffs[SIMPLE]`、`offsFifo` 和 `tail`，等 B 本地进度后只读这一片。
+
+两个字段各有读者。`reqFifo[group][buffSlot].recvBuff` 是 CPU 两个 Proxy 之间交换的**组地址**。`offsFifo[buffSlot]` 是接收 Proxy 告诉 GPU 的**这一片的字节偏移**。源码见 [发布整组目标](../../src/transport/coll_net.cc#L2345)、[发送方把目标地址交给插件](../../src/transport/coll_net.cc#L2043)、[通知接收 Proxy 已完成](../../src/transport/coll_net.cc#L2079)及[发布设备读地址](../../src/transport/coll_net.cc#L2472)。
 
 <a name="collnet-member-reference"></a>
 源码见 [CollNet 池的偏移公式](../../src/transport/coll_net.cc#L1138)、[写入请求目标地址](../../src/transport/coll_net.cc#L2345)、[把分片偏移交给 GPU](../../src/transport/coll_net.cc#L2465)。
@@ -836,7 +936,7 @@ sequenceDiagram
 </details>
 
 <a name="primitives"></a>
-## 8. Simple、LL、LL128 怎样知道“已经收到”
+## 9. Simple、LL、LL128 怎样知道“已经收到”
 
 | 协议 | GPU 看哪里 | 为什么要看这里 |
 | --- | --- | --- |
@@ -844,7 +944,7 @@ sequenceDiagram
 | LL | GPU 读取一行数据的同时，检查里面的 `flag1` 和 `flag2` | 两个标记都得和 `recvStep+1` 对应的预期值一致。这样继续用同一个槽时，可以辨认本轮数据 |
 | LL128 | GPU 读取数据行，并检查每行末尾的就绪标记 | 每行 128 B，其中前 120 B 传数据、末 8 B 放标记，接收程序按这些行判断新数据是否到齐 |
 
-**用户数据大小与发送登记长度。** 仍用 256 个 float 举例，用户有效数据都是 1,024 B。Simple 按 1,024 B 登记；LL 的普通非清理步和 LL128 要按自身行格式登记，本文的同量示例各为 2,048 B。初始化时留出的协议区和槽容量仍按第 2 节算。每一乘、除的来源见下方的「展开协议登记长度和设备原语」。[LL 检查标记](../../src/collectives/device/prims_ll.h#L422) · [LL128 接收原语](../../src/collectives/device/prims_ll128.h#L774)
+**用户数据大小与发送登记长度。** 仍用 256 个 float 举例，用户有效数据都是 1,024 B。Simple 按 1,024 B 登记；LL 的普通非清理步和 LL128 要按自身行格式登记，本文的同量示例各为 2,048 B。初始化时留出的协议区和槽容量仍按第 4 节算。每一乘、除的来源见下方的「展开协议登记长度和设备原语」。[LL 检查标记](../../src/collectives/device/prims_ll.h#L422) · [LL128 接收原语](../../src/collectives/device/prims_ll128.h#L774)
 
 <a name="wire-size-example"></a>
 <details>
