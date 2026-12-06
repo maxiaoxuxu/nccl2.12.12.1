@@ -137,6 +137,46 @@ flowchart TD
 | **`struct ncclConnect`（整体）** | 一条建链消息的固定大小容器。两端把能让对方打开资源的信息填进去。 | 双方交换该记录后，接收方的 `connect()` 才知道要开哪个显存句柄或共享内存文件。 [include/transport.h](../../src/include/transport.h#L119) |
 | `char data[CONNECT_SIZE];` | `CONNECT_SIZE=128` 个字节。P2P 可在这里放分配 rank、Read 标志和显存句柄，SHM 可放文件名后缀和大小。 | `setup()` 按自己对应的小结构写入。对端 `connect()` 按同一种小结构取回字段。真正的数据仍在之前申请的缓冲区中。 |
 
+<a name="peer-array-example"></a>
+#### 四个 rank、两条通道时，`peers[]` 每一项都装什么
+
+**`peers[]` 是当前 rank 在当前通道里的连接表。** `peers[r]` 的下标 `r` 就是对端 rank 编号。该项本身是一个 `struct ncclPeer`，里面按发送和接收分别存 `ncclConnector`。每个方向各有 `NCCL_MAX_CONNS=2` 个位置。一个 `ncclConnector` 里有建链状态 `connected`、Host 用的传输资源，还有 GPU 收发所需的 `conn`。实际数据位于 `conn` 中的指针所指向的缓冲区。
+
+`initChannel()` 给**每个通道**各申请一张 Host 表 `peers` 和一张 GPU 表 `devPeers`，两张表都包含 `comm->nRanks + 1` 个 `ncclPeer`。以 `nRanks=4` 为例，每张表有 5 项，每项有 2 个发送和 2 个接收位置，合计预留 20 个 `ncclConnector` 位置。某个位置何时变成一条可用连接，要看通道的算法需要与 `connected`。真实 rank 编号为 0 到 3，额外的下标 4 留给 CollNet 的网络入口。源码：[两张表的分配](../../src/channel.cc#L79) · [每项的 send/recv 声明](../../src/include/devcomm.h#L545) · [CollNet 选择额外项](../../src/transport.cc#L727)。
+
+**先只看 A 自己的两张 Host 表。** 假设 A、B、C、D 分别是 rank 0、1、2、3。通道 0 的 Ring 是 **A → B → C → D → A**，通道 1 是 **A → C → D → B → A**。每条箭头表示 Ring 在这个通道上从哪个 rank 向哪个 rank 发。两条 Ring 的顺序是为说明下标而给定的例子。表格只列这两条 Ring 要用的普通连接，Ring 使用 `connIndex=0`。
+
+| A 要查哪个下标 | 这项代表谁 | A 的通道 0 首先建立哪个方向 | A 的通道 1 首先建立哪个方向 |
+| --- | --- | --- | --- |
+| `peers[0]` | A 自己 | 自身预留项，Ring 选邻居 | 自身预留项，Ring 选邻居 |
+| `peers[1]` | B | `send[0]`，A 的下一跳是 B | `recv[0]`，A 的上一跳是 B |
+| `peers[2]` | C | rank 2 的预留项 | `send[0]`，A 的下一跳是 C |
+| `peers[3]` | D | `recv[0]`，A 的上一跳是 D | rank 3 的预留项 |
+| `peers[4]` | CollNet 网络入口 | 额外预留项 | 额外预留项 |
+
+A 的通道 0 虽然给 C 留了 `peers[2]`，Ring 此处只建立向 B 发、从 D 收的两个方向。等其他算法或后续工作需要另一个方向时，可以直接按 rank 找到对应位置。这样读一行代码时，只要确定它属于谁、哪个通道、对端是谁，数组下标就能直接代入。比如 A 的 `channels[1].peers[1].recv[0]` 表示“**A 在通道 1 从 B 接收**”，与通道 0 的 `channels[0].peers[1].send[0]` 是不同连接。
+
+**再把通道 0 的 A → B 拿出来，看两端各查哪一项。**
+
+~~~mermaid
+flowchart TD
+  R["通道 0 的一条 Ring 边 · A 发给 B"] -->|"A 取 ring.next = 1"| AH["A 的 Host · channels[0].peers[1].send[0]"]
+  R -->|"B 取 ring.prev = 0"| BH["B 的 Host · channels[0].peers[0].recv[0]"]
+  AH -->|"填好 conn，复制该 connector"| AD["A 的 GPU · devPeers[1].send[0].conn"]
+  BH -->|"填好 conn，复制该 connector"| BD["B 的 GPU · devPeers[0].recv[0].conn"]
+  AD -->|"若为 P2P Write，A 用此基址算写入地址"| M["同一 B 显存上的 Simple 槽"]
+  BD -->|"B 用自身视图算读取地址"| M
+~~~
+
+1. **先按邻居登记建链需求。** `initTransportsRank()` 把该通道的 `ring.prev` 作为接收 peer，把 `ring.next` 作为发送 peer，传给 `ncclTransportP2pConnect(..., 0)`。该函数在相应的 `connectRecv[peer]` 或 `connectSend[peer]` 位图中标记此通道，实际建链由后续 `ncclTransportP2pSetup()` 完成。
+2. **选中各自 Host 表项，再更新该项。** A 用 `peer=1` 找 `peers[1].send[0]`。B 用 `peer=0` 找 `peers[0].recv[0]`。`selectTransport()` 将选中的方向函数表写入该项。Connect 填好中转地址与进度指针后，建链代码置 `connected=1`，再把整个 `ncclConnector` 复制到同一通道的设备表对应位置。
+3. **GPU 按相同下标取已建好的连接。** Simple 的原语构造根据当前线程的收发角色，从 `recvPeers[]` 或 `sendPeers[]` 得到 `peer`，将 `&ncclShmem.channel.devPeers[peer]` 交给 `loadRecvConn()/loadSendConn()`。随后原语才取该方向的 `conn`，选协议缓冲区并计算本次的槽。
+4. **最后才选数据槽。** 若这条边走 P2P Write + Simple，两端的 `conn.buffs[NCCL_PROTO_SIMPLE]` 都指向 B 的 Simple 协议区。第 2 步用槽 `2 % 8 = 2`，在本章默认算例中加 `2 × 524,288 = 1,048,576 B` 即找到本片。`peers[1]` 的 1 选 rank，`send[0]` 的 0 选连接，槽 2 选的是这条连接的数据位置。三个下标分别在不同层生效。
+
+源码：[Ring 传入上一跳和下一跳](../../src/init.cc#L2041) · [登记通道建链位图](../../src/transport.cc#L196) · [按 peer 和方向取得 connector](../../src/transport.cc#L99) · [复制 Host 条目到 GPU](../../src/transport.cc#L511) · [Simple 设备端按 peer 取连接](../../src/collectives/device/prims_simple.h#L1307)。
+
+读到 `comm->peerInfo[r]` 时，可以用它与这张表对照。`peerInfo[r]` 放的是 rank r 的主机、进程、GPU 等身份信息，供 `canConnect()` 做路径选择。`channels[c].peers[r]` 放的是本 rank 在通道 c 上和 rank r 的具体收发连接。同一个 B 在通道 0 和通道 1 都用下标 1，但两条通道各自保存连接状态与缓冲区指针。源码：[收集各 rank 的身份信息](../../src/init.cc#L1588) · [选择时同时用身份与连接条目](../../src/transport.cc#L99)。
+
 <a name="setup-argument-fields"></a>
 
 <details>
@@ -1780,7 +1820,7 @@ P2P Write 和 Read 的总量在这个默认例子里碰巧相同，两个端点�
 
 | 正在看的名字 | 去哪看 | 用一句话先认出来 |
 | --- | --- | --- |
-| `ncclTransport`、`ncclTransportComm`、`ncclConnector`、`ncclConnect`、`ncclPeer`、`peers`、`devPeers` | [公共结构体](#connector-fields) | Host 选回调，交换建链记录，最后把设备连接表填好 |
+| `ncclTransport`、`ncclTransportComm`、`ncclConnector`、`ncclConnect`、`ncclPeer`、`peers`、`devPeers` | [公共结构体](#connector-fields) · [peer 数组例子](#peer-array-example) | Host 选回调，交换建链记录，最后把设备连接表填好 |
 | `selectTransport`、`channelId`、`connIndex`、`peerInfo`、`sendMask/recvMask` | [建链参数](#setup-argument-fields) | 本次在建哪条连接 |
 | `ncclInfo`、`ncclWorkElem`、`sendbuff`、`recvbuff`、`count`、`root` | [Host 操作参数](#work-input-fields) | GPU 这次要处理哪个用户数组区间 |
 | `sendSize/recvSize`、`buffSizes`、`stepSize`、`NCCL_STEPS` | [默认输入](#sizes) · [对齐计算](#p2p-size) | 先得到每个协议区大小，再得到每次申请和每槽的大小 |
