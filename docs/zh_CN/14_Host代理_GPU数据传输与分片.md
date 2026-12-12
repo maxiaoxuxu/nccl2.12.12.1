@@ -14,12 +14,13 @@
 8. [其他集合通信与逐点发送接收](#8-其他集合通信与逐点发送接收)
 9. [源码阅读入口和变量查找顺序](#9-源码阅读入口和变量查找顺序)
 
-切分图可按问题直接查看。
+按数据流读第 5.1、5.2 和 6.2 节。每一步都用同一尾块的坐标继续推算。
 
-- [第 5.2 节 · 尾轮从哪个用户元素开始](#diagram-ring-tail-address)
-- [第 6.2 节 · 尾片何时能发送和接收](#diagram-ring-tail-net)
-- [第 7.2 节 · 换算法或协议为什么会换地址](#diagram-allreduce-layout)
-- [第 8.2.4 节 · 逐点发送如何拆通道和尾片](#diagram-p2p-slices)
+- [5.1 先切用户数组，再算尾轮块起点](#diagram-ring-tail-address)
+- [5.2 满块、尾块和空片如何写协议槽](#diagram-simple-device-slices)
+- [6.2 同一尾片如何交给网络 Proxy](#diagram-ring-tail-net)
+- [7.2 更换算法和协议后，块如何排列](#diagram-allreduce-layout)
+- [8.2.4 逐点发送先分通道，再切原语片](#diagram-p2p-slices)
 
 ## 1. 先认清数据、通道和两张任务单
 
@@ -1310,31 +1311,13 @@ Simple 的地址公式是 `offset = gridOffset + (bid×nranks + chunk)×realChun
 | 1 | 2 | `[3145728,3670016)` | 4,197,376 | 428 |
 | 1 | 3 | `[3670016,4194304)` | 4,197,888 | 0，源码传入原语前为 -84 |
 
-```mermaid
-flowchart TD
-    A["首轮 gridOffset = 0"]
-    B["bid 0：chunk 0～3"]
-    C["bid 1：chunk 0～3"]
-    D["尾轮 gridOffset = 4,194,304"]
-    E["bid 0：512、512、512、512"]
-    F["bid 1：512、512、428、0"]
-    A --> B
-    A --> C
-    D --> E
-    D --> F
-    A -->|"加 loopSize = 4,194,304"| D
-```
-
 [基准块长与尾轮对齐](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_reduce.h#L168-L250)
 
-![Ring Simple 的首轮八块、首块两片与尾块有效区间](proxy-data-diagrams/data-ring-simple.svg)
+<a name="diagram-ring-tail-address"></a>
 
-<details>
-<summary>跟源码计算第二轮首发块并追踪 428 个元素怎样到发送 Proxy</summary>
+![Ring Simple 从协议步长推到首轮八块、尾轮八块和尾块有效区间](proxy-data-diagrams/data-ring-simple.svg)
 
-![跟源码计算第二轮首发块并追踪 428 个元素怎样到发送 Proxy](proxy-data-diagrams/ring-simple-tail-flow.svg)
-
-</details>
+**整轮跨度、块起点和有效长度**。先用 `loopSize` 定下一轮的 `gridOffset`，再用本轮 `realChunkSize` 排八个块的起点，最后按 `count` 截断有效长度。高亮的是 `bid=1, chunk=2`，它的尾轮起点在 [下一节](#diagram-simple-device-slices) 会继续用于计算片和协议槽。
 
 **这三个量变化时各影响哪一步。** `count` 改变用户数组的有效终点。只看当前算例，若在 4,197,804 的基础上少一个元素、其他输入配置不变，末轮第七块的起点仍为 4,197,376，`nelem` 从 428 变成 427，发送的有效字节从 1,712 变成 1,708。`realChunkSize` 是本轮排各块起点的间距，示例尾轮仍为 512。`loopSize` 确定两个 `gridOffset` 之间的基准步幅；它由基准块容量、通道数与每通道块数决定。把这三个量分别代入，就能分清**这一轮从哪开始、哪个通道的哪块从哪开始、这块实际搬多长**。
 
@@ -1351,6 +1334,10 @@ sliceSize = max(ceil(nelem / (16 × SlicePerChunk)) × 16,
 
 **第二轮 `bid=1, chunk=2`。** 环位置 3 的 rank 首发块就是 `modRanks(3+4-1)=2`，用户数组起点 `4,194,304+(1×4+2)×512=4,197,376`，余量 428 个元素。初算 `sliceSize=max(224,8192)=8192`，第一片裁成 428，第二片按空片走。第一轮本方向已经过 `6×4=24` step，新一轮的这两片在 step 24 和 26 开始，取模后再次落在槽 0 和槽 2。这里的尾轮与上一段首轮示例使用不同通道、不同 rank 的连接，两个例子各从对应连接初始进度 0 推算。
 
+这里同时出现三个位置。`runRing::offset` 是用户数组里块的起点，传给 `prims.send` 后成为本地源起点 `srcIx`。`genericOp::offset` 从块内的 0 起，处理完一片就累加该片的 `sliceSize`，因此读地址是 `sendbuff + srcIx + genericOp::offset`（指针按元素加）。`slot` 则由连接的 `step % NCCL_STEPS` 得到。专用缓冲的目的地址是 `connEltsFifo + slot × stepSize`，也按元素加。
+
+例如尾片的三个位置分别为用户数组第 `4,197,376` 个元素、块内第 `0` 个元素、协议槽 `0`。用户数组中第一片只有 428 个 `float`，`sizesFifo[0]` 因而登记 `428 × 4 = 1,712` 字节。尾块的第二片还有 0 个元素，仍走两步并把 `tail` 从 26 推到 28。
+
 | 原语这一片 | 用户数据 | 协议缓冲起始槽 | `sizesFifo` 登记 | 发布后的 `tail` |
 | --- | --- | ---: | ---: | ---: |
 | 首块第 1 片 | `[0,262144)` | 0 | 1,048,576 字节 | 2 |
@@ -1360,17 +1347,24 @@ sliceSize = max(ceil(nelem / (16 × SlicePerChunk)) × 16,
 
 等待空位和登记尺寸发生在搬运前。GPU 对有数据的片完成搬运、同步与必要的系统内存栅栏后才发布 `tail`。尾块第二片虽无数据，仍按相同片数推进。此规则让 GPU 与 Proxy 的步数预算一致。[首发块与通信原语](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_reduce.h#L255-L331) · [长度发布与空片](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L318-L425) · [分片、搬运、推进](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L572-L698)
 
-![GPU 从用户缓冲读取两个分片，再写到协议缓冲的槽 0 和槽 2](proxy-data-diagrams/device-slices-to-fifo.svg)
+<a name="diagram-simple-device-slices"></a>
 
-<a name="diagram-ring-tail-address"></a>
+![Ring Simple 满块和尾块分别怎样切两片，标出用户区间、实际字节数、step、slot、sizesFifo 和 tail](proxy-data-diagrams/device-slices-to-fifo.svg)
 
-![Ring Simple 尾轮计算图，显示两轮、尾轮八块和被选中的 428 元素](proxy-data-diagrams/ring-tail-address-map.svg)
-
-**图解 · 尾轮从哪个用户元素开始**。依次读 `ncclWorkElem`、两轮覆盖范围、尾轮八个位置。`loopSize` 决定 `gridOffset` 增量，`bid` 与 `chunk` 选出候选块，`count` 再把最后一个有效块裁到 428 个元素。底部同时标出元素区间和字节区间。
+**一次原语怎样分成两片并写入协议槽**。满块和尾块的每片都推进 2 个 `step`。实际写入槽中的长度由本片的 `sliceSize` 决定，尾块第一片只写 1,712 B，第二片登记 0 B。继续看 [同一尾片怎样经 Proxy 发送](#diagram-ring-tail-net)。
 
 ### 5.3 为何 Host 算出 48，而 GPU 数组只走两轮
 
 Host 的一轮容量为 `2 × 4 × (524,288 × 4) = 16,777,216` 字节。输入为 `16,791,216` 字节，`nLoops=2`。四 rank 的 Ring AllReduce 每轮在同一方向传六次块，前三次属于沿环归约，后三次属于沿环分发。连接的发送方向有自己的六次，接收方向也有自己的六次。一次块传递四步，所以 **每条需要 Proxy 的连接方向推进 `2 × 6 × 4 = 48` step**。`loopSize` 计用户元素，`nLoops` 计轮，`nsteps` 计连接协议进度。
+
+下表只看 `bid=1` 上 rank 3 的**发送方向**。同一轮内 `gridOffset` 固定，环上轮换的是 `chunk`。六次发送每次推进 4 步。到第二轮时，用同一组 `chunk` 顺序重算用户地址，连接进度接着从 24 开始。第七次原语 `directRecv` 只推进接收方向。
+
+| 阶段与原语 | 发送的 `chunk` | 首轮起始 `step` | 尾轮起始 `step` |
+| --- | --- | --- | --- |
+| 首发 `send` | 2 | 0 | 24 |
+| 接收、归约后转发 `recvReduceSend` | 1、0 | 4、8 | 28、32 |
+| 完成归约并发出结果 `directRecvReduceCopySend` | 3 | 12 | 36 |
+| 转发最终结果 `directRecvCopySend` | 2、1 | 16、20 | 40、44 |
 
 以块 0 为例，归约阶段依次经过 rank 1 → 2 → 3 → 0。rank 0 把归约结果写本地输出并继续发出去。分发阶段 rank 0 → 1 → 2 → 3，每个接收者保存结果。GPU 的 `prims.send`、`recvReduceSend`、`directRecvReduceCopySend`、`directRecvCopySend`、`directRecv` 分别对应初次发送、接收归约并继续、完成归约并写出及继续、转发最终结果、终止接收。函数名带 `direct` 时，原语按连接条件决定实际地址路径。[Host 预算](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L1348-L1367) · [Ring 的阶段顺序](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_reduce.h#L271-L331)
 
@@ -1563,6 +1557,18 @@ LL 一次原语在该方向进 1 step，`EltPerLine` 表示一个有效数据行
 
 **图解 · 换算法或协议为什么会换地址**。固定首轮和 `bid=1`。在两条 Ring 布局里跟着高亮的 `chunk=2` 看位置号从 6 变到 5，再乘各协议的一块有效元素数。Tree 直接由 `bid` 选块，CollNet 再用 `headRank` 选通道内的块。图中每格宽度为示意。
 
+图中对比的是**首轮排地址**。保持相同输入，再看各算法最后一轮。尾轮的起点由各自的 `loopSize` 决定，`count` 决定剩余的有效数据。下表均以 `float` 元素计，`bid` 和 `chunk` 按本轮从左到右的地址顺序排列。
+
+| 组合 | 末轮 `gridOffset` | 本轮块起点间距 | 有效元素，按地址先后 |
+| --- | --- | --- | --- |
+| Ring Simple | 4,194,304 | 512 | `512 × 6`，428，0，先排 `bid` |
+| Ring LL | 4,194,304 | 1,024 | `1,024 × 3`，428，`0 × 4`，先排 `chunk` |
+| Ring LL128 | 3,456,000 | 96,000 | `96,000 × 7`，69,804，先排 `chunk` |
+| Tree Simple | 4,194,304 | 131,072 | 3,500，0，每个 `bid` 一块 |
+| Tree LL | 4,194,304 | 8,192 | 3,500，0，每个 `bid` 一块 |
+| Tree LL128 | 4,176,000 | 18,000 | 18,000，3,804，每个 `bid` 一块 |
+| CollNet Simple | 4,194,304 | 32,768 | 3,500，0，0，0，每个 `bid` 两个 `headRank` |
+
 #### Ring 的两种低延迟协议
 
 Ring Simple 在一轮里按 `bid×nranks+chunk` 排列。Ring LL 和 LL128 采用 `chunk×nChannels+bid`。把 `bid=1,chunk=2` 代进去，三个系数分别是 6、5、5，得到的用户数组起点还要乘各自的 `realChunkSize`。
@@ -1686,6 +1692,13 @@ Tree AllReduce 的各 rank 都按本通道的 `offset=gridOffset+bid×chunkSize`
 
 这些地址是用于说明某个位置的绝对索引。实际 GPU 原语把 `chunkOffset` 表示为一个连续块的**起始位置**，块内下标 3 的元素由该起点上的片内距离得到。[AllGather 的 rank 分段](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_gather.h#L179-L256) · [ReduceScatter 的源段和输出段](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/reduce_scatter.h#L162-L231) · [Broadcast 按根选动作](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/broadcast.h#L122-L210) · [Reduce 按根选动作](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/reduce.h#L136-L267)
 
+再用相同的四段数据看一次 **Simple 尾轮**，取 2 通道、288 个线程来代入。跟踪 rank 2 且 `bid=1` 的最后一块。以下区间都使用 `[起点, 终点)`。
+
+| 操作 | 末轮与 `chunkOffset` 的计算 | 本地输入位置 → 本地输出位置 |
+| --- | --- | --- |
+| AllGather | 设备按字节算。一段 4,197,804 B，`gridOffset=4,194,304`，余 3,500 B。两个通道均分后按 2,048 B 对齐，`realChunkSize=2,048 B`，`bid=1` 的 `chunkOffset=4,196,352 B`，有效 1,452 B。 | 从 rank 2 的输入 `[4,196,352, 4,197,804)` B，拼到每个 rank 的输出第 2 段 `[12,591,960, 12,593,412)` B。 |
+| ReduceScatter | 设备按 `float` 元素算。一段 1,049,451 元素，`gridOffset=1,048,576`，余 875。均分后按 512 元素对齐，`realChunkSize=512`，`bid=1` 的 `chunkOffset=1,049,088`，有效 363 元素。 | 每个 rank 读输入第 2 段 `[3,147,990, 3,148,353)` 元素，按环归约后，rank 2 写输出 `[1,049,088, 1,049,451)` 元素。 |
+
 ### 8.2 `ncclSend` / `ncclRecv` 先分通道，再在每个通道内循环
 
 #### 8.2.1 从一条应用调用到每通道一条工作项
@@ -1774,16 +1787,16 @@ flowchart TD
 | 0 | 1 | `[0,1536)` | 1,536 KiB | 128 KiB | 12 次，每次 128 KiB，12 step |
 | 1 | 5 | `[1536,2336)` | 800 KiB | 64 KiB | 12 次 64 KiB 加最后 1 次 32 KiB，13 step |
 
-```mermaid
-flowchart TD
-    MSG["整条消息 2336 KiB"]
-    CH1["channelId 1：用户范围 0 到 1536 KiB"]
-    CH5["channelId 5：用户范围 1536 到 2336 KiB"]
-    P1["每次 128 KiB，12 step"]
-    P5["每次 64 KiB，末次 32 KiB，共 13 step"]
-    MSG --> CH1 --> P1
-    MSG --> CH5 --> P5
-```
+通道 5 的 `chunkSize=64 KiB` 是 `runSend` 每次原语最多从该段取的字节数。下面追同一条发送连接从槽 0 用到一圈后的槽 0，再到最后一片。假设 `base=0`，用户区间相对整条消息起点。
+
+| `runSend` 第几次 | 段内 `offset`（KiB） | 本片用户区间（KiB） | `nelem`（B） | 起始 `step` → `slot` |
+| --- | --- | --- | --- | --- |
+| 第 1 次 | 0 | `[1536,1600)` | 65,536 | `0 → 0` |
+| 第 8 次 | 448 | `[1984,2048)` | 65,536 | `7 → 7` |
+| 第 9 次 | 512 | `[2048,2112)` | 65,536 | `8 → 0` |
+| 第 13 次 | 768 | `[2304,2336)` | 32,768 | `12 → 4` |
+
+逐点图回到同一个 `slot` 时，`step` 仍向上走。第 9 次开始写槽 0 前，发送 GPU 需要等上一圈的槽已归还。远端 `runRecv` 对同一通道按对应的段内区间写入自己的 `recvbuff`；当地使用自己的连接起始进度来换算槽号。
 
 在通道 5 上，`buff=应用发送首地址+1536 KiB`。第 2 次原语的 `offset=64 KiB`、`nelem=64 KiB`，读整条消息的 `[1600,1664) KiB`。最后一次 `offset=768 KiB`、`nelem=32 KiB`，读 `[2304,2336) KiB`。接收方的 `buff` 由自己的接收首地址加同一个段起点得到，段内循环将结果写回对应位置。两个通道各有自己的连接计数，12 和 13 是各方向独立推进的步数。
 

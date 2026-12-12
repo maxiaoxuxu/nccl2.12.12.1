@@ -1,63 +1,98 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 826" role="img" aria-labelledby="title summary">
-<title id="title">GPU 把两个数据片写到哪两个缓冲位置</title><desc id="summary">普通 NET 的专用 Simple 缓冲。跟踪首轮第一个块，假设这一条发送连接从 step = 0 开始。</desc>
-<defs>
-<pattern id="out-of-range" patternUnits="userSpaceOnUse" width="8" height="8"><rect width="8" height="8" fill="#eef3f7"/><path d="M0 8L8 0" stroke="#a7b4c0" stroke-width="1.5"/></pattern>
-<marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L9 5 L0 10 z" fill="#155f9f"/></marker>
-<marker id="blue-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L9 5L0 10z" fill="#155f9f"/></marker>
-<marker id="green-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L9 5L0 10z" fill="#196d5d"/></marker>
-</defs>
-<g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
-<rect width="1200" height="826" fill="#f0f5f9"/>
-<text x="33" y="51" font-size="34" fill="#172e45" font-weight="700" text-anchor="start">GPU 把两个数据片写到哪两个缓冲位置</text>
-<text x="34" y="83" font-size="18" fill="#3f586e" font-weight="400" text-anchor="start">普通 NET 的专用 Simple 缓冲。跟踪首轮第一个块，假设这一条发送连接从 step = 0 开始。</text>
-<rect x="22" y="104" width="1156" height="169" rx="15" fill="#fff" stroke="#c8d8e4" stroke-width="1.4"/>
-<text x="44" y="137" font-size="24" fill="#172e45" font-weight="700" text-anchor="start">用户输入张量 · 看 GPU 从哪里读</text>
-<text x="45" y="164" font-size="17" fill="#3f586e" font-weight="400" text-anchor="start">runRing 调用 prims.send(offset, nelem)。genericOp 用块起点加上该片在块内的偏移来选读取位置。</text>
-<rect x="50" y="184" width="549.0" height="49" rx="0" fill="#c5e1fb" stroke="#155f9f" stroke-width="1.4"/>
-<rect x="599.0" y="184" width="549.0" height="49" rx="0" fill="#e1f2ec" stroke="#196d5d" stroke-width="1.4"/>
-<text x="324.5" y="214" font-size="20" fill="#155f9f" font-weight="700" text-anchor="middle">第 1 片 · sendbuff[0, 262,144)</text>
-<text x="873.5" y="214" font-size="20" fill="#196d5d" font-weight="700" text-anchor="middle">第 2 片 · sendbuff[262,144, 524,288)</text>
-<text x="50" y="258" font-size="17" fill="#3f586e" font-weight="400" text-anchor="start">两片的 sliceSize 都是 262,144 个 float，分别搬 1,048,576 字节。</text>
-<path d="M324 273 C324 300 187 292 187 323" fill="none" stroke="#155f9f" stroke-width="3.5" marker-end="url(#blue-arrow)"/>
-<path d="M874 273 C874 306 461 286 461 323" fill="none" stroke="#196d5d" stroke-width="3.5" marker-end="url(#green-arrow)"/>
-<rect x="22" y="328" width="1156" height="289" rx="15" fill="#fff" stroke="#c8d8e4" stroke-width="1.4"/>
-<text x="44" y="361" font-size="24" fill="#172e45" font-weight="700" text-anchor="start">当前发送连接的协议缓冲 · 看 GPU 写到哪里</text>
-<text x="45" y="388" font-size="17" fill="#3f586e" font-weight="400" text-anchor="start">waitPeer 先检查 head 许可。写入地址 = connEltsFifo + 起始槽号 × stepSize（以 float 元素计）。</text>
-<polyline points="50,417 50,427" fill="none" stroke="#155f9f" stroke-width="1.8"/>
-<polyline points="50,422 324.5,422" fill="none" stroke="#155f9f" stroke-width="1.8"/>
-<polyline points="324.5,417 324.5,427" fill="none" stroke="#155f9f" stroke-width="1.8"/>
-<polyline points="324.5,417 324.5,427" fill="none" stroke="#196d5d" stroke-width="1.8"/>
-<polyline points="324.5,422 599.0,422" fill="none" stroke="#196d5d" stroke-width="1.8"/>
-<polyline points="599.0,417 599.0,427" fill="none" stroke="#196d5d" stroke-width="1.8"/>
-<text x="187.25" y="410" font-size="18" fill="#155f9f" font-weight="700" text-anchor="middle">第 1 片，从槽 0 开始</text>
-<text x="461.75" y="410" font-size="18" fill="#196d5d" font-weight="700" text-anchor="middle">第 2 片，从槽 2 开始</text>
-<rect x="50.0" y="437" width="137.25" height="53" rx="0" fill="#c5e1fb" stroke="#155f9f" stroke-width="1.4"/>
-<text x="118.625" y="470" font-size="19" fill="#155f9f" font-weight="700" text-anchor="middle">槽 0</text>
-<rect x="187.25" y="437" width="137.25" height="53" rx="0" fill="#c5e1fb" stroke="#155f9f" stroke-width="1.4"/>
-<text x="255.875" y="470" font-size="19" fill="#155f9f" font-weight="700" text-anchor="middle">槽 1</text>
-<rect x="324.5" y="437" width="137.25" height="53" rx="0" fill="#e1f2ec" stroke="#196d5d" stroke-width="1.4"/>
-<text x="393.125" y="470" font-size="19" fill="#196d5d" font-weight="700" text-anchor="middle">槽 2</text>
-<rect x="461.75" y="437" width="137.25" height="53" rx="0" fill="#e1f2ec" stroke="#196d5d" stroke-width="1.4"/>
-<text x="530.375" y="470" font-size="19" fill="#196d5d" font-weight="700" text-anchor="middle">槽 3</text>
-<rect x="599.0" y="437" width="137.25" height="53" rx="0" fill="#eef3f7" stroke="#3f586e" stroke-width="1.4"/>
-<text x="667.625" y="470" font-size="19" fill="#3f586e" font-weight="700" text-anchor="middle">槽 4</text>
-<rect x="736.25" y="437" width="137.25" height="53" rx="0" fill="#eef3f7" stroke="#3f586e" stroke-width="1.4"/>
-<text x="804.875" y="470" font-size="19" fill="#3f586e" font-weight="700" text-anchor="middle">槽 5</text>
-<rect x="873.5" y="437" width="137.25" height="53" rx="0" fill="#eef3f7" stroke="#3f586e" stroke-width="1.4"/>
-<text x="942.125" y="470" font-size="19" fill="#3f586e" font-weight="700" text-anchor="middle">槽 6</text>
-<rect x="1010.75" y="437" width="137.25" height="53" rx="0" fill="#eef3f7" stroke="#3f586e" stroke-width="1.4"/>
-<text x="1079.375" y="470" font-size="19" fill="#3f586e" font-weight="700" text-anchor="middle">槽 7</text>
-<text x="50" y="520" font-size="18" fill="#172e45" font-weight="400" text-anchor="start">当前 step 先是 0，第二片从 2 开始。槽号 = step % 8。</text>
-<text x="50" y="549" font-size="18" fill="#172e45" font-weight="400" text-anchor="start">每个槽的 stepSize = 131,072 个 float。一片推进 2 step，因此本例每片占两个槽的容量。</text>
-<text x="50" y="585" font-size="18" fill="#3f586e" font-weight="400" text-anchor="start">每片登记一次 sizesFifo，只写在它的起始槽。本例登记位置依次是槽 0、槽 2。</text>
-<rect x="22" y="635" width="1156" height="165" rx="15" fill="#fff" stroke="#c8d8e4" stroke-width="1.4"/>
-<text x="44" y="668" font-size="24" fill="#172e45" font-weight="700" text-anchor="start">每片独立登记、写入和发布</text>
-<text x="45" y="695" font-size="17" fill="#3f586e" font-weight="400" text-anchor="start">genericOp 先调用 waitPeer 登记长度，再写数据。postPeer 更新 tail 后，Proxy 才能按就绪条件尝试提交。</text>
-<rect x="48" y="716" width="541" height="64" rx="9" fill="#e0eefb" stroke="#155f9f" stroke-width="1.4"/>
-<text x="63" y="745" font-size="20" fill="#155f9f" font-weight="700" text-anchor="start">第一片 · sizesFifo[0] = 1,048,576 字节</text>
-<text x="63" y="772" font-size="16" fill="#172e45" font-weight="400" text-anchor="start">GPU 写完后发布 tail = 2。</text>
-<rect x="613" y="716" width="541" height="64" rx="9" fill="#e1f2ec" stroke="#196d5d" stroke-width="1.4"/>
-<text x="628" y="745" font-size="20" fill="#196d5d" font-weight="700" text-anchor="start">第二片 · sizesFifo[2] = 1,048,576 字节</text>
-<text x="628" y="772" font-size="16" fill="#172e45" font-weight="400" text-anchor="start">GPU 写完后发布 tail = 4。</text>
-</g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1130" viewBox="0 0 1200 1130" role="img" aria-labelledby="title desc">
+<title id="title">Ring Simple｜满块与短尾块怎样变成两片</title><desc id="desc">一片的用户范围、协议步、协议槽和有效字节分别计算。对比两条连接从进度零推算的样例。</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#1a4a77"/></marker></defs>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
+<rect x="0" y="0" width="1200" height="1130" rx="0" fill="#eef4fa" stroke="none"/>
+<text x="36" y="50" font-size="34" fill="#142c45" font-weight="700" text-anchor="start">Ring Simple｜满块与短尾块怎样变成两片</text>
+<text x="37" y="83" font-size="20" fill="#405c74" font-weight="400" text-anchor="start">专用 NET 缓冲  ·  8 个物理槽  ·  单槽容量 512 KiB  ·  SlicePerChunk = 2  ·  StepPerSlice = 2</text>
+<rect x="32" y="110" width="1136" height="337" rx="14" fill="#fff" stroke="#ccd9e6"/>
+<text x="52" y="143" font-size="23" fill="#142c45" font-weight="700" text-anchor="start">① 首轮满块 · rank 1，bid = 0，chunk = 0</text>
+<text x="54" y="174" font-size="20" fill="#142c45" font-weight="400" text-anchor="start">runRing 传入 offset = 0、nelem = 524,288。genericOp 以块内偏移 0 和 262,144 读两片。</text>
+<rect x="54" y="194" width="528" height="70" rx="7" fill="#ddebff" stroke="#ccd9e6"/>
+<text x="318" y="222.66666666666666" font-size="17" fill="#142c45" font-weight="700" text-anchor="middle">用户片 1 · [0, 262,144)</text>
+<text x="318" y="246.66666666666666" font-size="17" fill="#142c45" font-weight="400" text-anchor="middle">step 0 → 2 · 写 1,048,576 B</text>
+<rect x="608" y="194" width="538" height="70" rx="7" fill="#d7f4ee" stroke="#ccd9e6"/>
+<text x="877" y="222.66666666666666" font-size="17" fill="#142c45" font-weight="700" text-anchor="middle">用户片 2 · [262,144, 524,288)</text>
+<text x="877" y="246.66666666666666" font-size="17" fill="#142c45" font-weight="400" text-anchor="middle">step 2 → 4 · 写 1,048,576 B</text>
+<line x1="184" y1="266" x2="184" y2="292" stroke="#1a4a77" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 877 266 V 279 H 458 V 292" fill="none" stroke="#1a4a77" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="54" y="295" width="132" height="64" rx="7" fill="#ddebff" stroke="#ccd9e6"/>
+<text x="120" y="321.8333333333333" font-size="16" fill="#142c45" font-weight="700" text-anchor="middle">槽 0</text>
+<text x="120" y="342.8333333333333" font-size="16" fill="#142c45" font-weight="400" text-anchor="middle">片起始槽</text>
+<rect x="191" y="295" width="132" height="64" rx="7" fill="#ddebff" stroke="#ccd9e6"/>
+<text x="257" y="321.8333333333333" font-size="16" fill="#142c45" font-weight="700" text-anchor="middle">槽 1</text>
+<text x="257" y="342.8333333333333" font-size="16" fill="#142c45" font-weight="400" text-anchor="middle">片延续</text>
+<rect x="328" y="295" width="132" height="64" rx="7" fill="#d7f4ee" stroke="#ccd9e6"/>
+<text x="394" y="321.8333333333333" font-size="16" fill="#142c45" font-weight="700" text-anchor="middle">槽 2</text>
+<text x="394" y="342.8333333333333" font-size="16" fill="#142c45" font-weight="400" text-anchor="middle">片起始槽</text>
+<rect x="465" y="295" width="132" height="64" rx="7" fill="#d7f4ee" stroke="#ccd9e6"/>
+<text x="531" y="321.8333333333333" font-size="16" fill="#142c45" font-weight="700" text-anchor="middle">槽 3</text>
+<text x="531" y="342.8333333333333" font-size="16" fill="#142c45" font-weight="400" text-anchor="middle">片延续</text>
+<rect x="602" y="295" width="132" height="64" rx="7" fill="#e7edf4" stroke="#ccd9e6"/>
+<text x="668" y="321.8333333333333" font-size="16" fill="#142c45" font-weight="700" text-anchor="middle">槽 4</text>
+<text x="668" y="342.8333333333333" font-size="16" fill="#142c45" font-weight="400" text-anchor="middle">未用</text>
+<rect x="739" y="295" width="132" height="64" rx="7" fill="#e7edf4" stroke="#ccd9e6"/>
+<text x="805" y="321.8333333333333" font-size="16" fill="#142c45" font-weight="700" text-anchor="middle">槽 5</text>
+<text x="805" y="342.8333333333333" font-size="16" fill="#142c45" font-weight="400" text-anchor="middle">未用</text>
+<rect x="876" y="295" width="132" height="64" rx="7" fill="#e7edf4" stroke="#ccd9e6"/>
+<text x="942" y="321.8333333333333" font-size="16" fill="#142c45" font-weight="700" text-anchor="middle">槽 6</text>
+<text x="942" y="342.8333333333333" font-size="16" fill="#142c45" font-weight="400" text-anchor="middle">未用</text>
+<rect x="1013" y="295" width="132" height="64" rx="7" fill="#e7edf4" stroke="#ccd9e6"/>
+<text x="1079" y="321.8333333333333" font-size="16" fill="#142c45" font-weight="700" text-anchor="middle">槽 7</text>
+<text x="1079" y="342.8333333333333" font-size="16" fill="#142c45" font-weight="400" text-anchor="middle">未用</text>
+<text x="54" y="393" font-size="20" fill="#142c45" font-weight="400" text-anchor="start">sizesFifo[0] = sizesFifo[2] = 1,048,576 B。两片分别复制到连续两槽，完成后 tail = 2、4。</text>
+<text x="54" y="425" font-size="18" fill="#405c74" font-weight="400" text-anchor="start">sizesFifo 只在每片起始槽登记。图中的“片延续”表示这一片的数据跨入下一槽。</text>
+<rect x="32" y="466" width="1136" height="395" rx="14" fill="#fff" stroke="#ccd9e6"/>
+<text x="52" y="499" font-size="23" fill="#142c45" font-weight="700" text-anchor="start">② 尾轮短块 · rank 3，bid = 1，chunk = 2</text>
+<text x="54" y="531" font-size="20" fill="#142c45" font-weight="400" text-anchor="start">runRing 传入 offset = 4,197,376、nelem = 428。genericOp 的候选 sliceSize = 8,192 元素。</text>
+<rect x="54" y="551" width="528" height="72" rx="7" fill="#ffe9ab" stroke="#ccd9e6"/>
+<text x="318" y="580.6666666666666" font-size="17" fill="#142c45" font-weight="700" text-anchor="middle">片 1 · 用户区间 [4,197,376, 4,197,804)</text>
+<text x="318" y="604.6666666666666" font-size="17" fill="#142c45" font-weight="400" text-anchor="middle">裁成 428 元素 · step 24 → 26 · 写 1,712 B</text>
+<rect x="608" y="551" width="538" height="72" rx="7" fill="#e7edf4" stroke="#ccd9e6"/>
+<text x="877" y="580.6666666666666" font-size="17" fill="#142c45" font-weight="700" text-anchor="middle">片 2 · 剩余 0 元素</text>
+<text x="877" y="604.6666666666666" font-size="17" fill="#142c45" font-weight="400" text-anchor="middle">裁成 0 · step 26 → 28 · 不复制数据</text>
+<line x1="184" y1="625" x2="184" y2="651" stroke="#1a4a77" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M 877 625 V 638 H 458 V 651" fill="none" stroke="#1a4a77" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="54" y="655" width="132" height="66" rx="7" fill="#ffe9ab" stroke="#ccd9e6"/>
+<text x="120" y="682.8333333333334" font-size="16" fill="#142c45" font-weight="700" text-anchor="middle">槽 0</text>
+<text x="120" y="703.8333333333334" font-size="16" fill="#142c45" font-weight="400" text-anchor="middle">1,712 B</text>
+<rect x="191" y="655" width="132" height="66" rx="7" fill="#e7edf4" stroke="#ccd9e6"/>
+<text x="257" y="682.8333333333334" font-size="16" fill="#142c45" font-weight="700" text-anchor="middle">槽 1</text>
+<text x="257" y="703.8333333333334" font-size="16" fill="#142c45" font-weight="400" text-anchor="middle">本片无数据</text>
+<rect x="328" y="655" width="132" height="66" rx="7" fill="#ddebff" stroke="#ccd9e6"/>
+<text x="394" y="682.8333333333334" font-size="16" fill="#142c45" font-weight="700" text-anchor="middle">槽 2</text>
+<text x="394" y="703.8333333333334" font-size="16" fill="#142c45" font-weight="400" text-anchor="middle">0 B 已登记</text>
+<rect x="465" y="655" width="132" height="66" rx="7" fill="#e7edf4" stroke="#ccd9e6"/>
+<text x="531" y="682.8333333333334" font-size="16" fill="#142c45" font-weight="700" text-anchor="middle">槽 3</text>
+<text x="531" y="703.8333333333334" font-size="16" fill="#142c45" font-weight="400" text-anchor="middle">本片无数据</text>
+<rect x="602" y="655" width="132" height="66" rx="7" fill="#e7edf4" stroke="#ccd9e6"/>
+<text x="668" y="682.8333333333334" font-size="16" fill="#142c45" font-weight="700" text-anchor="middle">槽 4</text>
+<text x="668" y="703.8333333333334" font-size="16" fill="#142c45" font-weight="400" text-anchor="middle">未用</text>
+<rect x="739" y="655" width="132" height="66" rx="7" fill="#e7edf4" stroke="#ccd9e6"/>
+<text x="805" y="682.8333333333334" font-size="16" fill="#142c45" font-weight="700" text-anchor="middle">槽 5</text>
+<text x="805" y="703.8333333333334" font-size="16" fill="#142c45" font-weight="400" text-anchor="middle">未用</text>
+<rect x="876" y="655" width="132" height="66" rx="7" fill="#e7edf4" stroke="#ccd9e6"/>
+<text x="942" y="682.8333333333334" font-size="16" fill="#142c45" font-weight="700" text-anchor="middle">槽 6</text>
+<text x="942" y="703.8333333333334" font-size="16" fill="#142c45" font-weight="400" text-anchor="middle">未用</text>
+<rect x="1013" y="655" width="132" height="66" rx="7" fill="#e7edf4" stroke="#ccd9e6"/>
+<text x="1079" y="682.8333333333334" font-size="16" fill="#142c45" font-weight="700" text-anchor="middle">槽 7</text>
+<text x="1079" y="703.8333333333334" font-size="16" fill="#142c45" font-weight="400" text-anchor="middle">未用</text>
+<text x="54" y="759" font-size="20" fill="#142c45" font-weight="400" text-anchor="start">片 1 写 sizesFifo[0] = 1,712 B，tail = 26。片 2 写 sizesFifo[2] = 0 B，tail = 28。</text>
+<text x="54" y="792" font-size="20" fill="#142c45" font-weight="400" text-anchor="start">24 % 8 = 0，26 % 8 = 2。片 1 的有效字节只落在槽 0 的开头，协议进度仍跨两步。</text>
+<text x="54" y="825" font-size="18" fill="#405c74" font-weight="400" text-anchor="start">空片也登记并发布。登记 0 B 表示本片存在但无数据，−1 表示该槽当前没有可用的长度登记。</text>
+<rect x="32" y="881" width="1136" height="218" rx="14" fill="#fff" stroke="#ccd9e6"/>
+<text x="52" y="914" font-size="23" fill="#142c45" font-weight="700" text-anchor="start">③ 一片中 GPU 和 Proxy 分别看什么</text>
+<rect x="54" y="938" width="350" height="72" rx="7" fill="#d7f4ee" stroke="#ccd9e6"/>
+<text x="229" y="967.6666666666666" font-size="17" fill="#142c45" font-weight="700" text-anchor="middle">GPU · waitPeer</text>
+<text x="229" y="991.6666666666666" font-size="17" fill="#142c45" font-weight="400" text-anchor="middle">等可用槽，预先登记有效长度</text>
+<rect x="425" y="938" width="350" height="72" rx="7" fill="#d7f4ee" stroke="#ccd9e6"/>
+<text x="600" y="967.6666666666666" font-size="17" fill="#142c45" font-weight="700" text-anchor="middle">GPU · 搬运和 postPeer</text>
+<text x="600" y="991.6666666666666" font-size="17" fill="#142c45" font-weight="400" text-anchor="middle">完成搬运后按本片步宽发布 tail</text>
+<rect x="796" y="938" width="350" height="72" rx="7" fill="#ddebff" stroke="#ccd9e6"/>
+<text x="971" y="967.6666666666666" font-size="17" fill="#142c45" font-weight="700" text-anchor="middle">发送 Proxy · sendProxyProgress</text>
+<text x="971" y="991.6666666666666" font-size="17" fill="#142c45" font-weight="400" text-anchor="middle">见合法长度且 tail 越过片起点才发</text>
+<line x1="406" y1="974" x2="423" y2="974" stroke="#1a4a77" stroke-width="2" marker-end="url(#arrow)"/>
+<line x1="777" y1="974" x2="794" y2="974" stroke="#1a4a77" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="54" y="1047" font-size="20" fill="#142c45" font-weight="400" text-anchor="start">用户指针按元素加块起点和块内偏移；协议指针按槽号乘物理槽容量。两组地址各自计算。</text>
+<text x="54" y="1077" font-size="18" fill="#405c74" font-weight="400" text-anchor="start">上方是不同 rank 和通道的两个例子，各自假定连接初始 step = 0。</text>
+</g></svg>
