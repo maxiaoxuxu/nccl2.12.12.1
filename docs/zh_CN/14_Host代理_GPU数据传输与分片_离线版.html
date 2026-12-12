@@ -25,7 +25,7 @@ figcaption{text-align:center}
 .diagram-wide img{min-width:780px}
 </style></head><body>
 <main id="top"><a id="proxy-0"></a><h1 id="第-14-章-nccl-21212-的结构体host-提交gpu-数据切分与-proxy-传输">第 14 章　NCCL 2.12.12 的结构体、Host 提交、GPU 数据切分与 Proxy 传输</h1>
-<p>本文依据 <code>maxiaoxuxu/nccl2.12.12.1</code> 的 <code>nccl-2.12.12-codex</code> 分支，源码固定在提交 <code>ace0cc995277ceeeb48dc404073c561ba5630a45</code>。第 1～4 节可以连续阅读。第 5 节用一组可复算的数据串起变量，第 6～8 节沿对应函数追到 GPU 和网络。示例固定算法、协议、通道数和线程数，数值由源码推导。原有数据图保留在对应步骤。协议缓冲区的申请、注册和映射见第 15 章。<a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/nccl-2.12.12-codex/docs/zh_CN/15_%E5%9B%9B%E7%A7%8DTransport%E4%B8%AD%E8%BD%AC%E7%BC%93%E5%86%B2%E5%8C%BA%E4%B8%8EGPU%E6%8E%A5%E6%94%B6.md">第 15 章 四种传输方式的中转缓冲区</a></p>
+<p>本文依据 <code>maxiaoxuxu/nccl2.12.12.1</code> 的 <code>nccl-2.12.12-codex</code> 分支，源码固定在提交 <code>ace0cc995277ceeeb48dc404073c561ba5630a45</code>。第 1～4 节可以连续阅读。第 5 节用一组可复算的数据串起变量，第 6～8 节沿对应函数追到 GPU 和网络。如果你想定位一次逐点收发为何分到这个通道、为何取这些字节，从 <a href="#p2p-channel-id">第 8.2 节的入口追踪</a> 开始，再对照第 6.3 节的实际传输地址。示例固定算法、协议、通道数和线程数，数值由源码推导。原有数据图保留在对应步骤。协议缓冲区的申请、注册和映射见第 15 章。<a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/nccl-2.12.12-codex/docs/zh_CN/15_%E5%9B%9B%E7%A7%8DTransport%E4%B8%AD%E8%BD%AC%E7%BC%93%E5%86%B2%E5%8C%BA%E4%B8%8EGPU%E6%8E%A5%E6%94%B6.md">第 15 章 四种传输方式的中转缓冲区</a></p>
 <nav aria-label="章节目录"><strong>章节目录</strong><p>正文和图示均可离线阅读。源码和其他章节链接会打开 GitHub。</p><ol type="1">
 <li><a href="#1-%E5%85%88%E8%AE%A4%E6%B8%85%E6%95%B0%E6%8D%AE%E9%80%9A%E9%81%93%E5%92%8C%E4%B8%A4%E5%BC%A0%E4%BB%BB%E5%8A%A1%E5%8D%95">先认清数据、通道和两张任务单</a></li>
 <li><a href="#2-host-%E5%92%8C-gpu-%E7%9A%84%E7%BB%93%E6%9E%84%E4%BD%93%E5%8F%8A%E6%88%90%E5%91%98">Host 和 GPU 的结构体及成员</a></li>
@@ -128,8 +128,8 @@ figcaption{text-align:center}
 </tr>
 <tr class="odd">
 <td><code>count: size_t</code></td>
-<td>应用传入元素数。AllGather、Broadcast 在 <code>ArgsCheck</code> 中改为单段字节数，类型同步改为 <code>ncclInt8</code></td>
-<td>写入 <code>work-&gt;count</code>。单通道 Send/Recv 任务直接携带该通道分得的字节数</td>
+<td>入口是应用传入的元素数。AllGather、Broadcast 在 <code>ArgsCheck</code> 改成单段字节数并把类型改为 <code>ncclInt8</code>。Send/Recv 在 <code>scheduleSend</code> / <code>scheduleRecv</code> <strong>重新建一份</strong> <code>ncclInfo</code>，其中 <code>count</code> 填当前通道段的字节数</td>
+<td>集合通信写 <code>ncclWorkElem.count</code>。逐点工作项写 <code>ncclWorkElemP2p.count</code>，同一段的字节数还写到 <code>ncclProxyOp.nbytes</code>。例如整条消息 2336 KiB，只分给通道 5 的 800 KiB 才是此时的 <code>count</code></td>
 </tr>
 <tr class="even">
 <td><code>datatype: ncclDataType_t</code></td>
@@ -172,14 +172,24 @@ figcaption{text-align:center}
 <td>Host 用于调优、估算轮数和比较门槛。<code>work-&gt;count</code> 保留它自己的元素或字节语义</td>
 </tr>
 <tr class="even">
-<td><code>nstepsPerLoop: int</code>、<code>nchunksPerLoop: int</code></td>
-<td><code>getLoopInfo</code> 按 <code>pattern</code> 填写</td>
-<td>前者是每轮每连接方向的块传递次数，后者是每通道每轮覆盖的逻辑块数。两者进入 Host 代理预算</td>
+<td><code>nchunksPerLoop: int</code></td>
+<td>一轮中单个通道在用户地址上覆盖几个块。由 <code>getLoopInfo</code> 按通信形态填写</td>
+<td>Host 用 <code>nChannels×nchunksPerLoop×chunkEffectiveSize</code> 算该轮容量。例如 4-rank Ring AllReduce 每通道覆盖 4 个块</td>
 </tr>
 <tr class="odd">
-<td><code>chunkSize: int</code>、<code>channelId: int</code></td>
-<td>Send/Recv 的每通道计划使用。<code>channelId</code> 由逐点调度选定，<code>chunkSize</code> 由 <code>ncclProxyComputeP2p</code> 填写</td>
-<td>写入 <code>ncclWorkElemP2p.chunkSize</code> 与 <code>ncclProxyOp.chunkSize</code>。集合规划的 <code>computeColl::chunkSize</code> 是另一个局部变量</td>
+<td><code>nstepsPerLoop: int</code></td>
+<td>一轮中同一连接方向经历几次块传递，由 <code>getLoopInfo</code> 填写。上面 4-rank Ring AllReduce 为 <code>2×(4-1)=6</code> 次</td>
+<td><code>computeColl</code> 再乘 <code>nLoops</code> 和每块的 <code>chunkSteps</code>，得到 <code>proxyOp-&gt;nsteps</code>。每块 4 step 时，单轮这一方向走 24 个协议 step</td>
+</tr>
+<tr class="even">
+<td><code>channelId: int</code></td>
+<td><strong>这段数据交给哪一条实际通道。</strong> <code>scheduleSend</code> / <code>scheduleRecv</code> 用对端、收发方向和段编号调用 <code>ncclChannelCompute</code>。例如第 2 段可映射到实际通道 5</td>
+<td><code>ncclProxyComputeP2p</code> 把它复制到 <code>ncclProxyOp.channelId</code>。Host 据此选择 <code>comm-&gt;channels[5]</code> 的任务队列和 <code>peers[peer].send[1]</code> / <code>recv[1]</code>。GPU 的 <code>blockIdx.x=5</code> 读取同一通道</td>
+</tr>
+<tr class="odd">
+<td><code>chunkSize: int</code></td>
+<td><strong>同一个通道里，GPU 原语一次最多处理多少字节。</strong> <code>ncclProxyComputeP2p</code> 先算协议缓冲容量的 <code>1/(8×4)</code>，再看此通道段的大小、有无数据推进回调以及 <code>NCCL_CHUNK_SIZE</code></td>
+<td>复制为 <code>ncclWorkElemP2p.chunkSize</code>，GPU 用 <code>min(chunkSize,count-offset)</code> 取本次大小。复制为 <code>ncclProxyOp.chunkSize</code>，Host 用 <code>ceil(nbytes/chunkSize)</code> 算代理步数。例如 800 KiB 的段按 64 KiB 处理，需要 12 个整块和 1 个 32 KiB 尾块</td>
 </tr>
 </tbody>
 </table>
@@ -207,8 +217,8 @@ figcaption{text-align:center}
 </tr>
 <tr class="odd">
 <td><code>header.nWarps: unsigned:5</code></td>
-<td>集合任务取 <code>info-&gt;nThreads / WARP_SIZE</code></td>
-<td>一个 warp 是 32 个线程。设备用这个数限制工作项所用的 warp，再乘回 32 得到原语用的 <code>nthreads</code></td>
+<td>集合任务取 <code>info-&gt;nThreads/WARP_SIZE</code>。逐点入口先设为 <code>NCCL_MAX_NTHREADS/WARP_SIZE</code>，用于准备线程块启动维度和记录内分组</td>
+<td>一个 warp 是 32 个线程。集合任务用它限制实际参加工作的 warp；逐点任务的每项实际 warp 数由 <code>ncclWorkElemP2p.nWarps</code> 指定</td>
 </tr>
 <tr class="even">
 <td><code>header.isLast: unsigned:1</code></td>
@@ -300,7 +310,7 @@ figcaption{text-align:center}
 </tr>
 <tr class="odd">
 <td><code>ncclWorkElemP2p</code></td>
-<td><code>header</code> 给出逐点类型、函数编号与调度头部。<code>peer: int32_t</code> 是对端 rank，<code>buff: void*</code> 指向本通道的起始地址，<code>count: size_t</code> 是该段的字节数，<code>chunkSize: int</code> 是原语每次最多处理的字节数。<code>ngroups</code>、<code>warpStart</code>、<code>nWarps</code> 都是 <code>uint8_t</code>，分别是此记录内的线程分组数、本项首 warp 编号、本项分配的 warp 数。<code>subType: ncclWorkElemSubType</code> 在 Host 排布发送或接收段。设备执行时按分组编号奇偶选择发送或接收</td>
+<td>对应某实际通道上一条逐点发送或接收段。<code>buff</code>、<code>count</code>、<code>chunkSize</code> 决定段内寻址，<code>peer</code> 选择连接，<code>ngroups</code>、<code>warpStart</code>、<code>nWarps</code> 分配线程。第 8.2 节逐项跟踪这些字段的赋值和读取</td>
 </tr>
 <tr class="even">
 <td><code>ncclWorkElemReg</code></td>
@@ -368,37 +378,41 @@ figcaption{text-align:center}
 </tr>
 <tr class="even">
 <td><code>head: uint64_t*</code></td>
-<td>指向可复用进度。普通网络发送方向由发送 Proxy 发布给本端 GPU，接收方向由本端 GPU 发布给接收 Proxy</td>
+<td>指向该连接方向的<strong>可用空间进度</strong>。Simple 的发送等待线程读取它检查 <code>head+NCCL_STEPS &gt;= step+StepPerSlice</code>。例如槽深度 8，<code>step=8</code> 且 <code>StepPerSlice=1</code>，<code>head</code> 至少到 1 才能重用槽 0。同机 P2P / SHM 通常由接收 GPU 发布，普通网络各本地连接的发布者见第 6 节</td>
 </tr>
 <tr class="odd">
 <td><code>tail: uint64_t*</code></td>
-<td>指向已生产进度。Simple 发送方向由本端 GPU 发布给发送 Proxy，接收方向由接收 Proxy 发布给本端 GPU</td>
+<td>指向该连接方向的<strong>数据就绪进度</strong>。Simple 等待需经协议槽的接收时，<code>tail &gt;= step+StepPerSlice</code> 才能消费。以 <code>step=0</code>、每片 1 step 为例，生产者写入第 0 槽后发布 <code>tail=1</code>。同机连接由发送 GPU 发布，普通网络跨网后的接收缓冲由接收 Proxy 发布</td>
 </tr>
 <tr class="even">
-<td><code>direct: int</code>、<code>shared: int</code></td>
-<td><code>direct</code> 含设备侧可用的直接读写等标记。<code>shared</code> 标明传输的共享缓冲安排，设备原语通过实际 <code>offsFifo</code> 指针等字段选择地址路径</td>
+<td><code>direct: int</code></td>
+<td>由连接建立时设置可用的直接访问标志。Simple 原语还要看调用方式、读写方向和是否有注册工作项，才决定把本片地址指向用户缓冲还是协议槽。同机 P2P 写入对端用户缓冲时，另用 <code>ptrExchange</code> 交换目标地址</td>
 </tr>
 <tr class="odd">
-<td><code>ptrExchange: void**</code></td>
-<td>直接通信时发布或取得用户缓冲映射指针的控制槽</td>
+<td><code>shared: int</code></td>
+<td>表示此传输是否采用共享协议数据区。走共享槽路径时，<code>offsFifo[slot]</code> 提供共享池字节偏移；专用缓冲用 <code>slot×物理槽字节数</code>。这里的共享能力也用于普通 NET 的共享池选择</td>
 </tr>
 <tr class="even">
+<td><code>ptrExchange: void**</code></td>
+<td>直接写的接收 GPU 把<strong>当前通道段输出起点</strong>编码后发布到此控制槽，发送 GPU 读取、解码并清槽，得到 <code>directBuff</code>。随后用 <code>directBuff+段内偏移+片内偏移</code> 写对端用户缓冲。该槽保存地址，实际数据写在地址指向的缓冲中</td>
+</tr>
+<tr class="odd">
 <td><code>redOpArgExchange: uint64_t*</code></td>
 <td>直接从对端缓冲读取并做归约时交换需要的归约标量，指向可供交换的控制内存</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>sizesFifo: int*</code></td>
 <td>GPU 可访问的长度数组。发送时 <code>sizesFifo[slot]</code> 是该片登记的字节数，<code>-1</code> 表示还没有待提交的数据，<code>0</code> 表示已经登记一片零字节</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>offsFifo: int*</code></td>
 <td>有共享数据池时，Proxy 为该槽登记数据在共享池中的字节偏移，GPU 据此找片地址</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>step: uint64_t</code></td>
 <td>GPU 侧持久连接进度。原语开始时读出，Simple 按一个块的步宽对齐，析构把结束进度写回</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>llLastCleaning: uint64_t</code></td>
 <td>与低延迟协议清理相关的保留字段。本文追踪的 LL 清理条件直接比较 <code>sendStep[i]</code> 或 <code>sendConnHead</code> 与 <code>NCCL_LL_CLEAN_MASK</code></td>
 </tr>
@@ -445,7 +459,7 @@ figcaption{text-align:center}
 </tr>
 <tr class="even">
 <td><code>channelId: int</code></td>
-<td>Host 选出的实际通道号。<code>ncclProxySaveColl</code> 和 <code>ncclProxySaveP2p</code> 据此找通道，NET 共享缓冲也用它定位分区</td>
+<td>实际通道号。Host 先定位 <code>comm-&gt;channels[channelId]</code>，再用对端和收发方向定位 connector。普通 NET 共享池还用它定位这条通道的槽区。例如通道 5 的共享池全局槽号从 <code>5×NCCL_SHARED_STEPS</code> 起算</td>
 </tr>
 <tr class="odd">
 <td><code>nsteps: int</code></td>
@@ -473,7 +487,7 @@ figcaption{text-align:center}
 </tr>
 <tr class="odd">
 <td><code>chunkSize: int</code></td>
-<td>Host 计算的字节块长。CollNet 用它为每个子项排共享缓冲，逐点路径用它求步数，普通 NET 发送则从槽的登记长度决定请求大小</td>
+<td>字节数，读取方式随路径而异。逐点 <code>ncclProxySaveP2p</code> 用它除通道段字节数算 <code>nsteps</code>。CollNet 用它作为每个代理子项占用的固定共享缓冲步距。普通 NET 提交发送时实际使用 <code>sizesFifo[buffSlot]</code>，例如末片登记 32 KiB 就提交 32 KiB</td>
 </tr>
 <tr class="even">
 <td><code>dtype: ncclDataType_t</code>、<code>redOp: ncclRedOp_t</code></td>
@@ -528,26 +542,54 @@ figcaption{text-align:center}
 </thead>
 <tbody>
 <tr class="odd">
-<td><code>connection</code>、<code>channelId</code>、<code>nsteps</code>、<code>nbytes</code>、<code>peer</code></td>
-<td>由单条 <code>ncclProxyOp</code> 复制。<code>connection</code> 给出实际执行的传输资源</td>
+<td><code>connection</code>、<code>peer</code></td>
+<td><code>connection</code> 决定回调可以读到哪个 <code>transportResources</code>。<code>peer</code> 从 <code>op-&gt;root</code> 复制，逐点任务中是通信器内的对端 rank</td>
 </tr>
 <tr class="even">
+<td><code>channelId</code></td>
+<td>从 <code>op-&gt;channelId</code> 复制，普通 NET 共享池据此选通道的地址区</td>
+</tr>
+<tr class="odd">
+<td><code>nsteps</code></td>
+<td>从 <code>op-&gt;nsteps</code> 复制，表示这个子任务要推进的相对步数。<code>sub-&gt;done==sub-&gt;nsteps</code> 后此子任务可以完成</td>
+</tr>
+<tr class="even">
+<td><code>nbytes</code></td>
+<td>从 <code>op-&gt;nbytes</code> 复制。逐点时代表当前通道的整段字节数，普通 NET 接收用它限制申请给后端的单次接收容量，例如 <code>min(物理槽大小×sliceSteps, nbytes)</code>。发送实际长度另读 GPU 发布的 <code>sizesFifo</code></td>
+</tr>
+<tr class="odd">
 <td><code>groupSize</code></td>
 <td>普通 NET 接收时，共用同一个 <code>netRecvComm</code> 的连续子项数，受后端 <code>maxRecvs</code> 限制</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>base: uint64_t</code></td>
 <td>当前任务的<strong>绝对起始 step</strong>，取 <code>ROUNDUP(resources-&gt;step, args-&gt;chunkSteps)</code></td>
 </tr>
+<tr class="odd">
+<td><code>posted</code></td>
+<td>从 <code>base</code> 算起已安排的相对步数。NET 发送侧表示已安排 GPU 可以生产的片，接收侧表示已经过 <code>Irecv</code> 提交的片</td>
+</tr>
 <tr class="even">
-<td><code>posted</code>、<code>received</code>、<code>flushed</code>、<code>transmitted</code>、<code>done</code></td>
-<td>都是任务内相对进度。发送与接收含义见第 6 节。特别是普通 NET 接收用 <code>received</code> 和 <code>transmitted</code> 划开接收完成与 GPU 发布，CollNet 接收另用 <code>flushed</code> 跟踪已完成可见性处理的片</td>
+<td><code>received</code></td>
+<td>普通 NET 和 CollNet 接收侧，已拿到网络接收完成信息的相对步数。Simple 接收 GPU 看到的 <code>tail</code> 还要等必要的可见性处理</td>
 </tr>
 <tr class="odd">
+<td><code>flushed</code></td>
+<td>CollNet 接收侧确认可见性处理完成的相对步数。普通 NET 用 <code>received</code>、<code>transmitted</code> 和中间请求跟踪这一过程</td>
+</tr>
+<tr class="even">
+<td><code>transmitted</code></td>
+<td>NET 发送侧表示 <code>Isend</code> 已被后端接收的步数。NET 和 CollNet 接收侧则是已经向 GPU 发布的相对步数</td>
+</tr>
+<tr class="odd">
+<td><code>done</code></td>
+<td>当前连接方向已经可以回收的步数。普通 NET 发送侧等待 <code>ncclNetTest</code>，接收侧等待 GPU 的 <code>head</code>。例如 <code>base=8</code>、<code>done=2</code> 时，要用下一步的缓冲槽就查 <code>(8+2)%8=2</code></td>
+</tr>
+<tr class="even">
 <td><code>end: uint64_t</code></td>
 <td>结构体中声明的结束字段。本章两种网络传输进度回调用 <code>nsteps</code> 判定该子任务完成</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>requests[NCCL_STEPS]</code>、<code>profilingEvents[NCCL_STEPS]</code></td>
 <td>异步请求句柄和性能分析记录。普通 NET 发送按绝对步取模存请求，普通 NET 批接收按组首项的相对步取模存请求</td>
 </tr>
@@ -1117,6 +1159,44 @@ figcaption{text-align:center}
 <p><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDQwIDQyMCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsbGVkYnk9InRpdGxlIGRlc2MiPgo8dGl0bGUgaWQ9InRpdGxlIj7ot6jmnLogTkVUL0lCIOeahOaVsOaNrue7j+i/h+WTquS6m+e8k+WGsjwvdGl0bGU+PGRlc2MgaWQ9ImRlc2MiPue7v+e6v+i3n+edgCBwYXlsb2FkIOi1sO+8jOiTneiJsuiZmue6v+ihqOekuiBDUFUg5o+Q5Lqk572R57uc6K+35rGC44CCPC9kZXNjPgo8ZGVmcz48bWFya2VyIGlkPSJiIiB2aWV3Qm94PSIwIDAgMTAgMTAiIHJlZlg9IjgiIHJlZlk9IjUiIG1hcmtlcldpZHRoPSI3IiBtYXJrZXJIZWlnaHQ9IjciIG9yaWVudD0iYXV0by1zdGFydC1yZXZlcnNlIj48cGF0aCBkPSJNIDAgMCBMIDkgNSBMIDAgMTAgeiIgZmlsbD0iIzE0NWM5ZSIvPjwvbWFya2VyPjxtYXJrZXIgaWQ9InQiIHZpZXdCb3g9IjAgMCAxMCAxMCIgcmVmWD0iOCIgcmVmWT0iNSIgbWFya2VyV2lkdGg9IjciIG1hcmtlckhlaWdodD0iNyIgb3JpZW50PSJhdXRvLXN0YXJ0LXJldmVyc2UiPjxwYXRoIGQ9Ik0gMCAwIEwgOSA1IEwgMCAxMCB6IiBmaWxsPSIjMDg3NTYyIi8+PC9tYXJrZXI+PG1hcmtlciBpZD0iYSIgdmlld0JveD0iMCAwIDEwIDEwIiByZWZYPSI4IiByZWZZPSI1IiBtYXJrZXJXaWR0aD0iNyIgbWFya2VySGVpZ2h0PSI3IiBvcmllbnQ9ImF1dG8tc3RhcnQtcmV2ZXJzZSI+PHBhdGggZD0iTSAwIDAgTCA5IDUgTCAwIDEwIHoiIGZpbGw9IiM4YjRjMDkiLz48L21hcmtlcj48bWFya2VyIGlkPSJnIiB2aWV3Qm94PSIwIDAgMTAgMTAiIHJlZlg9IjgiIHJlZlk9IjUiIG1hcmtlcldpZHRoPSI3IiBtYXJrZXJIZWlnaHQ9IjciIG9yaWVudD0iYXV0by1zdGFydC1yZXZlcnNlIj48cGF0aCBkPSJNIDAgMCBMIDkgNSBMIDAgMTAgeiIgZmlsbD0iIzQzNWE3MiIvPjwvbWFya2VyPjwvZGVmcz4KPGcgZm9udC1mYW1pbHk9Ik1pY3Jvc29mdCBZYUhlaSwgUGluZ0ZhbmcgU0MsIE5vdG8gU2FucyBDSksgU0MsIHNhbnMtc2VyaWYiPgo8cmVjdCB3aWR0aD0iMTA0MCIgaGVpZ2h0PSI0MjAiIGZpbGw9IiNmZmYiLz4KPHRleHQgeD0iMzIiIHk9IjQ2IiBmb250LXNpemU9IjMwIiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjMTIyNzQwIiB0ZXh0LWFuY2hvcj0ic3RhcnQiPui3qOacuiBORVQvSUIg55qE5pWw5o2u57uP6L+H5ZOq5Lqb57yT5YayPC90ZXh0Pgo8dGV4dCB4PSIzMiIgeT0iNzgiIGZvbnQtc2l6ZT0iMTgiIGZvbnQtd2VpZ2h0PSI1MDAiIGZpbGw9IiM0MzVhNzIiIHRleHQtYW5jaG9yPSJzdGFydCI+57u/57q/6Lef552AIHBheWxvYWQg6LWw77yM6JOd6Imy6Jma57q/6KGo56S6IENQVSDmj5DkuqTnvZHnu5zor7fmsYLjgII8L3RleHQ+CjxyZWN0IHg9Ijg1IiB5PSIxMDMiIHdpZHRoPSIzNDAiIGhlaWdodD0iNzUiIHJ4PSIxMSIgZmlsbD0iI2VhZjNmZiIgc3Ryb2tlPSIjOGFiNmUzIiBzdHJva2Utd2lkdGg9IjEuNSIvPgo8dGV4dCB4PSIyNTUuMCIgeT0iMTMzLjAiIGZvbnQtc2l6ZT0iMjIiIGZvbnQtd2VpZ2h0PSI3MDAiIGZpbGw9IiMxNDVjOWUiIHRleHQtYW5jaG9yPSJtaWRkbGUiPuWPkemAgSBQcm94eSDCtyBJc2VuZDwvdGV4dD4KPHRleHQgeD0iMjU1LjAiIHk9IjE2MC4wIiBmb250LXNpemU9IjE5IiBmb250LXdlaWdodD0iNTAwIiBmaWxsPSIjMTIyNzQwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj7mj5DkuqTlj5HpgIHor7fmsYLvvIzmn6Xor6LlrozmiJA8L3RleHQ+CjxyZWN0IHg9IjYxNSIgeT0iMTAzIiB3aWR0aD0iMzQwIiBoZWlnaHQ9Ijc1IiByeD0iMTEiIGZpbGw9IiNlYWYzZmYiIHN0cm9rZT0iIzhhYjZlMyIgc3Ryb2tlLXdpZHRoPSIxLjUiLz4KPHRleHQgeD0iNzg1LjAiIHk9IjEzMy4wIiBmb250LXNpemU9IjIyIiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjMTQ1YzllIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj7mjqXmlLYgUHJveHkgwrcgSXJlY3Y8L3RleHQ+Cjx0ZXh0IHg9Ijc4NS4wIiB5PSIxNjAuMCIgZm9udC1zaXplPSIxOSIgZm9udC13ZWlnaHQ9IjUwMCIgZmlsbD0iIzEyMjc0MCIgdGV4dC1hbmNob3I9Im1pZGRsZSI+5o+Q5L6b5o6l5pS25Zyw5Z2A77yM5p+l6K+i5a6M5oiQPC90ZXh0Pgo8cGF0aCBkPSJNMjU1LDE3OUwyNTUsMjA0TDQ1NSwyMDRMNDU1LDIyNyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTQ1YzllIiBzdHJva2Utd2lkdGg9IjIuNSIgbWFya2VyLWVuZD0idXJsKCNiKSIgc3Ryb2tlLWRhc2hhcnJheT0iNyA1Ii8+CjxwYXRoIGQ9Ik03ODUsMTc5TDc4NSwyMDRMNTg1LDIwNEw1ODUsMjI3IiBmaWxsPSJub25lIiBzdHJva2U9IiMxNDVjOWUiIHN0cm9rZS13aWR0aD0iMi41IiBtYXJrZXItZW5kPSJ1cmwoI2IpIiBzdHJva2UtZGFzaGFycmF5PSI3IDUiLz4KPHJlY3QgeD0iMjUiIHk9IjIzMCIgd2lkdGg9IjE2MCIgaGVpZ2h0PSI3NyIgcng9IjExIiBmaWxsPSIjZjNmNmZhIiBzdHJva2U9IiNhZmJlZDAiIHN0cm9rZS13aWR0aD0iMS41Ii8+Cjx0ZXh0IHg9IjEwNS4wIiB5PSIyNjMuMCIgZm9udC1zaXplPSIxOCIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iIzQzNWE3MiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+5Y+R6YCBIEdQVTwvdGV4dD4KPHRleHQgeD0iMTA1LjAiIHk9IjI4Ni4wIiBmb250LXNpemU9IjE2IiBmb250LXdlaWdodD0iNTAwIiBmaWxsPSIjMTIyNzQwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj7nlKjmiLcgc2VuZGJ1ZmY8L3RleHQ+CjxyZWN0IHg9IjIyMCIgeT0iMjMwIiB3aWR0aD0iMTYzIiBoZWlnaHQ9Ijc3IiByeD0iMTEiIGZpbGw9IiNlOGY3ZjEiIHN0cm9rZT0iIzc3YmZhYyIgc3Ryb2tlLXdpZHRoPSIxLjUiLz4KPHRleHQgeD0iMzAxLjUiIHk9IjI2My4wIiBmb250LXNpemU9IjE4IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjMDg3NTYyIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj7lj5HpgIHljY/orq7nvJPlhrI8L3RleHQ+Cjx0ZXh0IHg9IjMwMS41IiB5PSIyODYuMCIgZm9udC1zaXplPSIxNiIgZm9udC13ZWlnaHQ9IjUwMCIgZmlsbD0iIzEyMjc0MCIgdGV4dC1hbmNob3I9Im1pZGRsZSI+aG9zdCDmiJYgR1BVPC90ZXh0Pgo8cmVjdCB4PSI0MjEiIHk9IjIzMCIgd2lkdGg9IjE5OCIgaGVpZ2h0PSI3NyIgcng9IjExIiBmaWxsPSIjZThmN2YxIiBzdHJva2U9IiM3N2JmYWMiIHN0cm9rZS13aWR0aD0iMS41Ii8+Cjx0ZXh0IHg9IjUyMC4wIiB5PSIyNjMuMCIgZm9udC1zaXplPSIxOCIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iIzA4NzU2MiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+5Lik56uvIElCIE5JQzwvdGV4dD4KPHRleHQgeD0iNTIwLjAiIHk9IjI4Ni4wIiBmb250LXNpemU9IjE2IiBmb250LXdlaWdodD0iNTAwIiBmaWxsPSIjMTIyNzQwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5ETUEg6K+7IOKGkiDlhpk8L3RleHQ+CjxyZWN0IHg9IjY1NyIgeT0iMjMwIiB3aWR0aD0iMTYzIiBoZWlnaHQ9Ijc3IiByeD0iMTEiIGZpbGw9IiNlOGY3ZjEiIHN0cm9rZT0iIzc3YmZhYyIgc3Ryb2tlLXdpZHRoPSIxLjUiLz4KPHRleHQgeD0iNzM4LjUiIHk9IjI2My4wIiBmb250LXNpemU9IjE4IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjMDg3NTYyIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj7mjqXmlLbljY/orq7nvJPlhrI8L3RleHQ+Cjx0ZXh0IHg9IjczOC41IiB5PSIyODYuMCIgZm9udC1zaXplPSIxNiIgZm9udC13ZWlnaHQ9IjUwMCIgZmlsbD0iIzEyMjc0MCIgdGV4dC1hbmNob3I9Im1pZGRsZSI+aG9zdCDmiJYgR1BVPC90ZXh0Pgo8cmVjdCB4PSI4NTUiIHk9IjIzMCIgd2lkdGg9IjE2MCIgaGVpZ2h0PSI3NyIgcng9IjExIiBmaWxsPSIjZjNmNmZhIiBzdHJva2U9IiNhZmJlZDAiIHN0cm9rZS13aWR0aD0iMS41Ii8+Cjx0ZXh0IHg9IjkzNS4wIiB5PSIyNjMuMCIgZm9udC1zaXplPSIxOCIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iIzQzNWE3MiIgdGV4dC1hbmNob3I9Im1pZGRsZSI+5o6l5pS2IEdQVTwvdGV4dD4KPHRleHQgeD0iOTM1LjAiIHk9IjI4Ni4wIiBmb250LXNpemU9IjE2IiBmb250LXdlaWdodD0iNTAwIiBmaWxsPSIjMTIyNzQwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj7nlKjmiLcgcmVjdmJ1ZmY8L3RleHQ+CjxwYXRoIGQ9Ik0xODgsMjY4TDIxNiwyNjgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzA4NzU2MiIgc3Ryb2tlLXdpZHRoPSIyLjUiIG1hcmtlci1lbmQ9InVybCgjdCkiLz4KPHBhdGggZD0iTTM4NiwyNjhMNDE3LDI2OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDg3NTYyIiBzdHJva2Utd2lkdGg9IjIuNSIgbWFya2VyLWVuZD0idXJsKCN0KSIvPgo8cGF0aCBkPSJNNjIyLDI2OEw2NTMsMjY4IiBmaWxsPSJub25lIiBzdHJva2U9IiMwODc1NjIiIHN0cm9rZS13aWR0aD0iMi41IiBtYXJrZXItZW5kPSJ1cmwoI3QpIi8+CjxwYXRoIGQ9Ik04MjMsMjY4TDg1MSwyNjgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzA4NzU2MiIgc3Ryb2tlLXdpZHRoPSIyLjUiIG1hcmtlci1lbmQ9InVybCgjdCkiLz4KPHRleHQgeD0iMzMiIHk9IjM1MiIgZm9udC1zaXplPSIyMCIgZm9udC13ZWlnaHQ9IjUwMCIgZmlsbD0iIzEyMjc0MCIgdGV4dC1hbmNob3I9InN0YXJ0Ij5HUFUg5Y6f6K+t6LSf6LSj5Zyo55So5oi35byg6YeP5LiO5Y2P6K6u57yT5Yay5LmL6Ze05aSN5Yi244CB5b2S57qm5oiW57un57ut6L2s5Y+R44CCPC90ZXh0Pgo8dGV4dCB4PSIzMyIgeT0iMzgzIiBmb250LXNpemU9IjE4IiBmb250LXdlaWdodD0iNTAwIiBmaWxsPSIjNDM1YTcyIiB0ZXh0LWFuY2hvcj0ic3RhcnQiPuS4k+eUqCBORVQg5Y+R6YCB56uv55qEIExMIOe8k+WGsuWcqCBob3N0IG1lbW9yee+8jOaOpeaUtuerr+eahOe8k+WGsuS9jee9rueLrOeri+WIpOaWreOAgjwvdGV4dD4KPC9nPgo8L3N2Zz4K" alt="NET 数据经过协议缓冲，Proxy 负责网络请求"></p>
 </details>
 
+<p><strong>沿字段找物理地址。</strong> 同一条逐点操作可以用相同的 <code>buff/count/chunkSize</code> 执行，但连接上的 <code>conn-&gt;buffs[SIMPLE]</code>、<code>head</code> 和 <code>tail</code> 来自不同传输。以 <code>send[1]</code> / <code>recv[1]</code> 为例，<code>selectTransport</code> 选择支持此对端的传输函数表并做 <code>setup</code>。双方交换 <code>ncclConnect</code> 中的连接资料，然后 <code>connect</code> 填写本端 connector。Host 最后把填好的 connector 复制到 <code>devPeers[peer]</code> 对应位置，GPU 才能读取它。</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
+<thead>
+<tr class="header">
+<th>传输</th>
+<th>哪个结构体提供什么地址</th>
+<th>两端怎样找到同一槽</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>P2P</code>，写入接收侧协议缓冲</td>
+<td><code>p2pSendResources.devMem</code> 是发送侧本地控制块，<code>p2pRecvResources.devMem</code> 是接收侧本地控制块。<code>p2pConnectInfo.rank</code> 标记缓冲拥有者，<code>p2pBuff.directPtr</code> / <code>devIpc</code> 提供同进程指针或跨进程映射句柄</td>
+<td><code>p2pSendConnect</code> 得到 <code>remDevMem</code> 后，从远端接收控制块末尾排各协议缓冲。接收侧从自己的 <code>resources-&gt;devMem+1</code> 得到同一组缓冲。发送者写 <code>tail</code>，接收者写 <code>head</code>，双方各自保存可访问的视图</td>
+</tr>
+<tr class="even">
+<td><code>P2P</code>，Simple 缓冲留在发送侧</td>
+<td><code>p2pConnectInfo.read</code> 由拓扑或 <code>NCCL_P2P_READ_ENABLE</code> 配置决定，且 <code>graph &amp;&amp; connIndex==1</code> 的建立路径会强制改为 0。读模式为发送侧 <code>ncclSendMem</code> 之后追加 Simple 容量</td>
+<td>发送方的 <code>conn.buffs[SIMPLE]</code> 取本端发送控制块之后，接收方取映射的对端发送控制块之后。<code>read</code> 决定协议缓冲位置。是否走用户缓冲直接访问还看设备原语的连接标志</td>
+</tr>
+<tr class="odd">
+<td><code>SHM</code></td>
+<td><code>hostMem</code> 是本进程 CPU 用的本地共享分配地址，<code>devHostMem</code> 是 GPU 可访问的同一分配。<code>remHostMem</code>、<code>devRemHostMem</code> 是对端共享分配的对应视图。<code>shmConnectInfo.shmName</code>、<code>shmSize</code> 供对端打开同一个共享对象</td>
+<td>发送 GPU 通过 <code>devRemHostMem</code> 找接收侧协议缓冲，接收 GPU 通过 <code>devHostMem</code> 找同一块共享内存。<code>shmRecvSetup</code> 在 <code>ncclRecvMem</code> 后追加各协议容量，发送侧本地块只分配 <code>ncclSendMem</code> 控制区</td>
+</tr>
+<tr class="even">
+<td><code>NET</code> 专用缓冲</td>
+<td><code>connectMap</code> 为同一块内存提供 GPU 与后端可用的视图，<code>mhandles[protocol]</code> 是后端提交该内存时用的注册句柄。发送和接收各有本地协议缓冲</td>
+<td>GPU 与本端 Proxy 以同一个 <code>slot</code> 计算协议偏移。网络将发送端本地槽写入接收端本地槽，两端 GPU 进度各自维护</td>
+</tr>
+<tr class="odd">
+<td><code>NET</code> 共享缓冲</td>
+<td><code>resources-&gt;shared</code> 使 Proxy 先到共享区算分区地址，再写本端控制区的 <code>recvMem-&gt;offsFifo[buffSlot]</code></td>
+<td>本端 GPU 用 <code>conn-&gt;offsFifo</code> 取得同一偏移。<code>offsFifo[buffSlot]</code> 是字节偏移，<code>sizesFifo[buffSlot]</code> 是该次请求长度。用偏移定位地址后，再用长度确定网络读多少字节</td>
+</tr>
+</tbody>
+</table>
+</div><p><a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport.cc#L99-L146">选择和复制连接</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport.cc#L501-L533">连接复制到设备</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/p2p.cc#L21-L88">P2P 资源声明</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/p2p.cc#L370-L387">P2P 读模式和发送分配</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/p2p.cc#L733-L855">发送和接收指针映射</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/shm.cc#L14-L86">主机共享结构</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/shm.cc#L259-L297">共享内存接收端分配</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/shm.cc#L351-L449">共享内存地址映射</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L2495-L2571">NET 共享池地址</a></p>
 <h3 id="64-内置-infiniband-怎样再分一次字节">6.4 内置 InfiniBand 怎样再分一次字节</h3>
 <p>接收端用 <code>ncclIbIrecv</code> 准备接收完成通知，再由 <code>ncclIbPostFifo</code> 把远端写入所需的接收地址、远端内存键、容量、标签发布到发送端的 InfiniBand 控制队列。发送端 <code>ncclIbIsend</code> 按序号和标签匹配，构造 <code>ncclIbRequest</code>，由 <code>ncclIbMultiSend</code> 提交远程直接内存访问写请求。最后一个工作请求带立即数，用于通知接收端完成。若接收缓冲在 GPU 上并启用相应可见性处理，Simple 的接收 Proxy 会走 <code>gdcFlush</code> 映射读取或 <code>ncclNetIflush</code>，本版内置 InfiniBand 的后者可用自连队列对执行远程直接内存访问读。</p>
 <p>沿用首轮第一片 1,048,576 字节，假设 <code>NCCL_IB_QPS_PER_CONNECTION=4</code>，且此连接的实际 <code>comm-&gt;nqps=4</code>。每个队列对的规划长度为 <code>roundUp(ceil(1048576/4),128)=262144</code> 字节。</p>
@@ -1330,7 +1410,7 @@ figcaption{text-align:center}
 
 <h4 id="collnet-的两次划分">CollNet 的两次划分</h4>
 <ol type="1">
-<li><strong>设备分用户数据。</strong> 本例 Host 候选块由 524,288 B 缩到 131,072 B，给 GPU 的 <code>lastChunkSize=32,768</code> 元素。每轮每通道安排 <code>nHeads=2</code> 段。通道起点是 <code>gridOffset+bid×nHeads×chunkSize</code>。某个 head 的分段开头再加 <code>headRank×chunkSize</code>。所以首轮 <code>bid=1,headRank=0</code> 的起点是 65,536。<code>hasUp</code>、<code>hasDn</code> 依据上方及下方邻居是否存在进行线程分工。<code>nThreadsScatter</code>、<code>nThreadsGather</code>、<code>nThreadsBcast</code>、<code>nThreadsReduce</code> 分别计分发、收集、机内广播和归约线程数，<code>tidStartBcast</code>、<code>tidStartScatter</code>、<code>tidStartReduce</code> 给出各组首线程位置。</li>
+<li><strong>设备分用户数据。</strong> 本例 Host 候选块由 524,288 B 缩到 131,072 B，给 GPU 的 <code>lastChunkSize=32,768</code> 元素。每轮每通道安排 <code>nHeads=2</code> 段。通道起点是 <code>gridOffset+bid×nHeads×chunkSize</code>。某个 head 的分段开头再加 <code>headRank×chunkSize</code>。所以首轮 <code>bid=1,headRank=0</code> 的起点是 65,536，同一通道的 <code>headRank=1</code> 从 98,304 开始。这两个值是用户数组中的元素下标，代理共享区的步距另用 <code>args-&gt;chunkSize=131072</code> 字节计算。<code>hasUp</code>、<code>hasDn</code> 依据上方及下方邻居是否存在进行线程分工。<code>nThreadsScatter</code>、<code>nThreadsGather</code>、<code>nThreadsBcast</code>、<code>nThreadsReduce</code> 分别计分发、收集、机内广播和归约线程数，<code>tidStartBcast</code>、<code>tidStartScatter</code>、<code>tidStartReduce</code> 给出各组首线程位置。</li>
 <li><strong>Proxy 把子项排入集合网络请求。</strong> 接收 Proxy 用 <code>reqFifo[group][buffSlot].recvBuff</code> 公布结果地址。发送 Proxy 等 <code>sizesFifo</code> 和 <code>tail</code>，按 <code>offset+s×args-&gt;chunkSize</code> 把子项排入共享区。<code>group</code> 是子任务组编号，<code>sharedBuffSlot</code> 是这一轮共享区索引，<code>perGroupSteps</code> 限制各组的在途步数。最后一个子项带组发出 <code>collNetIallreduce</code>，<code>totalSize=组内子项数×args-&gt;chunkSize</code>，再换成插件所需的元素数。此例第一段尾轮仅有 3,500 个有效元素，插件仍按各子项预留的 131,072 字节组批。收到结果、完成必要的可见性处理后，接收代理先写共享偏移，再发布接收 <code>tail</code>，GPU 读入有效区间并由机内线程组拼回结果。</li>
 </ol>
 <p><a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/graph/connect.cc#L683-L771">CollNet 拓扑</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L1576-L1584">Host 计算多个 head 的块大小</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_reduce.h#L1080-L1360">GPU 的 head、线程与地址</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/coll_net.cc#L1846-L2106">代理组批</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/coll_net.cc#L2241-L2517">接收及回收</a></p>
@@ -1390,38 +1470,223 @@ figcaption{text-align:center}
 </details>
 
 <h3 id="82-ncclsend--ncclrecv-先分通道再在每个通道内循环">8.2 <code>ncclSend</code> / <code>ncclRecv</code> 先分通道，再在每个通道内循环</h3>
+<h4 id="821-从一条应用调用到每通道一条工作项">8.2.1 从一条应用调用到每通道一条工作项</h4>
+<p>读这条路径时，先分清两个层次。逐点操作是应用调用 <code>ncclSend</code> / <code>ncclRecv</code>，意思是指定一个对端 rank 发送或接收。<code>P2P</code> 是 <code>src/transport/p2p.cc</code> 实现的一种底层传输，可用时让 GPU 访问对端 GPU 可见的内存。逐点操作使用哪种底层传输，由连接建立时选定的 <code>transportComm</code> 决定，也可能是共享主机内存 <code>SHM</code> 或普通网络 <code>NET</code>。</p>
+<figure><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB3aWR0aD0iNTkzcHQiIGhlaWdodD0iNDQ4cHQiIHZpZXdCb3g9IjAuMDAgMC4wMCA1OTIuNjggNDQ3LjY4Ij4KPGcgaWQ9ImdyYXBoMCIgY2xhc3M9ImdyYXBoIiB0cmFuc2Zvcm09InNjYWxlKDEgMSkgcm90YXRlKDApIHRyYW5zbGF0ZSgxNS44NCA0MzEuODQpIj4KPHBvbHlnb24gZmlsbD0id2hpdGUiIHN0cm9rZT0idHJhbnNwYXJlbnQiIHBvaW50cz0iLTE1Ljg0LDE1Ljg0IC0xNS44NCwtNDMxLjg0IDU3Ni44NCwtNDMxLjg0IDU3Ni44NCwxNS44NCAtMTUuODQsMTUuODQiLz4KPCEtLSBBUEkgLS0+CjxnIGlkPSJub2RlMSIgY2xhc3M9Im5vZGUiPgo8dGl0bGU+QVBJPC90aXRsZT4KPHBhdGggZmlsbD0iI2VkZjVmYyIgc3Ryb2tlPSIjOGNhZWNiIiBkPSJNNDM1LjUsLTQxNkM0MzUuNSwtNDE2IDE1Mi41LC00MTYgMTUyLjUsLTQxNiAxNDYuNSwtNDE2IDE0MC41LC00MTAgMTQwLjUsLTQwNCAxNDAuNSwtNDA0IDE0MC41LC0zOTIgMTQwLjUsLTM5MiAxNDAuNSwtMzg2IDE0Ni41LC0zODAgMTUyLjUsLTM4MCAxNTIuNSwtMzgwIDQzNS41LC0zODAgNDM1LjUsLTM4MCA0NDEuNSwtMzgwIDQ0Ny41LC0zODYgNDQ3LjUsLTM5MiA0NDcuNSwtMzkyIDQ0Ny41LC00MDQgNDQ3LjUsLTQwNCA0NDcuNSwtNDEwIDQ0MS41LC00MTYgNDM1LjUsLTQxNiIvPgo8dGV4dCB0ZXh0LWFuY2hvcj0ibWlkZGxlIiB4PSIyOTQiIHk9Ii0zOTQuMyIgZm9udC1mYW1pbHk9Ik5vdG8gU2FucyBDSksgU0MiIGZvbnQtc2l6ZT0iMTQuMDAiIGZpbGw9IiMxNzJkNDMiPm5jY2xTZW5kICYjMjE2NDQ7IG5jY2xSZWN2ICYjMjU1NTI7JiMyMDM3OTsmIzI5OTkyOyYjMjUxNDM7JiMyMjMyMDsmIzIyMzM2OyYjMTk5ODI7JiMyMDgwMzsmIzMyMDMyOyYjMjU5Njg7PC90ZXh0Pgo8L2c+CjwhLS0gU0FWRSAtLT4KPGcgaWQ9Im5vZGUyIiBjbGFzcz0ibm9kZSI+Cjx0aXRsZT5TQVZFPC90aXRsZT4KPHBhdGggZmlsbD0iI2VkZjVmYyIgc3Ryb2tlPSIjOGNhZWNiIiBkPSJNNDMwLC0zNDBDNDMwLC0zNDAgMTU4LC0zNDAgMTU4LC0zNDAgMTUyLC0zNDAgMTQ2LC0zMzQgMTQ2LC0zMjggMTQ2LC0zMjggMTQ2LC0zMTYgMTQ2LC0zMTYgMTQ2LC0zMTAgMTUyLC0zMDQgMTU4LC0zMDQgMTU4LC0zMDQgNDMwLC0zMDQgNDMwLC0zMDQgNDM2LC0zMDQgNDQyLC0zMTAgNDQyLC0zMTYgNDQyLC0zMTYgNDQyLC0zMjggNDQyLC0zMjggNDQyLC0zMzQgNDM2LC0zNDAgNDMwLC0zNDAiLz4KPHRleHQgdGV4dC1hbmNob3I9Im1pZGRsZSIgeD0iMjk0IiB5PSItMzE4LjMiIGZvbnQtZmFtaWx5PSJOb3RvIFNhbnMgQ0pLIFNDIiBmb250LXNpemU9IjE0LjAwIiBmaWxsPSIjMTcyZDQzIj5uY2NsU2F2ZVAycCAmIzIwNDQ1OyYjMjMzODQ7JiMyNTk3MjsmIzI2NDY1OyYjMjgwNDA7JiMyNDY4NzsmIzMwMzQwOyYjMzYyMTU7JiMyODg1NzsmIzIxNjQ0OyYjMjMzODM7JiMzMzQxMDsmIzI1OTY4OzwvdGV4dD4KPC9nPgo8IS0tIEFQSSYjNDU7Jmd0O1NBVkUgLS0+CjxnIGlkPSJlZGdlMSIgY2xhc3M9ImVkZ2UiPgo8dGl0bGU+QVBJLSZndDtTQVZFPC90aXRsZT4KPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNTY4OWFmIiBkPSJNMjk0LC0zNzkuODRDMjk0LC0zNzEuMDYgMjk0LC0zNjAuMTYgMjk0LC0zNTAuMjciLz4KPHBvbHlnb24gZmlsbD0iIzU2ODlhZiIgc3Ryb2tlPSIjNTY4OWFmIiBwb2ludHM9IjI5Ny41LC0zNTAuMDcgMjk0LC0zNDAuMDcgMjkwLjUsLTM1MC4wNyAyOTcuNSwtMzUwLjA3Ii8+CjwvZz4KPCEtLSBTUExJVCAtLT4KPGcgaWQ9Im5vZGUzIiBjbGFzcz0ibm9kZSI+Cjx0aXRsZT5TUExJVDwvdGl0bGU+CjxwYXRoIGZpbGw9IiNlZGY1ZmMiIHN0cm9rZT0iIzhjYWVjYiIgZD0iTTQyNS41LC0yNjRDNDI1LjUsLTI2NCAxNjIuNSwtMjY0IDE2Mi41LC0yNjQgMTU2LjUsLTI2NCAxNTAuNSwtMjU4IDE1MC41LC0yNTIgMTUwLjUsLTI1MiAxNTAuNSwtMjQwIDE1MC41LC0yNDAgMTUwLjUsLTIzNCAxNTYuNSwtMjI4IDE2Mi41LC0yMjggMTYyLjUsLTIyOCA0MjUuNSwtMjI4IDQyNS41LC0yMjggNDMxLjUsLTIyOCA0MzcuNSwtMjM0IDQzNy41LC0yNDAgNDM3LjUsLTI0MCA0MzcuNSwtMjUyIDQzNy41LC0yNTIgNDM3LjUsLTI1OCA0MzEuNSwtMjY0IDQyNS41LC0yNjQiLz4KPHRleHQgdGV4dC1hbmNob3I9Im1pZGRsZSIgeD0iMjk0IiB5PSItMjQyLjMiIGZvbnQtZmFtaWx5PSJOb3RvIFNhbnMgQ0pLIFNDIiBmb250LXNpemU9IjE0LjAwIiBmaWxsPSIjMTcyZDQzIj5uY2NsR3JvdXBFbmQgJiMyMDk5OTsmIzM2ODkwOyYjMzY5NDc7JiMyNzU3MzsmIzI0MTgyOyYjMzY4NzM7JiMyNTMyMTsgY2hhbm5lbElkPC90ZXh0Pgo8L2c+CjwhLS0gU0FWRSYjNDU7Jmd0O1NQTElUIC0tPgo8ZyBpZD0iZWRnZTIiIGNsYXNzPSJlZGdlIj4KPHRpdGxlPlNBVkUtJmd0O1NQTElUPC90aXRsZT4KPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNTY4OWFmIiBkPSJNMjk0LC0zMDMuODRDMjk0LC0yOTUuMDYgMjk0LC0yODQuMTYgMjk0LC0yNzQuMjciLz4KPHBvbHlnb24gZmlsbD0iIzU2ODlhZiIgc3Ryb2tlPSIjNTY4OWFmIiBwb2ludHM9IjI5Ny41LC0yNzQuMDcgMjk0LC0yNjQuMDcgMjkwLjUsLTI3NC4wNyAyOTcuNSwtMjc0LjA3Ii8+CjwvZz4KPCEtLSBQTEFOIC0tPgo8ZyBpZD0ibm9kZTQiIGNsYXNzPSJub2RlIj4KPHRpdGxlPlBMQU48L3RpdGxlPgo8cGF0aCBmaWxsPSIjZWRmNWZjIiBzdHJva2U9IiM4Y2FlY2IiIGQ9Ik00NTQuNSwtMTg4QzQ1NC41LC0xODggMTMzLjUsLTE4OCAxMzMuNSwtMTg4IDEyNy41LC0xODggMTIxLjUsLTE4MiAxMjEuNSwtMTc2IDEyMS41LC0xNzYgMTIxLjUsLTE2NCAxMjEuNSwtMTY0IDEyMS41LC0xNTggMTI3LjUsLTE1MiAxMzMuNSwtMTUyIDEzMy41LC0xNTIgNDU0LjUsLTE1MiA0NTQuNSwtMTUyIDQ2MC41LC0xNTIgNDY2LjUsLTE1OCA0NjYuNSwtMTY0IDQ2Ni41LC0xNjQgNDY2LjUsLTE3NiA0NjYuNSwtMTc2IDQ2Ni41LC0xODIgNDYwLjUsLTE4OCA0NTQuNSwtMTg4Ii8+Cjx0ZXh0IHRleHQtYW5jaG9yPSJtaWRkbGUiIHg9IjI5NCIgeT0iLTE2Ni4zIiBmb250LWZhbWlseT0iTm90byBTYW5zIENKSyBTQyIgZm9udC1zaXplPSIxNC4wMCIgZmlsbD0iIzE3MmQ0MyI+bmNjbFByb3h5Q29tcHV0ZVAycCAmIzM1NzQ1OyYjMzE2Mzk7JiMyNzU5OTsmIzI3NDI1OyYjMjE0MDc7JiMzNTgyMTsmIzMwMzQwOyBjaHVua1NpemU8L3RleHQ+CjwvZz4KPCEtLSBTUExJVCYjNDU7Jmd0O1BMQU4gLS0+CjxnIGlkPSJlZGdlMyIgY2xhc3M9ImVkZ2UiPgo8dGl0bGU+U1BMSVQtJmd0O1BMQU48L3RpdGxlPgo8cGF0aCBmaWxsPSJub25lIiBzdHJva2U9IiM1Njg5YWYiIGQ9Ik0yOTQsLTIyNy44NEMyOTQsLTIxOS4wNiAyOTQsLTIwOC4xNiAyOTQsLTE5OC4yNyIvPgo8cG9seWdvbiBmaWxsPSIjNTY4OWFmIiBzdHJva2U9IiM1Njg5YWYiIHBvaW50cz0iMjk3LjUsLTE5OC4wNyAyOTQsLTE4OC4wNyAyOTAuNSwtMTk4LjA3IDI5Ny41LC0xOTguMDciLz4KPC9nPgo8IS0tIEdQVSAtLT4KPGcgaWQ9Im5vZGU1IiBjbGFzcz0ibm9kZSI+Cjx0aXRsZT5HUFU8L3RpdGxlPgo8cGF0aCBmaWxsPSIjZWRmNWZjIiBzdHJva2U9IiM4Y2FlY2IiIGQ9Ik0yODIsLTExMkMyODIsLTExMiAxMiwtMTEyIDEyLC0xMTIgNiwtMTEyIDAsLTEwNiAwLC0xMDAgMCwtMTAwIDAsLTg4IDAsLTg4IDAsLTgyIDYsLTc2IDEyLC03NiAxMiwtNzYgMjgyLC03NiAyODIsLTc2IDI4OCwtNzYgMjk0LC04MiAyOTQsLTg4IDI5NCwtODggMjk0LC0xMDAgMjk0LC0xMDAgMjk0LC0xMDYgMjg4LC0xMTIgMjgyLC0xMTIiLz4KPHRleHQgdGV4dC1hbmNob3I9Im1pZGRsZSIgeD0iMTQ3IiB5PSItOTAuMyIgZm9udC1mYW1pbHk9Ik5vdG8gU2FucyBDSksgU0MiIGZvbnQtc2l6ZT0iMTQuMDAiIGZpbGw9IiMxNzJkNDMiPkdQVSAmIzI0MDM3OyYjMjAzMTY7JiMzOTAzMzsmIzIwNDQ1OyYjMjMzODQ7IGJ1ZmYmIzEyMjg5O2NvdW50ICYjMjE2NDQ7IGNodW5rU2l6ZTwvdGV4dD4KPC9nPgo8IS0tIFBMQU4mIzQ1OyZndDtHUFUgLS0+CjxnIGlkPSJlZGdlNCIgY2xhc3M9ImVkZ2UiPgo8dGl0bGU+UExBTi0mZ3Q7R1BVPC90aXRsZT4KPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNTY4OWFmIiBkPSJNMjU5LjkxLC0xNTEuODRDMjM5LjEzLC0xNDEuMzggMjEyLjM4LC0xMjcuOTEgMTkwLjE0LC0xMTYuNzEiLz4KPHBvbHlnb24gZmlsbD0iIzU2ODlhZiIgc3Ryb2tlPSIjNTY4OWFmIiBwb2ludHM9IjE5MS40MiwtMTEzLjQ0IDE4MC45MSwtMTEyLjA3IDE4OC4yNywtMTE5LjY5IDE5MS40MiwtMTEzLjQ0Ii8+CjwvZz4KPCEtLSBQUk9YWSAtLT4KPGcgaWQ9Im5vZGU2IiBjbGFzcz0ibm9kZSI+Cjx0aXRsZT5QUk9YWTwvdGl0bGU+CjxwYXRoIGZpbGw9IiNlZGY1ZmMiIHN0cm9rZT0iIzhjYWVjYiIgZD0iTTU0OSwtMTEyQzU0OSwtMTEyIDMzNSwtMTEyIDMzNSwtMTEyIDMyOSwtMTEyIDMyMywtMTA2IDMyMywtMTAwIDMyMywtMTAwIDMyMywtODggMzIzLC04OCAzMjMsLTgyIDMyOSwtNzYgMzM1LC03NiAzMzUsLTc2IDU0OSwtNzYgNTQ5LC03NiA1NTUsLTc2IDU2MSwtODIgNTYxLC04OCA1NjEsLTg4IDU2MSwtMTAwIDU2MSwtMTAwIDU2MSwtMTA2IDU1NSwtMTEyIDU0OSwtMTEyIi8+Cjx0ZXh0IHRleHQtYW5jaG9yPSJtaWRkbGUiIHg9IjQ0MiIgeT0iLTkwLjMiIGZvbnQtZmFtaWx5PSJOb3RvIFNhbnMgQ0pLIFNDIiBmb250LXNpemU9IjE0LjAwIiBmaWxsPSIjMTcyZDQzIj4mIzI2Mzc3OyYjMjU5Njg7JiMyNTQ1NDsmIzI1NTEyOyYjMzY4Mjc7JiMyMjIzODsmIzM1ODQzOyYjMjYxMDI7JiMzMDMzMTsmIzM1NzYwOyBQcm94eSAmIzI3NDkzOyYjMjU5Njg7PC90ZXh0Pgo8L2c+CjwhLS0gUExBTiYjNDU7Jmd0O1BST1hZIC0tPgo8ZyBpZD0iZWRnZTYiIGNsYXNzPSJlZGdlIj4KPHRpdGxlPlBMQU4tJmd0O1BST1hZPC90aXRsZT4KPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNTY4OWFmIiBkPSJNMzI4LjMzLC0xNTEuODRDMzQ5LjM0LC0xNDEuMzMgMzc2LjQyLC0xMjcuNzkgMzk4Ljg3LC0xMTYuNTciLz4KPHBvbHlnb24gZmlsbD0iIzU2ODlhZiIgc3Ryb2tlPSIjNTY4OWFmIiBwb2ludHM9IjQwMC40OCwtMTE5LjY3IDQwNy44NiwtMTEyLjA3IDM5Ny4zNSwtMTEzLjQxIDQwMC40OCwtMTE5LjY3Ii8+CjwvZz4KPCEtLSBDT1BZIC0tPgo8ZyBpZD0ibm9kZTciIGNsYXNzPSJub2RlIj4KPHRpdGxlPkNPUFk8L3RpdGxlPgo8cGF0aCBmaWxsPSIjZWRmNWZjIiBzdHJva2U9IiM4Y2FlY2IiIGQ9Ik0yMzQuNSwtMzZDMjM0LjUsLTM2IDU5LjUsLTM2IDU5LjUsLTM2IDUzLjUsLTM2IDQ3LjUsLTMwIDQ3LjUsLTI0IDQ3LjUsLTI0IDQ3LjUsLTEyIDQ3LjUsLTEyIDQ3LjUsLTYgNTMuNSwwIDU5LjUsMCA1OS41LDAgMjM0LjUsMCAyMzQuNSwwIDI0MC41LDAgMjQ2LjUsLTYgMjQ2LjUsLTEyIDI0Ni41LC0xMiAyNDYuNSwtMjQgMjQ2LjUsLTI0IDI0Ni41LC0zMCAyNDAuNSwtMzYgMjM0LjUsLTM2Ii8+Cjx0ZXh0IHRleHQtYW5jaG9yPSJtaWRkbGUiIHg9IjE0NyIgeT0iLTE0LjMiIGZvbnQtZmFtaWx5PSJOb3RvIFNhbnMgQ0pLIFNDIiBmb250LXNpemU9IjE0LjAwIiBmaWxsPSIjMTcyZDQzIj5HUFUgJiMyNTM1MzsmIzI3NTczOyYjMjA4Njk7IG9mZnNldCAmIzI0NDkwOyYjMjk2MTU7JiMyMjc4ODsmIzI5NzAyOzwvdGV4dD4KPC9nPgo8IS0tIEdQVSYjNDU7Jmd0O0NPUFkgLS0+CjxnIGlkPSJlZGdlNSIgY2xhc3M9ImVkZ2UiPgo8dGl0bGU+R1BVLSZndDtDT1BZPC90aXRsZT4KPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNTY4OWFmIiBkPSJNMTQ3LC03NS44NEMxNDcsLTY3LjA2IDE0NywtNTYuMTYgMTQ3LC00Ni4yNyIvPgo8cG9seWdvbiBmaWxsPSIjNTY4OWFmIiBzdHJva2U9IiM1Njg5YWYiIHBvaW50cz0iMTUwLjUsLTQ2LjA3IDE0NywtMzYuMDcgMTQzLjUsLTQ2LjA3IDE1MC41LC00Ni4wNyIvPgo8L2c+CjwvZz4KPC9zdmc+" alt="逐点收发从应用调用到每通道工作项"><figcaption>逐点收发从应用调用到每通道工作项</figcaption></figure><ol type="1">
+<li><strong>入口保存应用原始参数。</strong> <code>ncclSend(sendbuff, count, datatype, peer, comm, stream)</code> 与 <code>ncclRecv</code> 都把对端放进 <code>ncclInfo.root</code>，把本方向的用户地址放进 <code>ncclInfo.recvbuff</code>。所以读 <code>ncclSend</code> 时，<code>info-&gt;recvbuff</code> 的值是应用发送地址。此时 <code>count</code> 的单位还是应用指定的数据类型的元素个数。接口自身有一层 <code>ncclGroupStart</code> / <code>ncclGroupEnd</code>，若应用已在外部成组，等最外层 <code>ncclGroupEnd</code> 统一调度。</li>
+<li><strong><code>ncclSaveP2p</code> 记录整条消息。</strong> 计算 <code>nBytes=info-&gt;count*ncclTypeSize(info-&gt;datatype)</code>，分方向保存到 <code>comm-&gt;p2pSends[peer]</code> 或 <code>p2pRecvs[peer]</code>。其 <code>ncclP2Pinfo.buff</code> 是整条消息的起点，<code>nbytes</code> 是整条消息的字节数。待连接通道的位图 <code>connectSend[peer]</code> / <code>connectRecv[peer]</code> 用 <code>1&lt;&lt;channelId</code> 标记尚未建立的 <code>send[1]</code> / <code>recv[1]</code>。成组预连接调用 <code>ncclTransportP2pSetup(comm, NULL, 1)</code>，准备好各方向的 <code>transportComm</code>，再计算通道内的拆分。</li>
+<li><strong><code>ncclGroupEnd</code> 取整条消息，按大段切通道。</strong> <code>sendPeer</code>、<code>recvPeer</code> 是依据节点和节点内 rank 的调度顺序找到的对端。<code>totSendBytes</code>、<code>totRecvBytes</code> 从各自的队列记录取得整条字节数。<code>getP2pChunkSize</code> 计算每通道候选段大小。发送段实际字节数为 <code>min(sendChunkSize, totSendBytes-sendOffset)</code>，该段起点为 <code>(char*)sendBuff+sendOffset</code>。接收同理。<code>sendOffset</code>、<code>recvOffset</code> 均相对整条用户缓冲，<code>chunk</code> 是这轮分配的段编号。</li>
+<li><strong><code>scheduleSend</code> / <code>scheduleRecv</code> 为一段重建 <code>ncclInfo</code>。</strong> 这一次 <code>recvbuff</code> 已经指向该段的起点，<code>count</code> 是<strong>该段字节数</strong>，<code>datatype=ncclInt8</code> 使一个设备元素正好是一个字节。<code>ncclChannelCompute</code> 将段编号及对端映射为 <code>info.channelId</code>，随后调用 <code>ncclSetupP2pKernel</code>。</li>
+<li><strong><code>ncclSetupP2pKernel</code> 生成 GPU 工作项和代理计划。</strong> 它先调 <code>ncclProxyComputeP2p</code>，再调 <code>computeP2pWorkElem</code>，所以设备项读到的是已算好的 <code>info-&gt;chunkSize</code>。<code>ncclEnqueueP2pKernel</code> 用 <code>proxyOp-&gt;channelId</code> 取得实际通道并写入 <code>workFifo</code>，同时通过 <code>ncclProxySaveP2p</code> 按连接类型判断是否需要代理数据任务。</li>
+</ol>
 <div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
 <thead>
 <tr class="header">
-<th>步骤</th>
-<th>关键变量及含义</th>
+<th>对象或字段</th>
+<th>哪一层的起点、大小或编号</th>
+<th>下一次读取</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td>按对端取任务</td>
-<td><code>ncclGroupEnd</code> 按 <code>sendPeer</code>、<code>recvPeer</code> 取 <code>p2pSends[]</code>、<code>p2pRecvs[]</code>。<code>totSendBytes</code>、<code>totRecvBytes</code> 分别为待处理的字节数，-1 标无对应任务，0 表示存在一条零字节任务</td>
+<td><code>comm-&gt;p2pSends[peer]</code>、<code>p2pRecvs[peer]</code></td>
+<td>数组下标是通信器 rank 号，每个方向的列表保存该对端多条待调度的调用</td>
+<td><code>ncclGroupEnd</code> 用 <code>sendPeer</code> / <code>recvPeer</code> 取各方向下一条 <code>ncclP2Pinfo</code></td>
 </tr>
 <tr class="even">
-<td>把总长度分给实际通道</td>
-<td><code>nChannelsMin</code> 和 <code>nChannelsMax</code> 初值来自 <code>comm-&gt;p2pnChannelsPerPeer</code>，随后按通信器 rank 数与逐点通道总数调整。<code>getP2pChunkSize(totalSize,minChannels,maxChannels,minSize,maxSize)</code> 计算 <code>sendChunkSize</code>、<code>recvChunkSize</code>。初始以最少通道均分，大段时在通道上限内倍增，最后按 <code>minSize</code> 对齐。这里通常用 Simple 物理槽尺寸作 <code>minSize</code>。<code>sendOffset</code>、<code>recvOffset</code> 从用户缓冲起点按字节递增，<code>chunk</code> 是分给通道的第几段，供 <code>scheduleSend</code>、<code>scheduleRecv</code> 选择实际通道</td>
+<td><code>ncclP2Pinfo.buff: void*</code>、<code>nbytes: ssize_t</code></td>
+<td>整条用户消息起点、整条消息字节数</td>
+<td>拆段时地址加 <code>sendOffset</code> / <code>recvOffset</code>，长度减去该偏移</td>
 </tr>
 <tr class="odd">
-<td>在每个通道内再定微块</td>
-<td><code>ncclProxyComputeP2p</code> 初始用 <code>buffSizes[SIMPLE]/8/SENDRECV_SLICEFACTOR</code>，<code>SENDRECV_SLICEFACTOR=4</code>。有代理回调的对端连接，若通道段小于初值就除以 4，小于初值的 8 倍则除以 2。<code>NCCL_CHUNK_SIZE</code> 非零可覆盖。这个字节数同时填 <code>info-&gt;chunkSize</code>、<code>ncclWorkElemP2p.chunkSize</code> 与 <code>proxyOp-&gt;chunkSize</code></td>
+<td><code>ncclInfo.channelId: int</code></td>
+<td>该段使用的实际通道编号</td>
+<td>复制到 <code>ncclProxyOp.channelId</code>。Host 按它选工作队列，GPU 通过对应的 <code>blockIdx.x</code> 进入该通道</td>
 </tr>
 <tr class="even">
-<td>GPU 实际走多少次</td>
-<td><code>runSend</code> / <code>runRecv</code> 按 <code>ProtoSimple&lt;1,1&gt;</code> 循环，每次取 <code>nelem=min(chunkSize,count-offset)</code> 处理后再累计 <code>offset</code>。这里逐点设备路径按字节元素操作。代理端预算 <code>nsteps=max(1,ceil(nbytes/chunkSize))</code>。真正的零字节收发各推进一次，与未安排任务的方向对应不同状态</td>
+<td><code>ncclInfo.chunkSize: int</code></td>
+<td>在该通道内，GPU 循环一次最多交给通信原语的字节数</td>
+<td>复制到 <code>ncclWorkElemP2p.chunkSize</code> 供 GPU 切块，也复制到 <code>ncclProxyOp.chunkSize</code> 供 Host 算代理步数</td>
 </tr>
 <tr class="odd">
-<td>同 rank 收发</td>
-<td>先在 Host 检查收发配对，设备在匹配的发送项执行本地缓冲复制，输入输出地址相同可跳过复制，网络代理保存路径会略过本 rank</td>
+<td><code>ncclWorkElemP2p.buff: void*</code>、<code>count: size_t</code></td>
+<td>当前通道段起点、段内有效字节数</td>
+<td><code>runSend</code> / <code>runRecv</code> 从该起点加段内 <code>offset</code>，循环到 <code>count</code></td>
+</tr>
+<tr class="even">
+<td><code>ncclWorkElemP2p.peer: int32_t</code>、<code>subType</code></td>
+<td><code>peer</code> 来自 <code>info.root</code>。<code>subType</code> 来自 <code>info.coll</code>，记录发送或接收</td>
+<td>Host 先用 <code>subType</code> 选择工作记录内的奇偶槽。GPU 用 <code>peer</code> 查对应方向的 <code>devPeers[peer]</code></td>
+</tr>
+<tr class="odd">
+<td><code>ncclProxyOp.nbytes: ssize_t</code>、<code>nsteps: int</code></td>
+<td>前者拷贝该段总字节数，后者由 <code>ncclProxySaveP2p</code> 计算每方向所需的步数</td>
+<td><code>ncclProxyOpToArgs</code> 复制给对应 <code>sub</code>。网络按 <code>sub-&gt;nsteps</code> 完成本段，单次发送字节数再从 <code>sizesFifo</code> 读取</td>
 </tr>
 </tbody>
 </table>
-</div><p>例如单通道拿到 300 KiB，使用 4 MiB Simple 默认容量，且通过普通网络 Proxy。物理槽 512 KiB，用于 Host 分通道的候选段按这个粒度对齐，最后再实际只分配 300 KiB 的数据。通道内微块初值是 128 KiB。300 KiB 小于 8 倍初值且大于初值，因此微块降到 64 KiB。GPU 的五次原语处理 64、64、64、64、44 KiB，代理预算为 5 step。每片仍按物理槽的 512 KiB 步距复用专用缓冲，实际发送长度取 GPU 各片登记。</p>
-<p><a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/group.cc#L510-L526">Host 分通道</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/group.cc#L1026-L1216">逐点调度</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L1233-L1341">逐点代理参数</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L2541-L2550">逐点工作项生成</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/sendrecv.h#L60-L190">GPU 逐点循环</a></p>
+</div><p><a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/sendrecv.cc#L54-L132">接口和参数</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L2355-L2426">按对端保存</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/p2p.h#L20-L66"><code>ncclP2Pinfo</code> 定义</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/group.cc#L937-L1216">预连接和通道拆分</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L2873-L2912">生成两份工作描述</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L2541-L2550">字段复制</a></p>
+<p><a name="p2p-channel-id"></a></p>
+<h4 id="822-channelid-选的是哪一路">8.2.2 <code>channelId</code> 选的是哪一路</h4>
+<p>在 <code>group.cc</code>，局部 <code>stepSize=comm-&gt;buffSizes[SIMPLE]/NCCL_STEPS</code> 是 Simple <strong>物理槽字节数</strong>。作为 <code>getP2pChunkSize</code> 的 <code>minSize</code>，它还决定候选通道段按多大粒度对齐。<code>maxSize=SENDRECV_SLICEFACTOR*stepSize</code> 是决定是否继续增加通道的门槛。初始用 <code>nChannelsMin</code> 均分，候选段大于门槛且通道数还能翻倍时重新均分，最后把候选长度向上对齐。消息末段按实际剩余字节截短。</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
+<thead>
+<tr class="header">
+<th>名称</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>comm-&gt;p2pnChannels</code></td>
+<td>通信器的逐点通道总数，实际 <code>channelId</code> 落在 0 到总数减 1。它是 <code>comm-&gt;channels[]</code> 的索引范围</td>
+</tr>
+<tr class="even">
+<td><code>comm-&gt;p2pnChannelsPerPeer</code></td>
+<td>对同一对端循环使用的候选通道数。<code>chunk % p2pnChannelsPerPeer</code> 得到 <code>channelInc</code></td>
+</tr>
+<tr class="odd">
+<td><code>comm-&gt;p2pChannels[channelInc]</code></td>
+<td>通道偏移表。初始化时按通道编号位宽翻转 <code>channelInc</code> 的二进制位，让前几段散到不同通道编号。总数为 8 时，该表前四项是 0、4、2、6</td>
+</tr>
+<tr class="even">
+<td><code>nChannelsMin</code>、<code>nChannelsMax</code></td>
+<td><code>ncclGroupEnd</code> 从 <code>p2pnChannelsPerPeer</code> 出发，分别用 rank 数与通道总数关系调整。这两个量控制均分的起点与倍增上限</td>
+</tr>
+<tr class="odd">
+<td><code>step</code>、<code>delta</code>、<code>base</code></td>
+<td><code>ncclChannelComputeBase</code> 中，<code>step</code> 是收发双方节点内 rank 位置差，<code>delta</code> 是节点编号差。收端公式反向取差，使相匹配的两端得到同一 <code>base</code>。这里的 <code>step</code> 是选通道的局部变量，在连接传输前计算</td>
+</tr>
+<tr class="even">
+<td><code>channelId</code></td>
+<td><code>(base + comm-&gt;p2pChannels[channelInc]) % comm-&gt;p2pnChannels</code>。Host 用它找 <code>comm-&gt;channels[channelId].peers[peer].send[1]</code> 或 <code>recv[1]</code>。当 GPU 线程块被提交，<code>blockIdx.x</code> 直接选择这个实际通道，GPU 工作项无需再保存一份 <code>channelId</code></td>
+</tr>
+</tbody>
+</table>
+</div><p>注：单节点的 <code>base=step</code>；多节点的 <code>base=delta+step/p2pGroupSize</code>，<code>p2pGroupSize=NCCL_MAX_WORK_ELEMENTS_P2P/2</code> 是一条工作记录内各方向可占的工作项数。<a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/graph/paths.cc#L2096-L2165">通道数和偏移表初始化</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/group.cc#L510-L526">通道段大小</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/group.cc#L1020-L1035">通道数上下限</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/channel.h#L63-L161"><code>base</code> 与 <code>channelId</code> 的公式</a></p>
+<p><a name="p2p-compute-chunk-size"></a></p>
+<h4 id="823-ncclproxycomputep2p-怎样定-chunksize">8.2.3 <code>ncclProxyComputeP2p</code> 怎样定 <code>chunkSize</code></h4>
+<p>这个函数收到的是 <strong>已经分给某个通道的一个方向的一段</strong>。它把代理计划清零，拷贝 <code>channelId</code>、<code>dtype</code>、<code>root=对端rank</code> 和 <code>nbytes=这一段的字节数</code>，协议固定为 <code>NCCL_PROTO_SIMPLE</code>，<code>sliceSteps=chunkSteps=1</code>。发送选择 <code>ncclPatternSend</code> 与 <code>peer-&gt;send[1]</code>，接收选择 <code>ncclPatternRecv</code> 与 <code>peer-&gt;recv[1]</code>。</p>
+<p>函数内恰好也有名为 <code>stepSize</code> 的局部变量，这里是<strong>默认原语处理上限</strong>，计算式为 <code>buffSizes[SIMPLE]/NCCL_STEPS/SENDRECV_SLICEFACTOR</code>。默认 4 MiB 缓冲、8 个协议槽、<code>SENDRECV_SLICEFACTOR=4</code>，得到 <code>128 KiB</code>。前一节 <code>group.cc</code> 的同名量为 <code>512 KiB</code>，它用于通道段对齐与物理槽容量换算。</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
+<thead>
+<tr class="header">
+<th>当前段与连接满足的条件</th>
+<th>无环境变量覆盖时的 <code>info-&gt;chunkSize</code></th>
+<th style="text-align: right;">以 4 MiB Simple 缓冲计算</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>非本 rank，已选中传输，且该方向的 <code>transportComm-&gt;proxyProgress</code> 存在，<code>count &lt; stepSize</code></td>
+<td><code>stepSize / 4</code></td>
+<td style="text-align: right;">小于 128 KiB 的段，每块至多 32 KiB</td>
+</tr>
+<tr class="even">
+<td>相同的代理条件，<code>stepSize &lt;= count &lt; 8*stepSize</code></td>
+<td><code>stepSize / 2</code></td>
+<td style="text-align: right;">128 KiB 至小于 1 MiB 的段，每块至多 64 KiB</td>
+</tr>
+<tr class="odd">
+<td>相同的代理条件，<code>count &gt;= 8*stepSize</code></td>
+<td><code>stepSize</code></td>
+<td style="text-align: right;">1 MiB 起，每块至多 128 KiB</td>
+</tr>
+<tr class="even">
+<td>本 rank，或传输没有 <code>proxyProgress</code>，例如普通同机 P2P 和 SHM</td>
+<td><code>stepSize</code></td>
+<td style="text-align: right;">保留 128 KiB 的默认分块。配对的本 rank 任务后续走本地复制</td>
+</tr>
+<tr class="odd">
+<td><code>ncclParamChunkSize() != 0</code></td>
+<td><code>NCCL_CHUNK_SIZE</code> 的值</td>
+<td style="text-align: right;">在上述分支之后最后覆盖。此函数直接使用配置值，下面的算例取默认正值</td>
+</tr>
+</tbody>
+</table>
+</div><p>接着 <code>op-&gt;chunkSize=info-&gt;chunkSize</code>。<code>computeP2pWorkElem</code> 把同值写到 <code>elem-&gt;chunkSize</code>。直到 <code>ncclProxySaveP2p</code> 才根据它计算 <code>op-&gt;nsteps=max(1, ceil(op-&gt;nbytes/op-&gt;chunkSize))</code>。<code>SaveProxy</code> 看见数据推进回调为空就直接返回，因此 <strong>调用了 <code>ncclProxyComputeP2p</code> 的逐点工作项也可以只由 GPU 传数据</strong>。实际零字节的远端 Send/Recv 各走一次原语，代理条件满足时对应一步。未配对安排的方向在 Host 调度用 -1 表示，不会生成零字节任务。<a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L1171-L1289">参数定义和覆盖优先级</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L1326-L1344">计算步数并检查传输回调</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L1031-L1053"><code>SaveProxy</code></a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/group.cc#L1129-L1216">零字节与缺席方向</a></p>
+<p><a name="p2p-worked-example"></a></p>
+<h4 id="824-两个通道算例从用户地址算到协议槽">8.2.4 两个通道算例，从用户地址算到协议槽</h4>
+<p>假定 8 个 rank 分布在两个节点，每节点 4 个，rank 按节点连续编号。rank 1 向 rank 6 发送 <strong>2,336 KiB</strong>，接收侧匹配同一大小。调用参数可写成 <code>count=598016, datatype=ncclFloat32</code>。设通信器已有 <code>p2pnChannels=8</code>、<code>p2pnChannelsPerPeer=4</code>，Simple 缓冲取 4 MiB，两段选择普通网络、没有 <code>NCCL_CHUNK_SIZE</code> 覆盖。这是一组用于代入公式的参数。</p>
+<ol type="1">
+<li><code>group.cc</code> 算出 <code>nChannelsMin=1</code>、<code>nChannelsMax=4</code>。按一个通道给 2,336 KiB，超过门槛 2,048 KiB，改按两个通道均分得 1,168 KiB，再向上对齐到 512 KiB 的倍数得到 <code>sendChunkSize=1536 KiB</code>。第二段只剩 800 KiB。</li>
+<li>从 rank 1 发出时，节点内序号差 <code>step=2-1=1</code>，节点差 <code>delta=1</code>，所以 <code>base=1</code>。rank 6 接收时，用反向差亦得 <code>base=1</code>。<code>chunk=0</code>、<code>chunk=1</code> 分别查得偏移 0、4，实际通道号为 1、5。</li>
+<li>通道 1 的一段有 1,536 KiB，达到 1 MiB 门槛，原语每次 128 KiB。通道 5 有 800 KiB，原语每次 64 KiB。<code>buff</code> 先定通道段的基址。GPU 的 <code>offset</code> 在该段内从 0 开始。下表的区间写作 <code>[起点, 终点)</code>，单位为 KiB。</li>
+</ol>
+<div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
+<thead>
+<tr class="header">
+<th style="text-align: right;">段号 <code>chunk</code></th>
+<th style="text-align: right;">实际 <code>channelId</code></th>
+<th>相对用户消息起点的区间</th>
+<th style="text-align: right;"><code>workElem.count</code></th>
+<th style="text-align: right;"><code>workElem.chunkSize</code></th>
+<th>原语调用与每方向代理预算</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1</td>
+<td><code>[0,1536)</code></td>
+<td style="text-align: right;">1,536 KiB</td>
+<td style="text-align: right;">128 KiB</td>
+<td>12 次，每次 128 KiB，12 step</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">5</td>
+<td><code>[1536,2336)</code></td>
+<td style="text-align: right;">800 KiB</td>
+<td style="text-align: right;">64 KiB</td>
+<td>12 次 64 KiB 加最后 1 次 32 KiB，13 step</td>
+</tr>
+</tbody>
+</table>
+</div><figure><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB3aWR0aD0iNTk2cHQiIGhlaWdodD0iMjIwcHQiIHZpZXdCb3g9IjAuMDAgMC4wMCA1OTYuMTggMjE5LjY4Ij4KPGcgaWQ9ImdyYXBoMCIgY2xhc3M9ImdyYXBoIiB0cmFuc2Zvcm09InNjYWxlKDEgMSkgcm90YXRlKDApIHRyYW5zbGF0ZSgxNS44NCAyMDMuODQpIj4KPHBvbHlnb24gZmlsbD0id2hpdGUiIHN0cm9rZT0idHJhbnNwYXJlbnQiIHBvaW50cz0iLTE1Ljg0LDE1Ljg0IC0xNS44NCwtMjAzLjg0IDU4MC4zNCwtMjAzLjg0IDU4MC4zNCwxNS44NCAtMTUuODQsMTUuODQiLz4KPCEtLSBNU0cgLS0+CjxnIGlkPSJub2RlMSIgY2xhc3M9Im5vZGUiPgo8dGl0bGU+TVNHPC90aXRsZT4KPHBhdGggZmlsbD0iI2VkZjVmYyIgc3Ryb2tlPSIjOGNhZWNiIiBkPSJNMzMzLjUsLTE4OEMzMzMuNSwtMTg4IDIxOC41LC0xODggMjE4LjUsLTE4OCAyMTIuNSwtMTg4IDIwNi41LC0xODIgMjA2LjUsLTE3NiAyMDYuNSwtMTc2IDIwNi41LC0xNjQgMjA2LjUsLTE2NCAyMDYuNSwtMTU4IDIxMi41LC0xNTIgMjE4LjUsLTE1MiAyMTguNSwtMTUyIDMzMy41LC0xNTIgMzMzLjUsLTE1MiAzMzkuNSwtMTUyIDM0NS41LC0xNTggMzQ1LjUsLTE2NCAzNDUuNSwtMTY0IDM0NS41LC0xNzYgMzQ1LjUsLTE3NiAzNDUuNSwtMTgyIDMzOS41LC0xODggMzMzLjUsLTE4OCIvPgo8dGV4dCB0ZXh0LWFuY2hvcj0ibWlkZGxlIiB4PSIyNzYiIHk9Ii0xNjYuMyIgZm9udC1mYW1pbHk9Ik5vdG8gU2FucyBDSksgU0MiIGZvbnQtc2l6ZT0iMTQuMDAiIGZpbGw9IiMxNzJkNDMiPiYjMjU5NzI7JiMyNjQ2NTsmIzI4MDQwOyYjMjQ2ODc7IDIzMzYgS2lCPC90ZXh0Pgo8L2c+CjwhLS0gQ0gxIC0tPgo8ZyBpZD0ibm9kZTIiIGNsYXNzPSJub2RlIj4KPHRpdGxlPkNIMTwvdGl0bGU+CjxwYXRoIGZpbGw9IiNlZGY1ZmMiIHN0cm9rZT0iIzhjYWVjYiIgZD0iTTI0NCwtMTEyQzI0NCwtMTEyIDEyLC0xMTIgMTIsLTExMiA2LC0xMTIgMCwtMTA2IDAsLTEwMCAwLC0xMDAgMCwtODggMCwtODggMCwtODIgNiwtNzYgMTIsLTc2IDEyLC03NiAyNDQsLTc2IDI0NCwtNzYgMjUwLC03NiAyNTYsLTgyIDI1NiwtODggMjU2LC04OCAyNTYsLTEwMCAyNTYsLTEwMCAyNTYsLTEwNiAyNTAsLTExMiAyNDQsLTExMiIvPgo8dGV4dCB0ZXh0LWFuY2hvcj0ibWlkZGxlIiB4PSIxMjgiIHk9Ii05MC4zIiBmb250LWZhbWlseT0iTm90byBTYW5zIENKSyBTQyIgZm9udC1zaXplPSIxNC4wMCIgZmlsbD0iIzE3MmQ0MyI+Y2hhbm5lbElkIDEmIzY1MzA2OyYjMjk5OTI7JiMyNTE0MzsmIzMzNTM5OyYjMjIyNjA7IDAgJiMyMTA0MDsgMTUzNiBLaUI8L3RleHQ+CjwvZz4KPCEtLSBNU0cmIzQ1OyZndDtDSDEgLS0+CjxnIGlkPSJlZGdlMSIgY2xhc3M9ImVkZ2UiPgo8dGl0bGU+TVNHLSZndDtDSDE8L3RpdGxlPgo8cGF0aCBmaWxsPSJub25lIiBzdHJva2U9IiM1Njg5YWYiIGQ9Ik0yNDEuNjcsLTE1MS44NEMyMjAuNjYsLTE0MS4zMyAxOTMuNTgsLTEyNy43OSAxNzEuMTMsLTExNi41NyIvPgo8cG9seWdvbiBmaWxsPSIjNTY4OWFmIiBzdHJva2U9IiM1Njg5YWYiIHBvaW50cz0iMTcyLjY1LC0xMTMuNDEgMTYyLjE0LC0xMTIuMDcgMTY5LjUyLC0xMTkuNjcgMTcyLjY1LC0xMTMuNDEiLz4KPC9nPgo8IS0tIENINSAtLT4KPGcgaWQ9Im5vZGUzIiBjbGFzcz0ibm9kZSI+Cjx0aXRsZT5DSDU8L3RpdGxlPgo8cGF0aCBmaWxsPSIjZWRmNWZjIiBzdHJva2U9IiM4Y2FlY2IiIGQ9Ik01NTIuNSwtMTEyQzU1Mi41LC0xMTIgMjk3LjUsLTExMiAyOTcuNSwtMTEyIDI5MS41LC0xMTIgMjg1LjUsLTEwNiAyODUuNSwtMTAwIDI4NS41LC0xMDAgMjg1LjUsLTg4IDI4NS41LC04OCAyODUuNSwtODIgMjkxLjUsLTc2IDI5Ny41LC03NiAyOTcuNSwtNzYgNTUyLjUsLTc2IDU1Mi41LC03NiA1NTguNSwtNzYgNTY0LjUsLTgyIDU2NC41LC04OCA1NjQuNSwtODggNTY0LjUsLTEwMCA1NjQuNSwtMTAwIDU2NC41LC0xMDYgNTU4LjUsLTExMiA1NTIuNSwtMTEyIi8+Cjx0ZXh0IHRleHQtYW5jaG9yPSJtaWRkbGUiIHg9IjQyNSIgeT0iLTkwLjMiIGZvbnQtZmFtaWx5PSJOb3RvIFNhbnMgQ0pLIFNDIiBmb250LXNpemU9IjE0LjAwIiBmaWxsPSIjMTcyZDQzIj5jaGFubmVsSWQgNSYjNjUzMDY7JiMyOTk5MjsmIzI1MTQzOyYjMzM1Mzk7JiMyMjI2MDsgMTUzNiAmIzIxMDQwOyAyMzM2IEtpQjwvdGV4dD4KPC9nPgo8IS0tIE1TRyYjNDU7Jmd0O0NINSAtLT4KPGcgaWQ9ImVkZ2UzIiBjbGFzcz0iZWRnZSI+Cjx0aXRsZT5NU0ctJmd0O0NINTwvdGl0bGU+CjxwYXRoIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzU2ODlhZiIgZD0iTTMxMC41NiwtMTUxLjg0QzMzMS43MSwtMTQxLjMzIDM1OC45NywtMTI3Ljc5IDM4MS41OCwtMTE2LjU3Ii8+Cjxwb2x5Z29uIGZpbGw9IiM1Njg5YWYiIHN0cm9rZT0iIzU2ODlhZiIgcG9pbnRzPSIzODMuMjMsLTExOS42NSAzOTAuNjMsLTExMi4wNyAzODAuMTIsLTExMy4zOCAzODMuMjMsLTExOS42NSIvPgo8L2c+CjwhLS0gUDEgLS0+CjxnIGlkPSJub2RlNCIgY2xhc3M9Im5vZGUiPgo8dGl0bGU+UDE8L3RpdGxlPgo8cGF0aCBmaWxsPSIjZWRmNWZjIiBzdHJva2U9IiM4Y2FlY2IiIGQ9Ik0xOTcuNSwtMzZDMTk3LjUsLTM2IDU4LjUsLTM2IDU4LjUsLTM2IDUyLjUsLTM2IDQ2LjUsLTMwIDQ2LjUsLTI0IDQ2LjUsLTI0IDQ2LjUsLTEyIDQ2LjUsLTEyIDQ2LjUsLTYgNTIuNSwwIDU4LjUsMCA1OC41LDAgMTk3LjUsMCAxOTcuNSwwIDIwMy41LDAgMjA5LjUsLTYgMjA5LjUsLTEyIDIwOS41LC0xMiAyMDkuNSwtMjQgMjA5LjUsLTI0IDIwOS41LC0zMCAyMDMuNSwtMzYgMTk3LjUsLTM2Ii8+Cjx0ZXh0IHRleHQtYW5jaG9yPSJtaWRkbGUiIHg9IjEyOCIgeT0iLTE0LjMiIGZvbnQtZmFtaWx5PSJOb3RvIFNhbnMgQ0pLIFNDIiBmb250LXNpemU9IjE0LjAwIiBmaWxsPSIjMTcyZDQzIj4mIzI3NTk5OyYjMjc0MjU7IDEyOCBLaUImIzY1MjkyOzEyIHN0ZXA8L3RleHQ+CjwvZz4KPCEtLSBDSDEmIzQ1OyZndDtQMSAtLT4KPGcgaWQ9ImVkZ2UyIiBjbGFzcz0iZWRnZSI+Cjx0aXRsZT5DSDEtJmd0O1AxPC90aXRsZT4KPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNTY4OWFmIiBkPSJNMTI4LC03NS44NEMxMjgsLTY3LjA2IDEyOCwtNTYuMTYgMTI4LC00Ni4yNyIvPgo8cG9seWdvbiBmaWxsPSIjNTY4OWFmIiBzdHJva2U9IiM1Njg5YWYiIHBvaW50cz0iMTMxLjUsLTQ2LjA3IDEyOCwtMzYuMDcgMTI0LjUsLTQ2LjA3IDEzMS41LC00Ni4wNyIvPgo8L2c+CjwhLS0gUDUgLS0+CjxnIGlkPSJub2RlNSIgY2xhc3M9Im5vZGUiPgo8dGl0bGU+UDU8L3RpdGxlPgo8cGF0aCBmaWxsPSIjZWRmNWZjIiBzdHJva2U9IiM4Y2FlY2IiIGQ9Ik01NDIuNSwtMzZDNTQyLjUsLTM2IDMwNy41LC0zNiAzMDcuNSwtMzYgMzAxLjUsLTM2IDI5NS41LC0zMCAyOTUuNSwtMjQgMjk1LjUsLTI0IDI5NS41LC0xMiAyOTUuNSwtMTIgMjk1LjUsLTYgMzAxLjUsMCAzMDcuNSwwIDMwNy41LDAgNTQyLjUsMCA1NDIuNSwwIDU0OC41LDAgNTU0LjUsLTYgNTU0LjUsLTEyIDU1NC41LC0xMiA1NTQuNSwtMjQgNTU0LjUsLTI0IDU1NC41LC0zMCA1NDguNSwtMzYgNTQyLjUsLTM2Ii8+Cjx0ZXh0IHRleHQtYW5jaG9yPSJtaWRkbGUiIHg9IjQyNSIgeT0iLTE0LjMiIGZvbnQtZmFtaWx5PSJOb3RvIFNhbnMgQ0pLIFNDIiBmb250LXNpemU9IjE0LjAwIiBmaWxsPSIjMTcyZDQzIj4mIzI3NTk5OyYjMjc0MjU7IDY0IEtpQiYjNjUyOTI7JiMyNjQxMTsmIzI3NDI1OyAzMiBLaUImIzY1MjkyOyYjMjA4NDk7IDEzIHN0ZXA8L3RleHQ+CjwvZz4KPCEtLSBDSDUmIzQ1OyZndDtQNSAtLT4KPGcgaWQ9ImVkZ2U0IiBjbGFzcz0iZWRnZSI+Cjx0aXRsZT5DSDUtJmd0O1A1PC90aXRsZT4KPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNTY4OWFmIiBkPSJNNDI1LC03NS44NEM0MjUsLTY3LjA2IDQyNSwtNTYuMTYgNDI1LC00Ni4yNyIvPgo8cG9seWdvbiBmaWxsPSIjNTY4OWFmIiBzdHJva2U9IiM1Njg5YWYiIHBvaW50cz0iNDI4LjUsLTQ2LjA3IDQyNSwtMzYuMDcgNDIxLjUsLTQ2LjA3IDQyOC41LC00Ni4wNyIvPgo8L2c+CjwvZz4KPC9zdmc+" alt="逐点收发算例的通道分段与原语块"><figcaption>逐点收发算例的通道分段与原语块</figcaption></figure><p>在通道 5 上，<code>buff=应用发送首地址+1536 KiB</code>。第 2 次原语的 <code>offset=64 KiB</code>、<code>nelem=64 KiB</code>，读整条消息的 <code>[1600,1664) KiB</code>。最后一次 <code>offset=768 KiB</code>、<code>nelem=32 KiB</code>，读 <code>[2304,2336) KiB</code>。接收方的 <code>buff</code> 由自己的接收首地址加同一个段起点得到，段内循环将结果写回对应位置。两个通道各有自己的连接计数，12 和 13 是各方向独立推进的步数。</p>
+<p>假设通道 5 的发送连接从绝对 <code>base=0</code> 开始。<code>ProtoSimple&lt;1,1&gt;</code> 一次原语是一片、推进一步，所以第 2 次用槽 <code>1 % 8=1</code>，最后一次用槽 <code>12 % 8=4</code>。GPU 分别写 <code>sizesFifo[1]=65536</code> 与 <code>sizesFifo[4]=32768</code>。专用缓冲按 <code>buf+slot*512 KiB</code> 寻址，槽 4 的基址是 <code>buf+2048 KiB</code>；这片用户数据来自 <code>2304 KiB</code>。同一槽在上一圈使用过，发送端等可复用进度允许后才使用它。</p>
+<p>若这条连接走 NET 共享缓冲，空间地址从 <code>offsFifo</code> 取。单个子任务的例子中，<code>maxDepth=8</code>，末片的 <code>sharedBuffSlot=12%8=4</code>。假设发送 Proxy 此次只有 <code>nsubs=1</code>、子项序号 <code>s=0</code>，<code>sharedBuffersGet</code> 里的 <code>slot</code> 为 4，<code>globalSlot=5*16+4=84</code>，共享池偏移为 <code>84*128 KiB=10752 KiB</code>。三个坐标分别是<strong>用户段内 768 KiB、协议槽号 4、共享池内 10,752 KiB</strong>。发送 Proxy 在收到就绪进度后用长度登记调用 <code>ncclNetIsend</code>。接收 Proxy 的 <code>Irecv</code> 为本槽准备的容量取 <code>min(物理槽字节数*sliceSteps, sub-&gt;nbytes)</code>，实际发送仍只有 32 KiB。两端地址相对于各自的用户缓冲和协议缓冲独立计算。<a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/sendrecv.h#L59-L189">GPU 循环</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L1184-L1198">共享池偏移</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L318-L388">GPU 选槽并登记长度</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L2495-L2577">Proxy 读取地址与送出长度</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L3133-L3170">接收容量</a></p>
+<p><a name="p2p-gpu-path"></a></p>
+<h4 id="825-gpu-如何拿到这份工作以及怎样真正搬数据">8.2.5 GPU 如何拿到这份工作，以及怎样真正搬数据</h4>
+<p><code>getSegment</code> 把接收工作项放 <code>p2pElems[]</code> 的偶数标号，发送放奇数标号，同一记录同方向遇到相同对端会另开记录。<code>enqueueSegOp</code> 按已占用的最后槽推导 <code>ngroups</code>（向上取到 2 的幂），再填写 <code>warpStart</code>（本项起始 warp 号）、<code>nWarps</code>（本项实际用的 warp 数）。例如一条记录只在槽 1 有发送项时，<code>ngroups=2</code>，<code>NCCL_MAX_NTHREADS=640</code>、<code>WARP_SIZE=32</code>，整个线程块按 20 个 warp 编号。槽 1 从 warp 10 起，用 9 个 warp，槽 0 留空。<code>header.nWarps=20</code> 用于启动准备，单个 <code>p2pElems[1].nWarps=9</code> 用于设备分工。</p>
+<p>GPU 的 <code>ncclKernel</code> 先按 <code>blockIdx.x</code> 取通道，再由 <code>RunWork&lt;ncclFuncSendRecv,...&gt;</code> 按 warp 计算 <code>group</code>、读 <code>work-&gt;p2pElems[group]</code>。线程组编号低 16 位保留组号，高位写入 <code>1&lt;&lt;16</code>，Simple 构造函数通过 <code>group&gt;&gt;16</code> 得到 <code>connIndex=1</code>。偶数槽调 <code>runRecv</code>，奇数槽调 <code>runSend</code>；源代码将这条设备实例固定为 <code>int8_t</code>。循环中的 <code>nelem=min(chunkSize,count-offset)</code> 因此也就是这次原语实际处理的字节数。</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
+<thead>
+<tr class="header">
+<th>选中的路径</th>
+<th>发送 GPU 做什么</th>
+<th>接收 GPU 怎样拿到数据</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>同进程 P2P 且该连接启用直接写</td>
+<td><code>setDataPtrs</code> 通过 <code>ptrExchange</code> 取得接收 GPU 的该通道段输出地址。<code>directBuff + remoteIx + offset</code> 指向对端用户输出中的当前片。这里 <code>remoteIx</code> 是 <code>runSend</code> 的段内偏移，<code>genericOp</code> 自己的 <code>offset</code> 是当前调用内部的片内偏移</td>
+<td>接收方向公布该段输出地址，并等待 <code>tail</code>。若原语看到读地址已经等于目标输出地址，就省掉一次本地复制，仍发布进度</td>
+</tr>
+<tr class="even">
+<td>P2P 传输走协议缓冲</td>
+<td>发送 GPU 从用户段读此片，写到 <code>conn-&gt;buffs[SIMPLE]</code> 对应槽并推进 <code>tail</code>。连接配置为写模式时 Simple 缓冲在接收侧，读模式时在发送侧，通过映射供另一端访问</td>
+<td>看到 <code>tail</code> 后从同一协议槽读出并复制到自己的用户段，随后推进 <code>head</code>。跨进程的 CUDA 进程间内存句柄可以映射协议缓冲；普通逐点工作项没有注册集合缓冲的 <code>e</code> 参数，看到 <code>NCCL_IPC_WRITE</code> 本身不足以选择直接写用户地址</td>
+</tr>
+<tr class="odd">
+<td>SHM 共享主机内存</td>
+<td>发送端 <code>conn-&gt;buffs[SIMPLE]</code> 指向接收端主机共享区的 GPU 映射，GPU 写槽，发布 <code>tail</code></td>
+<td>接收 GPU 用自己的 GPU 映射读同一片主机共享区，写用户输出并发布 <code>head</code></td>
+</tr>
+<tr class="even">
+<td>NET 普通网络</td>
+<td>GPU 向普通协议槽或共享池写片，登记 <code>sizesFifo</code> 和 <code>tail</code>，发送 Proxy 根据这两个字段提交网络请求</td>
+<td>接收 Proxy 发布接收缓冲以及完成后的 <code>tail</code>，接收 GPU 读取协议缓冲再写用户输出，<code>head</code> 告诉接收 Proxy 哪些槽可以复用</td>
+</tr>
+<tr class="odd">
+<td>发送给本 rank</td>
+<td>同一工作记录中 <code>runSend</code> 用 <code>args-1</code> 找紧邻的接收工作项。源和目标地址不同则直接本地复制，地址相同可以跳过复制</td>
+<td>目的地址就是匹配的 <code>recvArgs-&gt;buff</code>，<code>runRecv</code> 在本 rank 条件下没有远端接收循环</td>
+</tr>
+</tbody>
+</table>
+</div><p><code>directSend</code> / <code>directRecv</code> 只是可以走直接地址的原语入口。最终指针由 <code>loadSendConn</code>、<code>loadRecvConn</code> 和 <code>waitPeer</code> 根据 <code>offsFifo</code>、<code>sizesFifo</code>、直接访问标记选定。P2P 与 SHM 普通传输的数据 <code>proxyProgress</code> 为空，P2P 设置阶段的 <code>p2pProxySetup</code> 仍可在连接拥有者上分配 CUDA 缓冲。一个是连接资源准备，另一个是每片数据的推进职责。<a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L2475-L2510">工作项奇偶放置与分组</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L2636-L2682">warp 分配</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/common.h#L798-L805">设备使用字节类型</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/sendrecv.h#L59-L289">设备分组和收发</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L1460-L1534">直接指针公布与取得</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L1244-L1315">连接索引与 GPU 邻居</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L318-L388">直接写、共享偏移和协议槽的分支</a></p>
 <p><a name="7-%E5%AF%B9%E7%85%A7%E6%97%A7%E7%AB%A0%E8%8A%82%E6%97%B6%E5%85%88%E7%A1%AE%E8%AE%A4%E8%BF%99%E5%87%A0%E4%B8%AA%E5%9C%BA%E6%99%AF"></a></p>
 <a id="proxy-7"></a><h2 id="9-源码阅读入口和变量查找顺序">9. 源码阅读入口和变量查找顺序</h2>
 <div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
@@ -1453,6 +1718,18 @@ figcaption{text-align:center}
 <td>普通 NET <code>sendProxyProgress</code> / <code>recvProxyProgress</code> → <code>ncclNetIsend</code> / <code>ncclNetIrecv</code> → 内置 InfiniBand <code>ncclIbMultiSend</code> 与 <code>req-&gt;send.offset</code></td>
 </tr>
 <tr class="even">
+<td>Send/Recv 第二段为何分给这个通道</td>
+<td><code>ncclSend</code> / <code>ncclRecv</code> → <code>ncclSaveP2p</code> → <code>ncclGroupEnd</code> / <code>getP2pChunkSize</code> → <code>ncclChannelCompute</code> → <code>info.channelId</code>。参见 <a href="#p2p-channel-id">通道号计算</a></td>
+</tr>
+<tr class="odd">
+<td>通道已经确定，每次 GPU 搬多少</td>
+<td><code>ncclProxyComputeP2p</code> → <code>ncclWorkElemP2p.chunkSize</code> → <code>runSend</code> / <code>runRecv</code> 的 <code>nelem</code>。参见 <a href="#p2p-compute-chunk-size">逐点分块公式</a> 和 <a href="#p2p-worked-example">两个通道算例</a></td>
+</tr>
+<tr class="even">
+<td>从日志判断逐点操作到底走哪种传输</td>
+<td>沿 <code>comm-&gt;channels[channelId].peers[peer].send[1]</code> / <code>recv[1]</code> 查 <code>transportComm</code>。进入 GPU 后查 <code>conn-&gt;buffs[SIMPLE]</code>、直接读写标志以及共享偏移。参见 <a href="#p2p-gpu-path">实际 GPU 路径</a></td>
+</tr>
+<tr class="odd">
 <td>从旧章节看见不同的常量或分片</td>
 <td><a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/nccl-2.12.12-codex/docs/zh_CN/01_%E9%80%9A%E4%BF%A1%E5%8E%9F%E8%AF%AD%E4%B8%8E%E7%AE%97%E6%B3%95%E5%9B%BE%E8%A7%A3.md">第 1 章的 16 KiB 教学示例</a> 与本例使用的缓冲容量和线程数不同。 <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/nccl-2.12.12-codex/docs/zh_CN/02_Ring%E4%BA%94%E7%B1%BB%E9%9B%86%E5%90%88%E9%80%9A%E4%BF%A1_%E6%BA%90%E7%A0%81%E7%B2%BE%E8%AF%BB.md">第 2 章的 Ring 集合操作</a> 用具体操作解释各段地址。 <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/nccl-2.12.12-codex/docs/zh_CN/03_%E5%88%9D%E5%A7%8B%E5%8C%96_Channel%E7%94%9F%E6%88%90%E4%B8%8EKernel%E6%89%A7%E8%A1%8C.md">第 3 章的 Host 与通道初始化</a> 补充设备通道与任务队列。 <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/nccl-2.12.12-codex/docs/zh_CN/04_Proxy_RDMA%E4%B8%8EQP_MR%E8%B5%84%E6%BA%90%E6%A0%B8%E7%AE%97.md">第 4 章的 Proxy 和网络资源</a> 补充连接及资源生命周期</td>
 </tr>
