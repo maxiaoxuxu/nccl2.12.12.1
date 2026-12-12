@@ -1,11 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1096" viewBox="0 0 1200 1096" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1209" viewBox="0 0 1200 1209" role="img" aria-labelledby="title desc">
 <title id="title">Send/Recv｜从一次发送算到某个通道的最后一片</title>
 <desc id="desc">沿用第 8 节跨节点发送算例。通道 1 和 5 分到不同长度，通道 5 的第 13 片有 32 KiB 有效数据。</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#253f5c"/></marker></defs>
 <g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
-<rect x="0" y="0" width="1200" height="1096" rx="0" fill="#f0f5fa" stroke="none"/>
+<rect x="0" y="0" width="1200" height="1209" rx="0" fill="#f0f5fa" stroke="none"/>
 <text x="34" y="53" fill="#142841" font-size="35" font-weight="700" text-anchor="start">Send/Recv｜从一次发送算到某个通道的最后一片</text>
 <text x="36" y="88" fill="#415973" font-size="21" font-weight="400" text-anchor="start">rank 1 → rank 6  ·  总消息 2,336 KiB  ·  以下区间按 sendbuff 的字节地址表示</text>
+<rect x="32" y="105" width="1136" height="99" rx="12" fill="#fff0c7" stroke="#e3d3a5"/>
+<text x="51" y="132" font-size="20" font-weight="700" fill="#142b44">算例输入与赋值</text>
+<text x="51" y="158" font-size="18" fill="#142b44">rank 1 的 ncclSend 与 rank 6 的 ncclRecv 匹配，应用传 598,016 个 float，合计 2,336 KiB。</text>
+<text x="51" y="184" font-size="18" fill="#142b44">Host 把每通道地址和字节数写入 ncclWorkElemP2p，把 channelId、nbytes 和 chunkSize 写给 Proxy。</text>
+<g transform="translate(0 113)">
 <rect x="32" y="114" width="1136" height="229" rx="15" fill="#fff" stroke="#c7d6e5"/>
 <text x="54" y="148" fill="#142841" font-size="24" font-weight="700" text-anchor="start">① Host 先选通道，再切出给每个通道的连续区间</text>
 <text x="54" y="171" fill="#142841" font-size="20" font-weight="400" text-anchor="start">按 1 个通道试分时，每通道 2,336 KiB，超过 2,048 KiB 门槛，继续试 2 个通道。</text>
@@ -99,5 +104,6 @@
 <line x1="314" y1="850" x2="314" y2="860" stroke="#253f5c" stroke-width="2" marker-end="url(#arrow)" />
 <line x1="884" y1="850" x2="884" y2="860" stroke="#253f5c" stroke-width="2" marker-end="url(#arrow)" />
 <text x="55" y="1040" fill="#415973" font-size="19" font-weight="400" text-anchor="start">两条缓冲路径中，GPU 都在第 13 片写大小并推进 tail = 13，Proxy 看到尾片实际只有 32 KiB。</text>
+</g>
 </g>
 </svg>

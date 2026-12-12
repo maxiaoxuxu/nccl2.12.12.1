@@ -1,10 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1130" viewBox="0 0 1200 1130" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1243" viewBox="0 0 1200 1243" role="img" aria-labelledby="title desc">
 <title id="title">Ring Simple｜满块与短尾块怎样变成两片</title><desc id="desc">一片的用户范围、协议步、协议槽和有效字节分别计算。对比两条连接从进度零推算的样例。</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#1a4a77"/></marker></defs>
 <g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
-<rect x="0" y="0" width="1200" height="1130" rx="0" fill="#eef4fa" stroke="none"/>
+<rect x="0" y="0" width="1200" height="1243" rx="0" fill="#eef4fa" stroke="none"/>
 <text x="36" y="50" font-size="34" fill="#142c45" font-weight="700" text-anchor="start">Ring Simple｜满块与短尾块怎样变成两片</text>
 <text x="37" y="83" font-size="20" fill="#405c74" font-weight="400" text-anchor="start">专用 NET 缓冲  ·  8 个物理槽  ·  单槽容量 512 KiB  ·  SlicePerChunk = 2  ·  StepPerSlice = 2</text>
+<rect x="32" y="105" width="1136" height="99" rx="12" fill="#fff0c7" stroke="#e3d3a5"/>
+<text x="51" y="132" font-size="20" font-weight="700" fill="#142b44">上游块 → 本图两片 → 下游实际发送</text>
+<text x="51" y="158" font-size="18" fill="#142b44">runRing 的 offset 传给 prims.send 成为 srcIx，nelem 交给 genericOp 算实际 sliceSize。</text>
+<text x="51" y="184" font-size="18" fill="#142b44">目的地址来自已建立的 conn.buffs[SIMPLE]；有效字节写 sizesFifo，供 sendProxyProgress 读取。</text>
+<g transform="translate(0 113)">
 <rect x="32" y="110" width="1136" height="337" rx="14" fill="#fff" stroke="#ccd9e6"/>
 <text x="52" y="143" font-size="23" fill="#142c45" font-weight="700" text-anchor="start">① 首轮满块 · rank 1，bid = 0，chunk = 0</text>
 <text x="54" y="174" font-size="20" fill="#142c45" font-weight="400" text-anchor="start">runRing 传入 offset = 0、nelem = 524,288。genericOp 以块内偏移 0 和 262,144 读两片。</text>
@@ -95,4 +100,6 @@
 <line x1="777" y1="974" x2="794" y2="974" stroke="#1a4a77" stroke-width="2" marker-end="url(#arrow)"/>
 <text x="54" y="1047" font-size="20" fill="#142c45" font-weight="400" text-anchor="start">用户指针按元素加块起点和块内偏移；协议指针按槽号乘物理槽容量。两组地址各自计算。</text>
 <text x="54" y="1077" font-size="18" fill="#405c74" font-weight="400" text-anchor="start">上方是不同 rank 和通道的两个例子，各自假定连接初始 step = 0。</text>
-</g></svg>
+</g>
+</g>
+</svg>

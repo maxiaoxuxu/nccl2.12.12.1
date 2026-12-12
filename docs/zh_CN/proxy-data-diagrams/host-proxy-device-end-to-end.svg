@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1452" viewBox="0 0 1200 1452" role="img" aria-labelledby="title desc">
+<title id="title">从应用缓冲到 GPU 结果</title><desc id="desc">以第 5 节的四 rank 两通道 Ring Simple 为例，沿连接准备、任务提交和运行期追踪同一个尾片。</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#274967"/></marker></defs>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
+<rect x="0" y="0" width="1200" height="1452" rx="0" fill="#edf4fa" stroke="none"/>
+<text x="32" y="50" text-anchor="start" font-size="35" font-weight="700" fill="#142b44">从应用缓冲到 GPU 结果</text>
+<text x="32" y="84" text-anchor="start" font-size="20" font-weight="400" fill="#435f78">Ring AllReduce · Simple · 专用普通 NET · rank 3 → rank 0 · 跟踪同一尾片 1,712 B</text>
+<rect x="32" y="112" width="356" height="40" rx="7" fill="#e4efff" stroke="#c8d8e7"/>
+<text x="210" y="139" text-anchor="middle" font-size="19" font-weight="700" fill="#142b44">Host · 建连和规划</text>
+<rect x="422" y="112" width="356" height="40" rx="7" fill="#ece6ff" stroke="#c8d8e7"/>
+<text x="600" y="139" text-anchor="middle" font-size="19" font-weight="700" fill="#142b44">CPU Proxy 与网络后端</text>
+<rect x="812" y="112" width="356" height="40" rx="7" fill="#def5ee" stroke="#c8d8e7"/>
+<text x="990" y="139" text-anchor="middle" font-size="19" font-weight="700" fill="#142b44">GPU · 地址和原语</text>
+<rect x="32" y="175" width="1136" height="40" rx="7" fill="#274967" stroke="none"/>
+<text x="48" y="201" text-anchor="start" font-size="20" font-weight="700" fill="#fff">一  通信器初始化，先准备连接和可复用的缓冲</text>
+<rect x="32" y="230" width="356" height="127" rx="10" fill="#e4efff" stroke="#c8d8e7"/>
+<text x="47" y="259" text-anchor="start" font-size="19" font-weight="700" fill="#142b44">1 · Ring 连接选择普通 NET</text>
+<text x="47" y="286" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">ncclTransportP2pSetup</text>
+<text x="47" y="310" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">按 ring.prev / ring.next 选端点</text>
+<text x="47" y="334" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">经 Setup 交换网络握手描述</text>
+<rect x="422" y="230" width="356" height="127" rx="10" fill="#ece6ff" stroke="#c8d8e7"/>
+<text x="437" y="259" text-anchor="start" font-size="19" font-weight="700" fill="#142b44">2 · Proxy Connect 申请和注册</text>
+<text x="437" y="286" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">connect / accept 完成后布局</text>
+<text x="437" y="310" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">映射主机内存，Simple 区 4 MiB</text>
+<text x="437" y="334" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">注册整区 → mhandles[SIMPLE]</text>
+<path d="M390 292 H419" fill="none" stroke="#274967" stroke-width="2.5" marker-end="url(#arrow)"/>
+<rect x="32" y="386" width="356" height="126" rx="10" fill="#e4efff" stroke="#c8d8e7"/>
+<text x="47" y="415" text-anchor="start" font-size="19" font-weight="700" fill="#142b44">3 · Host 从 connectMap 取 GPU 地址</text>
+<text x="47" y="442" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">填 conn.buffs[SIMPLE]</text>
+<text x="47" y="466" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">填 conn.head / tail / sizesFifo</text>
+<text x="47" y="490" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">复制 connector → devPeers</text>
+<rect x="812" y="386" width="356" height="126" rx="10" fill="#def5ee" stroke="#c8d8e7"/>
+<text x="827" y="415" text-anchor="start" font-size="19" font-weight="700" fill="#142b44">设备连接表已准备</text>
+<text x="827" y="442" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">每端 devPeers 中保存本端地址</text>
+<text x="827" y="466" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">协议区划为 8 槽，每槽 512 KiB</text>
+<text x="827" y="490" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">设备按方向和对端取 conn</text>
+<path d="M600 358 V371 H212 V383" fill="none" stroke="#274967" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path d="M390 448 H809" fill="none" stroke="#274967" stroke-width="2.5" marker-end="url(#arrow)"/>
+<text x="621" y="431" text-anchor="middle" font-size="17" font-weight="400" fill="#435f78">传连接描述和指针</text>
+<rect x="32" y="535" width="1136" height="40" rx="7" fill="#274967" stroke="none"/>
+<text x="48" y="561" text-anchor="start" font-size="20" font-weight="700" fill="#fff">二  应用提交 AllReduce，准备两份工作描述</text>
+<rect x="32" y="589" width="356" height="156" rx="10" fill="#e4efff" stroke="#c8d8e7"/>
+<text x="47" y="618" text-anchor="start" font-size="19" font-weight="700" fill="#142b44">4 · ncclAllReduce → ncclInfo</text>
+<text x="47" y="645" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">应用传两个 GPU 地址与 count</text>
+<text x="47" y="669" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">computeColl 填 ncclWorkElem</text>
+<text x="47" y="693" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">入队时写 bid，同时给 Proxy</text>
+<text x="47" y="717" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">写实际 channelId 与步数预算</text>
+<rect x="422" y="589" width="356" height="156" rx="10" fill="#ece6ff" stroke="#c8d8e7"/>
+<text x="437" y="618" text-anchor="start" font-size="19" font-weight="700" fill="#142b44">5A · ncclProxyStart 发布任务</text>
+<text x="437" y="645" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">ncclProxyOp → args / subs</text>
+<text x="437" y="669" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">该有代理连接方向预算 48 step</text>
+<text x="437" y="693" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">sliceSteps=2，接收可预先挂起</text>
+<text x="437" y="717" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">复用步骤 2 注册的缓冲</text>
+<rect x="812" y="589" width="356" height="156" rx="10" fill="#def5ee" stroke="#c8d8e7"/>
+<text x="827" y="618" text-anchor="start" font-size="19" font-weight="700" fill="#142b44">5B · kernel 取任务和连接</text>
+<text x="827" y="645" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">funcIndex 分派到 runRing</text>
+<text x="827" y="669" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">args 读 count / nChannels / bid</text>
+<text x="827" y="693" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">conn 装载缓冲地址及状态指针</text>
+<text x="827" y="717" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">两份信息在 GPU 原语处汇合</text>
+<path d="M390 663 H419" fill="none" stroke="#274967" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path d="M209 746 V769 H991 V747" fill="none" stroke="#274967" stroke-width="2.5" marker-end="url(#arrow)"/>
+<text x="608" y="793" text-anchor="middle" font-size="18" font-weight="400" fill="#435f78">Host 发布 Proxy 任务后启动 GPU kernel，两者依连接状态各自推进</text>
+<rect x="32" y="820" width="1136" height="40" rx="7" fill="#274967" stroke="none"/>
+<text x="48" y="846" text-anchor="start" font-size="20" font-weight="700" fill="#fff">三  运行期，从用户数组切到网络，再回到 GPU</text>
+<rect x="32" y="877" width="356" height="132" rx="10" fill="#def5ee" stroke="#c8d8e7"/>
+<text x="47" y="906" text-anchor="start" font-size="19" font-weight="700" fill="#142b44">6 · rank 3 GPU 选尾块</text>
+<text x="47" y="933" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">gridOffset=4,194,304，bid=1</text>
+<text x="47" y="957" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">chunk=2，offset=4,197,376</text>
+<text x="47" y="981" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">原语得到 nelem=428 个 float</text>
+<rect x="422" y="877" width="356" height="132" rx="10" fill="#def5ee" stroke="#c8d8e7"/>
+<text x="437" y="906" text-anchor="start" font-size="19" font-weight="700" fill="#142b44">7 · GPU 将尾块拆成两片</text>
+<text x="437" y="933" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">step 24 → 26：片 1 写本地槽 0</text>
+<text x="437" y="957" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">sizesFifo[0]=1,712，tail=26</text>
+<text x="437" y="981" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">step 26 → 28：片 2 登记 0 B</text>
+<rect x="812" y="877" width="356" height="132" rx="10" fill="#ece6ff" stroke="#c8d8e7"/>
+<text x="827" y="906" text-anchor="start" font-size="19" font-weight="700" fill="#142b44">8 · 发送 Proxy 提交网络请求</text>
+<text x="827" y="933" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">读本地 sizesFifo 和 tail</text>
+<text x="827" y="957" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">取本端槽 0 地址和注册句柄</text>
+<text x="827" y="981" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">ncclNetIsend 提交 1,712 B</text>
+<path d="M390 942 H419" fill="none" stroke="#274967" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path d="M780 942 H809" fill="none" stroke="#274967" stroke-width="2.5" marker-end="url(#arrow)"/>
+<rect x="32" y="1049" width="356" height="132" rx="10" fill="#ece6ff" stroke="#c8d8e7"/>
+<text x="47" y="1078" text-anchor="start" font-size="19" font-weight="700" fill="#142b44">9 · 接收 Proxy 准备 rank 0 槽</text>
+<text x="47" y="1105" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">ncclNetIrecv 用本地槽 0 地址</text>
+<text x="47" y="1129" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">后端把 1,712 B 写到该槽</text>
+<text x="47" y="1153" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">接收完成并可见后发布 tail=26</text>
+<rect x="422" y="1049" width="356" height="132" rx="10" fill="#def5ee" stroke="#c8d8e7"/>
+<text x="437" y="1078" text-anchor="start" font-size="19" font-weight="700" fill="#142b44">10 · rank 0 GPU 合并本地数据</text>
+<text x="437" y="1105" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">等本端 tail，读本端槽 0</text>
+<text x="437" y="1129" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">recvReduceSend 合并同一偏移</text>
+<text x="437" y="1153" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">消费后推进接收 head 并转发</text>
+<rect x="812" y="1049" width="356" height="132" rx="10" fill="#def5ee" stroke="#c8d8e7"/>
+<text x="827" y="1078" text-anchor="start" font-size="19" font-weight="700" fill="#142b44">11 · 环上完成归约和分发</text>
+<text x="827" y="1105" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">rank 2 完成这一块的归约</text>
+<text x="827" y="1129" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">后续沿环转发最终结果</text>
+<text x="827" y="1153" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">各 rank 的 recvbuff 对应区间得到结果</text>
+<path d="M990 1010 V1029 H211 V1046" fill="none" stroke="#274967" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path d="M390 1115 H419" fill="none" stroke="#274967" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path d="M780 1115 H809" fill="none" stroke="#274967" stroke-width="2.5" marker-end="url(#arrow)"/>
+<rect x="32" y="1205" width="1136" height="215" rx="12" fill="#fff" stroke="#c8d8e7"/>
+<text x="50" y="1237" text-anchor="start" font-size="22" font-weight="700" fill="#142b44">同一片的三个坐标</text>
+<rect x="50" y="1256" width="348" height="91" rx="10" fill="#fff0c7" stroke="#c8d8e7"/>
+<text x="65" y="1285" text-anchor="start" font-size="19" font-weight="700" fill="#142b44">用户数组内</text>
+<text x="65" y="1312" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">[4,197,376, 4,197,804) 元素</text>
+<rect x="427" y="1256" width="347" height="91" rx="10" fill="#def5ee" stroke="#c8d8e7"/>
+<text x="442" y="1285" text-anchor="start" font-size="19" font-weight="700" fill="#142b44">连接与协议缓冲内</text>
+<text x="442" y="1312" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">各端起始 step=24，slot=24 % 8=0</text>
+<rect x="803" y="1256" width="348" height="91" rx="10" fill="#ece6ff" stroke="#c8d8e7"/>
+<text x="818" y="1285" text-anchor="start" font-size="19" font-weight="700" fill="#142b44">实际网络长度</text>
+<text x="818" y="1312" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">428 × 4 = 1,712 B</text>
+<text x="50" y="1383" text-anchor="start" font-size="18" font-weight="400" fill="#435f78">步骤 9 的 irecv 可在步骤 7、8 之前投递。图中从 8 到 9 的箭头表示数据从发送槽到接收槽。</text>
+</g>
+</svg>

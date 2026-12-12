@@ -1,10 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="923" viewBox="0 0 1200 923" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1036" viewBox="0 0 1200 1036" role="img" aria-labelledby="title desc">
 <title id="title">Ring Simple｜用户数组怎样划成轮与块</title><desc id="desc">从 ncclWorkElem 读总长度和通道数，以整轮跨度定位尾轮，再按逻辑通道和环内块号计算有效元素。</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#1a4a77"/></marker></defs>
 <g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
-<rect x="0" y="0" width="1200" height="923" rx="0" fill="#eef4fa" stroke="none"/>
+<rect x="0" y="0" width="1200" height="1036" rx="0" fill="#eef4fa" stroke="none"/>
 <text x="36" y="50" font-size="34" fill="#142c45" font-weight="700" text-anchor="start">Ring Simple｜用户数组怎样划成轮与块</text>
 <text x="37" y="83" font-size="20" fill="#405c74" font-weight="400" text-anchor="start">第 5 节算例  ·  4 rank × 2 通道  ·  每 rank 有 4,197,804 个 float  ·  每元素 4 B</text>
+<rect x="32" y="105" width="1136" height="99" rx="12" fill="#fff0c7" stroke="#e3d3a5"/>
+<text x="51" y="132" font-size="20" font-weight="700" fill="#142b44">算例输入与赋值</text>
+<text x="51" y="158" font-size="18" fill="#142b44">应用每 rank 调 ncclAllReduce(sendbuff, recvbuff, 4197804, ncclFloat32, ncclSum, …)。</text>
+<text x="51" y="184" font-size="18" fill="#142b44">ncclInfo 保存应用参数 → computeColl 写入 ncclWorkElem → GPU 用 args 算下方的轮和块。</text>
+<g transform="translate(0 113)">
 <rect x="32" y="110" width="1136" height="188" rx="14" fill="#fff" stroke="#ccd9e6"/>
 <text x="52" y="143" font-size="23" fill="#142c45" font-weight="700" text-anchor="start">① 从协议缓冲容量得到用户数组的一轮跨度</text>
 <rect x="54" y="162" width="350" height="66" rx="7" fill="#ddebff" stroke="#ccd9e6"/>
@@ -86,4 +91,6 @@
 <text x="54" y="801" font-size="21" fill="#142c45" font-weight="700" text-anchor="start">offset = gridOffset + (bid × nranks + chunk) × realChunkSize = 4,197,376</text>
 <text x="54" y="839" font-size="20" fill="#85500a" font-weight="700" text-anchor="start">有效元素区间 [4,197,376, 4,197,804)，共 428 元素。第 8 格已越界，原语按空块处理。</text>
 <text x="54" y="872" font-size="18" fill="#405c74" font-weight="400" text-anchor="start">首轮与尾轮的每格采用相同示意宽度，实际间距分别是 524,288 与 512 个元素。</text>
-</g></svg>
+</g>
+</g>
+</svg>

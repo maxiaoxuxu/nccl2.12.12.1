@@ -1,11 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="830" viewBox="0 0 1200 830" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="943" viewBox="0 0 1200 943" role="img" aria-labelledby="title desc">
 <title id="title">AllReduce｜算法和协议怎么改变同一轮的块布局</title>
 <desc id="desc">首轮从 gridOffset 等于零开始，选 bid 等于一。Ring 追踪 chunk 等于二，CollNet 追踪 headRank 等于零。</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#253f5c"/></marker></defs>
 <g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
-<rect x="0" y="0" width="1200" height="830" rx="0" fill="#f0f5fa" stroke="none"/>
+<rect x="0" y="0" width="1200" height="943" rx="0" fill="#f0f5fa" stroke="none"/>
 <text x="34" y="53" fill="#142841" font-size="35" font-weight="700" text-anchor="start">AllReduce｜算法和协议怎么改变同一轮的块布局</text>
 <text x="36" y="88" fill="#415973" font-size="21" font-weight="400" text-anchor="start">同一输入  ·  4 rank  ·  2 通道  ·  gridOffset = 0  ·  每格代表一个块，块宽随算法和协议变化</text>
+<rect x="32" y="105" width="1136" height="99" rx="12" fill="#fff0c7" stroke="#e3d3a5"/>
+<text x="51" y="132" font-size="20" font-weight="700" fill="#142b44">同一调用，改变 Host 给设备的算法和协议</text>
+<text x="51" y="158" font-size="18" fill="#142b44">沿用 4,197,804 个 float 和两个用户指针。computeColl 写 funcIndex、nChannels 和所需 lastChunkSize。</text>
+<text x="51" y="184" font-size="18" fill="#142b44">GPU 从对应的 runRing、Tree 或 CollNet 函数求 offset，再把用户地址交给通信原语。</text>
+<g transform="translate(0 113)">
 <rect x="32" y="114" width="1136" height="354" rx="15" fill="#fff" stroke="#c7d6e5"/>
 <text x="54" y="148" fill="#142841" font-size="24" font-weight="700" text-anchor="start">① Ring 布局同时取决于通道 bid 和逻辑块号 chunk</text>
 <text x="54" y="174" fill="#174886" font-size="21" font-weight="700" text-anchor="start">Simple   ·   位置号 = bid × nranks + chunk   ·   同一通道的块相邻</text>
@@ -85,5 +90,6 @@
 <text x="934.5" y="724.79" fill="#142841" font-size="13" font-weight="700" text-anchor="middle">bid=1 · head=0</text>
 <rect x="1002" y="697" width="119" height="47" rx="6" fill="#fff" stroke="#c7d6e5"/>
 <text x="1061.5" y="724.79" fill="#142841" font-size="13" font-weight="700" text-anchor="middle">bid=1 · head=1</text>
+</g>
 </g>
 </svg>
