@@ -25,7 +25,7 @@ figcaption{text-align:center}
 .diagram-wide img{min-width:780px}
 </style></head><body>
 <main id="top"><a id="proxy-0"></a><h1 id="第-14-章-nccl-21212-的结构体host-提交gpu-数据切分与-proxy-传输">第 14 章　NCCL 2.12.12 的结构体、Host 提交、GPU 数据切分与 Proxy 传输</h1>
-<p>本文依据 <code>maxiaoxuxu/nccl2.12.12.1</code> 的 <code>nccl-2.12.12-codex</code> 分支，源码固定在提交 <code>ace0cc995277ceeeb48dc404073c561ba5630a45</code>。第 1～4 节可以连续阅读。第 5 节用一组可复算的数据串起变量，第 6～8 节沿对应函数追到 GPU 和网络。如果你想定位一次逐点收发为何分到这个通道、为何取这些字节，从 <a href="#p2p-channel-id">第 8.2 节的入口追踪</a> 开始，再对照第 6.3 节的实际传输地址。示例固定算法、协议、通道数和线程数，数值由源码推导。原有数据图保留在对应步骤。协议缓冲区的申请、注册和映射见第 15 章。<a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/nccl-2.12.12-codex/docs/zh_CN/15_%E5%9B%9B%E7%A7%8DTransport%E4%B8%AD%E8%BD%AC%E7%BC%93%E5%86%B2%E5%8C%BA%E4%B8%8EGPU%E6%8E%A5%E6%94%B6.md">第 15 章 四种传输方式的中转缓冲区</a></p>
+<p>本文依据 <code>maxiaoxuxu/nccl2.12.12.1</code> 的 <code>nccl-2.12.12-codex</code> 分支，源码固定在提交 <code>ace0cc995277ceeeb48dc404073c561ba5630a45</code>。第 1～4 节可以连续阅读。第 5 节用一组可复算的数据串起变量，第 6～8 节沿对应函数追到 GPU 和网络。如果你想定位一次逐点收发为何分到这个通道、为何取这些字节，从 <a href="#p2p-channel-id">第 8.2 节的入口追踪</a> 开始，再对照第 6.3 节的实际传输地址。示例固定算法、协议、通道数和线程数，数值由源码推导。第 2～4 节把结构成员和局部量按作用域逐项展开，可以从各个算例回查这些表。图示在对应步骤。协议缓冲区的申请、注册和映射见第 15 章。<a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/nccl-2.12.12-codex/docs/zh_CN/15_%E5%9B%9B%E7%A7%8DTransport%E4%B8%AD%E8%BD%AC%E7%BC%93%E5%86%B2%E5%8C%BA%E4%B8%8EGPU%E6%8E%A5%E6%94%B6.md">第 15 章 四种传输方式的中转缓冲区</a></p>
 <nav aria-label="章节目录"><strong>章节目录</strong><p>正文和图示均可离线阅读。源码和其他章节链接会打开 GitHub。</p><ol type="1">
 <li><a href="#1-%E5%85%88%E8%AE%A4%E6%B8%85%E6%95%B0%E6%8D%AE%E9%80%9A%E9%81%93%E5%92%8C%E4%B8%A4%E5%BC%A0%E4%BB%BB%E5%8A%A1%E5%8D%95">先认清数据、通道和两张任务单</a></li>
 <li><a href="#2-host-%E5%92%8C-gpu-%E7%9A%84%E7%BB%93%E6%9E%84%E4%BD%93%E5%8F%8A%E6%88%90%E5%91%98">Host 和 GPU 的结构体及成员</a></li>
@@ -105,401 +105,1359 @@ figcaption{text-align:center}
 </table>
 </div><p><a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_reduce.h#L142-L250">Ring GPU 局部变量</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L1585-L1598">Host 同名变量</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/devcomm.h#L635-L725">工作项定义</a></p>
 <figure><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB3aWR0aD0iNTM0cHQiIGhlaWdodD0iNDQ4cHQiIHZpZXdCb3g9IjAuMDAgMC4wMCA1MzQuMTggNDQ3LjY4Ij4KPGcgaWQ9ImdyYXBoMCIgY2xhc3M9ImdyYXBoIiB0cmFuc2Zvcm09InNjYWxlKDEgMSkgcm90YXRlKDApIHRyYW5zbGF0ZSgxNS44NCA0MzEuODQpIj4KPHBvbHlnb24gZmlsbD0id2hpdGUiIHN0cm9rZT0idHJhbnNwYXJlbnQiIHBvaW50cz0iLTE1Ljg0LDE1Ljg0IC0xNS44NCwtNDMxLjg0IDUxOC4zNCwtNDMxLjg0IDUxOC4zNCwxNS44NCAtMTUuODQsMTUuODQiLz4KPCEtLSBBUEkgLS0+CjxnIGlkPSJub2RlMSIgY2xhc3M9Im5vZGUiPgo8dGl0bGU+QVBJPC90aXRsZT4KPHBhdGggZmlsbD0iI2VkZjVmYyIgc3Ryb2tlPSIjOGNhZWNiIiBkPSJNMzU3LC00MTZDMzU3LC00MTYgMTU3LC00MTYgMTU3LC00MTYgMTUxLC00MTYgMTQ1LC00MTAgMTQ1LC00MDQgMTQ1LC00MDQgMTQ1LC0zOTIgMTQ1LC0zOTIgMTQ1LC0zODYgMTUxLC0zODAgMTU3LC0zODAgMTU3LC0zODAgMzU3LC0zODAgMzU3LC0zODAgMzYzLC0zODAgMzY5LC0zODYgMzY5LC0zOTIgMzY5LC0zOTIgMzY5LC00MDQgMzY5LC00MDQgMzY5LC00MTAgMzYzLC00MTYgMzU3LC00MTYiLz4KPHRleHQgdGV4dC1hbmNob3I9Im1pZGRsZSIgeD0iMjU3IiB5PSItMzk0LjMiIGZvbnQtZmFtaWx5PSJOb3RvIFNhbnMgQ0pLIFNDIiBmb250LXNpemU9IjE0LjAwIiBmaWxsPSIjMTcyZDQzIj4mIzI0MjEyOyYjMjk5OTI7JiMyMDI1NjsmIzIwODM3OyYjMjIzMjA7JiMyMjMzNjsmIzEyMjg5OyYjMjA4MDM7JiMzMjAzMjsmIzI1OTY4OyYjMjE2NDQ7JiMzNjg5MDsmIzIwNDQ5OyYjMjIxMjA7PC90ZXh0Pgo8L2c+CjwhLS0gSE9TVCAtLT4KPGcgaWQ9Im5vZGUyIiBjbGFzcz0ibm9kZSI+Cjx0aXRsZT5IT1NUPC90aXRsZT4KPHBhdGggZmlsbD0iI2VkZjVmYyIgc3Ryb2tlPSIjOGNhZWNiIiBkPSJNMzIzLjUsLTM0MEMzMjMuNSwtMzQwIDE5MC41LC0zNDAgMTkwLjUsLTM0MCAxODQuNSwtMzQwIDE3OC41LC0zMzQgMTc4LjUsLTMyOCAxNzguNSwtMzI4IDE3OC41LC0zMTYgMTc4LjUsLTMxNiAxNzguNSwtMzEwIDE4NC41LC0zMDQgMTkwLjUsLTMwNCAxOTAuNSwtMzA0IDMyMy41LC0zMDQgMzIzLjUsLTMwNCAzMjkuNSwtMzA0IDMzNS41LC0zMTAgMzM1LjUsLTMxNiAzMzUuNSwtMzE2IDMzNS41LC0zMjggMzM1LjUsLTMyOCAzMzUuNSwtMzM0IDMyOS41LC0zNDAgMzIzLjUsLTM0MCIvPgo8dGV4dCB0ZXh0LWFuY2hvcj0ibWlkZGxlIiB4PSIyNTciIHk9Ii0zMTguMyIgZm9udC1mYW1pbHk9Ik5vdG8gU2FucyBDSksgU0MiIGZvbnQtc2l6ZT0iMTQuMDAiIGZpbGw9IiMxNzJkNDMiPkhvc3QgJiMyOTk5MjsgbmNjbEluZm8gJiMzNTI2ODsmIzIxMDEwOzwvdGV4dD4KPC9nPgo8IS0tIEFQSSYjNDU7Jmd0O0hPU1QgLS0+CjxnIGlkPSJlZGdlMSIgY2xhc3M9ImVkZ2UiPgo8dGl0bGU+QVBJLSZndDtIT1NUPC90aXRsZT4KPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNTY4OWFmIiBkPSJNMjU3LC0zNzkuODRDMjU3LC0zNzEuMDYgMjU3LC0zNjAuMTYgMjU3LC0zNTAuMjciLz4KPHBvbHlnb24gZmlsbD0iIzU2ODlhZiIgc3Ryb2tlPSIjNTY4OWFmIiBwb2ludHM9IjI2MC41LC0zNTAuMDcgMjU3LC0zNDAuMDcgMjUzLjUsLTM1MC4wNyAyNjAuNSwtMzUwLjA3Ii8+CjwvZz4KPCEtLSBXT1JLIC0tPgo8ZyBpZD0ibm9kZTMiIGNsYXNzPSJub2RlIj4KPHRpdGxlPldPUks8L3RpdGxlPgo8cGF0aCBmaWxsPSIjZWRmNWZjIiBzdHJva2U9IiM4Y2FlY2IiIGQ9Ik0yNzQuNSwtMjY0QzI3NC41LC0yNjQgOTMuNSwtMjY0IDkzLjUsLTI2NCA4Ny41LC0yNjQgODEuNSwtMjU4IDgxLjUsLTI1MiA4MS41LC0yNTIgODEuNSwtMjQwIDgxLjUsLTI0MCA4MS41LC0yMzQgODcuNSwtMjI4IDkzLjUsLTIyOCA5My41LC0yMjggMjc0LjUsLTIyOCAyNzQuNSwtMjI4IDI4MC41LC0yMjggMjg2LjUsLTIzNCAyODYuNSwtMjQwIDI4Ni41LC0yNDAgMjg2LjUsLTI1MiAyODYuNSwtMjUyIDI4Ni41LC0yNTggMjgwLjUsLTI2NCAyNzQuNSwtMjY0Ii8+Cjx0ZXh0IHRleHQtYW5jaG9yPSJtaWRkbGUiIHg9IjE4NCIgeT0iLTI0Mi4zIiBmb250LWZhbWlseT0iTm90byBTYW5zIENKSyBTQyIgZm9udC1zaXplPSIxNC4wMCIgZmlsbD0iIzE3MmQ0MyI+bmNjbFdvcmtFbGVtJiM2NTMwNjtHUFUgJiMyMDIxOTsmIzIxMTUzOyYjMjEzMzM7PC90ZXh0Pgo8L2c+CjwhLS0gSE9TVCYjNDU7Jmd0O1dPUksgLS0+CjxnIGlkPSJlZGdlMiIgY2xhc3M9ImVkZ2UiPgo8dGl0bGU+SE9TVC0mZ3Q7V09SSzwvdGl0bGU+CjxwYXRoIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzU2ODlhZiIgZD0iTTI0MC4wNywtMzAzLjg0QzIzMC41OCwtMjk0LjIyIDIxOC41OCwtMjgyLjA2IDIwOC4xMywtMjcxLjQ2Ii8+Cjxwb2x5Z29uIGZpbGw9IiM1Njg5YWYiIHN0cm9rZT0iIzU2ODlhZiIgcG9pbnRzPSIyMTAuMzUsLTI2OC43MyAyMDAuODQsLTI2NC4wNyAyMDUuMzcsLTI3My42NSAyMTAuMzUsLTI2OC43MyIvPgo8L2c+CjwhLS0gUFJPWFkgLS0+CjxnIGlkPSJub2RlNCIgY2xhc3M9Im5vZGUiPgo8dGl0bGU+UFJPWFk8L3RpdGxlPgo8cGF0aCBmaWxsPSIjZWRmNWZjIiBzdHJva2U9IiM4Y2FlY2IiIGQ9Ik00OTAuNSwtMTg4QzQ5MC41LC0xODggMjkxLjUsLTE4OCAyOTEuNSwtMTg4IDI4NS41LC0xODggMjc5LjUsLTE4MiAyNzkuNSwtMTc2IDI3OS41LC0xNzYgMjc5LjUsLTE2NCAyNzkuNSwtMTY0IDI3OS41LC0xNTggMjg1LjUsLTE1MiAyOTEuNSwtMTUyIDI5MS41LC0xNTIgNDkwLjUsLTE1MiA0OTAuNSwtMTUyIDQ5Ni41LC0xNTIgNTAyLjUsLTE1OCA1MDIuNSwtMTY0IDUwMi41LC0xNjQgNTAyLjUsLTE3NiA1MDIuNSwtMTc2IDUwMi41LC0xODIgNDk2LjUsLTE4OCA0OTAuNSwtMTg4Ii8+Cjx0ZXh0IHRleHQtYW5jaG9yPSJtaWRkbGUiIHg9IjM5MSIgeT0iLTE2Ni4zIiBmb250LWZhbWlseT0iTm90byBTYW5zIENKSyBTQyIgZm9udC1zaXplPSIxNC4wMCIgZmlsbD0iIzE3MmQ0MyI+bmNjbFByb3h5T3AmIzY1MzA2O0NQVSAmIzIwMTk1OyYjMjk3MDI7JiMyMDIxOTsmIzIxMTUzOyYjMjEzMzM7PC90ZXh0Pgo8L2c+CjwhLS0gSE9TVCYjNDU7Jmd0O1BST1hZIC0tPgo8ZyBpZD0iZWRnZTUiIGNsYXNzPSJlZGdlIj4KPHRpdGxlPkhPU1QtJmd0O1BST1hZPC90aXRsZT4KPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNTY4OWFmIiBkPSJNMjcyLjM3LC0zMDMuNzlDMjk2LjEsLTI3Ny4yMyAzNDEuNzUsLTIyNi4xMyAzNjguOTgsLTE5NS42NSIvPgo8cG9seWdvbiBmaWxsPSIjNTY4OWFmIiBzdHJva2U9IiM1Njg5YWYiIHBvaW50cz0iMzcxLjc2LC0xOTcuOCAzNzUuODEsLTE4OC4wMSAzNjYuNTQsLTE5My4xMyAzNzEuNzYsLTE5Ny44Ii8+CjwvZz4KPCEtLSBHUFUgLS0+CjxnIGlkPSJub2RlNSIgY2xhc3M9Im5vZGUiPgo8dGl0bGU+R1BVPC90aXRsZT4KPHBhdGggZmlsbD0iI2VkZjVmYyIgc3Ryb2tlPSIjOGNhZWNiIiBkPSJNMjM4LC0xODhDMjM4LC0xODggMTIsLTE4OCAxMiwtMTg4IDYsLTE4OCAwLC0xODIgMCwtMTc2IDAsLTE3NiAwLC0xNjQgMCwtMTY0IDAsLTE1OCA2LC0xNTIgMTIsLTE1MiAxMiwtMTUyIDIzOCwtMTUyIDIzOCwtMTUyIDI0NCwtMTUyIDI1MCwtMTU4IDI1MCwtMTY0IDI1MCwtMTY0IDI1MCwtMTc2IDI1MCwtMTc2IDI1MCwtMTgyIDI0NCwtMTg4IDIzOCwtMTg4Ii8+Cjx0ZXh0IHRleHQtYW5jaG9yPSJtaWRkbGUiIHg9IjEyNSIgeT0iLTE2Ni4zIiBmb250LWZhbWlseT0iTm90byBTYW5zIENKSyBTQyIgZm9udC1zaXplPSIxNC4wMCIgZmlsbD0iIzE3MmQ0MyI+R1BVICYjMzE2Mzk7IGdyaWRPZmZzZXQmIzEyMjg5O29mZnNldCAmIzIxNjQ0OyBuZWxlbTwvdGV4dD4KPC9nPgo8IS0tIFdPUksmIzQ1OyZndDtHUFUgLS0+CjxnIGlkPSJlZGdlMyIgY2xhc3M9ImVkZ2UiPgo8dGl0bGU+V09SSy0mZ3Q7R1BVPC90aXRsZT4KPHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNTY4OWFmIiBkPSJNMTcwLjMyLC0yMjcuODRDMTYyLjc5LC0yMTguNCAxNTMuMzMsLTIwNi41MyAxNDQuOTksLTE5Ni4wNyIvPgo8cG9seWdvbiBmaWxsPSIjNTY4OWFmIiBzdHJva2U9IiM1Njg5YWYiIHBvaW50cz0iMTQ3LjU4LC0xOTMuNzEgMTM4LjYxLC0xODguMDcgMTQyLjExLC0xOTguMDcgMTQ3LjU4LC0xOTMuNzEiLz4KPC9nPgo8IS0tIE5FVCAtLT4KPGcgaWQ9Im5vZGU2IiBjbGFzcz0ibm9kZSI+Cjx0aXRsZT5ORVQ8L3RpdGxlPgo8cGF0aCBmaWxsPSIjZWRmNWZjIiBzdHJva2U9IiM4Y2FlY2IiIGQ9Ik0zNjUuNSwtMzZDMzY1LjUsLTM2IDE0OC41LC0zNiAxNDguNSwtMzYgMTQyLjUsLTM2IDEzNi41LC0zMCAxMzYuNSwtMjQgMTM2LjUsLTI0IDEzNi41LC0xMiAxMzYuNSwtMTIgMTM2LjUsLTYgMTQyLjUsMCAxNDguNSwwIDE0OC41LDAgMzY1LjUsMCAzNjUuNSwwIDM3MS41LDAgMzc3LjUsLTYgMzc3LjUsLTEyIDM3Ny41LC0xMiAzNzcuNSwtMjQgMzc3LjUsLTI0IDM3Ny41LC0zMCAzNzEuNSwtMzYgMzY1LjUsLTM2Ii8+Cjx0ZXh0IHRleHQtYW5jaG9yPSJtaWRkbGUiIHg9IjI1NyIgeT0iLTE0LjMiIGZvbnQtZmFtaWx5PSJOb3RvIFNhbnMgQ0pLIFNDIiBmb250LXNpemU9IjE0LjAwIiBmaWxsPSIjMTcyZDQzIj5Qcm94eSAmIzI1MzUzOyYjMzY4MzA7JiMyNTUwOTsmIzIxNjQ0OyBzdGVwICYjMjU1NTI7JiMyMDEzMjsmIzMyNTkzOyYjMzI0NzY7JiMzNTgzMTsmIzI3NzE0OzwvdGV4dD4KPC9nPgo8IS0tIFBST1hZJiM0NTsmZ3Q7TkVUIC0tPgo8ZyBpZD0iZWRnZTYiIGNsYXNzPSJlZGdlIj4KPHRpdGxlPlBST1hZLSZndDtORVQ8L3RpdGxlPgo8cGF0aCBmaWxsPSJub25lIiBzdHJva2U9IiM1Njg5YWYiIGQ9Ik0zNzUuNzEsLTE1MS44NUMzNTkuMDYsLTEzMy4xOSAzMzEuNjUsLTEwMi40NiAzMDgsLTc2IDI5OC41NywtNjUuNDUgMjg4LjE2LC01My44MSAyNzkuMjIsLTQzLjgyIi8+Cjxwb2x5Z29uIGZpbGw9IiM1Njg5YWYiIHN0cm9rZT0iIzU2ODlhZiIgcG9pbnRzPSIyODEuNjgsLTQxLjMyIDI3Mi40LC0zNi4yMSAyNzYuNDcsLTQ1Ljk5IDI4MS42OCwtNDEuMzIiLz4KPC9nPgo8IS0tIEJVRiAtLT4KPGcgaWQ9Im5vZGU3IiBjbGFzcz0ibm9kZSI+Cjx0aXRsZT5CVUY8L3RpdGxlPgo8cGF0aCBmaWxsPSIjZWRmNWZjIiBzdHJva2U9IiM4Y2FlY2IiIGQ9Ik0yODIsLTExMkMyODIsLTExMiA3MiwtMTEyIDcyLC0xMTIgNjYsLTExMiA2MCwtMTA2IDYwLC0xMDAgNjAsLTEwMCA2MCwtODggNjAsLTg4IDYwLC04MiA2NiwtNzYgNzIsLTc2IDcyLC03NiAyODIsLTc2IDI4MiwtNzYgMjg4LC03NiAyOTQsLTgyIDI5NCwtODggMjk0LC04OCAyOTQsLTEwMCAyOTQsLTEwMCAyOTQsLTEwNiAyODgsLTExMiAyODIsLTExMiIvPgo8dGV4dCB0ZXh0LWFuY2hvcj0ibWlkZGxlIiB4PSIxNzciIHk9Ii05MC4zIiBmb250LWZhbWlseT0iTm90byBTYW5zIENKSyBTQyIgZm9udC1zaXplPSIxNC4wMCIgZmlsbD0iIzE3MmQ0MyI+JiMyMTMyNzsmIzM1NzU4OyYjMzI1MzE7JiMyMDkxNDsmIzEyMjg5O3NpemVzRmlmbyYjMTIyODk7aGVhZCYjMTIyODk7dGFpbDwvdGV4dD4KPC9nPgo8IS0tIEdQVSYjNDU7Jmd0O0JVRiAtLT4KPGcgaWQ9ImVkZ2U0IiBjbGFzcz0iZWRnZSI+Cjx0aXRsZT5HUFUtJmd0O0JVRjwvdGl0bGU+CjxwYXRoIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzU2ODlhZiIgZD0iTTEzNy4wNiwtMTUxLjg0QzE0My42MiwtMTQyLjUgMTUxLjg3LC0xMzAuNzYgMTU5LjE2LC0xMjAuMzkiLz4KPHBvbHlnb24gZmlsbD0iIzU2ODlhZiIgc3Ryb2tlPSIjNTY4OWFmIiBwb2ludHM9IjE2Mi4xMiwtMTIyLjI2IDE2NSwtMTEyLjA3IDE1Ni4zOSwtMTE4LjI0IDE2Mi4xMiwtMTIyLjI2Ii8+CjwvZz4KPCEtLSBCVUYmIzQ1OyZndDtORVQgLS0+CjxnIGlkPSJlZGdlNyIgY2xhc3M9ImVkZ2UiPgo8dGl0bGU+QlVGLSZndDtORVQ8L3RpdGxlPgo8cGF0aCBmaWxsPSJub25lIiBzdHJva2U9IiM1Njg5YWYiIGQ9Ik0xOTUuNTUsLTc1Ljg0QzIwOC40OCwtNjMuODggMjI1LjY0LC00OCAyMzguNTUsLTM2LjA3Ii8+CjwvZz4KPC9nPgo8L3N2Zz4=" alt="Host 分别生成 GPU 工作项和 Proxy 任务"><figcaption>Host 分别生成 GPU 工作项和 Proxy 任务</figcaption></figure><h2 id="2-host-和-gpu-的结构体及成员">2. Host 和 GPU 的结构体及成员</h2>
-<h3 id="21-ncclinfo-保存一次调用及-host-的规划输入">2.1 <code>ncclInfo</code> 保存一次调用及 Host 的规划输入</h3>
-<p><code>ncclAllReduce</code> 在 Host 栈上构造 <code>ncclInfo info</code>，经 <code>ncclEnqueueCheck</code>、参数校验和算法选择，把表中的字段交给后续代码。</p>
+<p>沿一个任务读源码时，先锁定 <strong>哪个 rank、哪个实际通道、哪个对端、哪个方向、连接索引是多少</strong>。接着用工作项找用户缓冲的起点和数据长度，用连接找协议缓冲与进度。下面的字段按对象列出，数组说明同时指出下标的编号空间。</p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
 <thead>
 <tr class="header">
-<th>成员与类型</th>
-<th>从哪里来</th>
-<th>谁使用，具体用途</th>
+<th>正在查什么</th>
+<th>从哪里开始</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td><code>coll: ncclFunc_t</code>、<code>opName: const char*</code></td>
-<td>接口入口写入通信类型与可读名称</td>
-<td><code>coll</code> 决定算法支持范围、通信形态和设备函数编号。<code>opName</code> 用于参数检查消息</td>
+<td>应用参数怎样变成设备任务</td>
+<td><a href="#field-ncclinfo">Host 调用描述</a> → <a href="#field-work">设备工作项</a></td>
 </tr>
 <tr class="even">
-<td><code>sendbuff: const void*</code>、<code>recvbuff: void*</code></td>
-<td>应用传入的源、目标缓冲地址</td>
-<td><code>computeColl</code> 写到 <code>work-&gt;sendbuff</code>、<code>work-&gt;recvbuff</code>，GPU 按地址访问用户数据。Send/Recv 路径通过 <code>recvbuff</code> 携带该方向的单个 <code>buff</code></td>
+<td>GPU 工作项和实际连接怎样对应</td>
+<td><a href="#field-channel">通道、拓扑和对端</a> → <a href="#field-conn-info">协议缓冲、控制字段及原语成员</a></td>
+</tr>
+<tr class="odd">
+<td>Proxy 怎样找到该片和网卡请求</td>
+<td><a href="#field-proxy">代理计划与进度</a> → <a href="#field-transport">传输资源</a> → <a href="#field-network-request">后端请求</a></td>
+</tr>
+<tr class="even">
+<td>多个同名变量的单位和起点</td>
+<td><a href="#4-%E5%88%87%E5%88%86%E5%92%8C%E5%9C%B0%E5%9D%80%E5%8F%98%E9%87%8F%E7%B4%A2%E5%BC%95">切分和地址变量索引</a> → <a href="#5-%E6%89%8B%E7%AE%97%E4%B8%80%E9%81%8D-ring-allreduce-%E5%92%8C-simple-%E5%8D%8F%E8%AE%AE">Ring 算例</a> 或 <a href="#p2p-worked-example">逐点算例</a></td>
+</tr>
+</tbody>
+</table>
+</div><p><a name="field-ncclinfo"></a></p>
+<h3 id="21-ncclinfo-保存一次调用及-host-的规划输入">2.1 <code>ncclInfo</code> 保存一次调用及 Host 的规划输入</h3>
+<p>入口在 Host 构造 <code>ncclInfo</code>。<code>ArgsCheck</code> 由输入推导 <code>nBytes</code>，某些操作还会改写 <code>count</code> 和 <code>datatype</code>。集合路径继续在 <code>computeColl</code> 规划，逐点路径在分完通道段后另构造一份 <code>ncclInfo</code>。同一个字段在不同阶段的值可以不同。</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
+<thead>
+<tr class="header">
+<th>成员与类型</th>
+<th>谁填入、值的单位或范围</th>
+<th>谁读取、会影响什么</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>coll: ncclFunc_t</code></td>
+<td>接口写入操作枚举，如 <code>ncclFuncAllReduce</code>、<code>ncclFuncSend</code></td>
+<td><code>ncclEnqueueCheck</code> 据此分派集合或逐点路径，<code>getPatternInfo</code> 据此选择要经过哪些边</td>
+</tr>
+<tr class="even">
+<td><code>opName: const char*</code></td>
+<td>接口填写静态名称，如 <code>"AllReduce"</code></td>
+<td>参数检查与日志用它指出出错的调用</td>
+</tr>
+<tr class="odd">
+<td><code>sendbuff: const void*</code></td>
+<td>集合入口填写用户输入起始地址</td>
+<td><code>computeColl</code> 复制到 <code>ncclWorkElem.sendbuff</code>，作为设备发送、归约的本地输入基址</td>
+</tr>
+<tr class="even">
+<td><code>recvbuff: void*</code></td>
+<td>集合入口填写用户输出起始地址。逐点发送、接收都借该字段装本方向的唯一地址，拆段后值已加通道段起点</td>
+<td>集合路径复制到 <code>ncclWorkElem.recvbuff</code>。逐点路径复制到 <code>ncclWorkElemP2p.buff</code>，发送把它当源，接收把它当目的地</td>
 </tr>
 <tr class="odd">
 <td><code>count: size_t</code></td>
-<td>入口是应用传入的元素数。AllGather、Broadcast 在 <code>ArgsCheck</code> 改成单段字节数并把类型改为 <code>ncclInt8</code>。Send/Recv 在 <code>scheduleSend</code> / <code>scheduleRecv</code> <strong>重新建一份</strong> <code>ncclInfo</code>，其中 <code>count</code> 填当前通道段的字节数</td>
-<td>集合通信写 <code>ncclWorkElem.count</code>。逐点工作项写 <code>ncclWorkElemP2p.count</code>，同一段的字节数还写到 <code>ncclProxyOp.nbytes</code>。例如整条消息 2336 KiB，只分给通道 5 的 800 KiB 才是此时的 <code>count</code></td>
+<td>入口是应用元素数。AllGather、Broadcast 经 <code>ArgsCheck</code> 改成单段字节数，同时改为 <code>ncclInt8</code>。逐点分通道后另构造的 <code>info</code> 已按本段字节计数</td>
+<td>写入对应设备工作项的 <code>count</code>。例如 AllReduce 的 4,197,804 个 <code>float</code> 到 GPU 仍是 4,197,804；逐点示例第二通道填 800 KiB，即 819,200</td>
 </tr>
 <tr class="even">
 <td><code>datatype: ncclDataType_t</code></td>
-<td>应用传入或由参数检查改写</td>
-<td>决定每元素字节数，参与 <code>FUNC_INDEX</code>，写入 <code>proxyOp-&gt;dtype</code></td>
+<td>应用的类型枚举。复制型集合会改为 <code>ncclInt8</code>，逐点工作项也按 <code>ncclInt8</code> 构造</td>
+<td><code>ncclTypeSize</code> 用它算元素字节数，集合 <code>FUNC_INDEX</code> 用它选设备模板类型，代理中复制到 <code>dtype</code></td>
 </tr>
 <tr class="odd">
-<td><code>op: ncclRedOp_t</code>、<code>opFull: ncclDevRedOpFull</code></td>
-<td>应用指定归约操作，Host 经 <code>hostToDevRedOp</code> 转成设备归约操作和参数</td>
-<td><code>opFull.op</code> 进入函数编号，<code>opFull.scalarArg</code>、<code>scalarArgIsPtr</code> 写入工作项。集合网络插件需要时，<code>op</code> 也用于生成 <code>proxyOp-&gt;redOp</code></td>
+<td><code>op: ncclRedOp_t</code></td>
+<td>应用公开归约操作或用户归约操作句柄</td>
+<td><code>hostToDevRedOp</code> 展开成设备操作。CollNet 代理按插件支持的操作写 <code>proxyOp-&gt;redOp</code></td>
 </tr>
 <tr class="even">
 <td><code>root: int</code></td>
-<td>Broadcast、Reduce 的根 rank。逐点操作借用该字段装对端 rank。AllReduce 入口填 0</td>
-<td>写入工作项和代理任务。Broadcast、Reduce 用它决定链的端点</td>
+<td>按调用含义为 Broadcast/Reduce 的根、逐点对端 rank。AllReduce 入口填 0</td>
+<td><code>getPatternInfo</code> 和设备算法按操作类型使用，逐点路径复制到 <code>ncclWorkElemP2p.peer</code>，代理复制到 <code>proxyOp.root</code></td>
 </tr>
 <tr class="odd">
-<td><code>comm: ncclComm_t</code>、<code>stream: cudaStream_t</code></td>
-<td>应用传入的通信器和 CUDA 执行流</td>
-<td><code>comm</code> 让 Host 找通道、缓冲大小、拓扑与提交状态。<code>stream</code> 提供应用所要求的执行顺序</td>
+<td><code>comm: ncclComm_t</code></td>
+<td>应用传入该 rank 所属的 Host 通信器句柄</td>
+<td><code>computeColl</code> 通过它取拓扑、线程预算、协议缓冲大小。队列和连接选择也沿这个指针找</td>
 </tr>
 <tr class="even">
-<td><code>chunkSteps: int</code>、<code>sliceSteps: int</code></td>
-<td>集合接口填入由 <code>ALLREDUCE_CHUNKSTEPS</code> 等常量给出的预设</td>
-<td><code>computeColl</code> 对 Ring + Simple 使用该预设，其余集合组合使用 1 和 1</td>
+<td><code>stream: cudaStream_t</code></td>
+<td>应用传入的 CUDA 执行流</td>
+<td><code>checkSetStream</code> 记录或检查组内使用的流。单 rank 内置归约的本地复制走 <code>cudaMemcpyAsync</code> 时也用它</td>
 </tr>
 <tr class="odd">
-<td><code>algorithm: int</code>、<code>protocol: int</code>、<code>pattern: ncclPattern_t</code></td>
-<td><code>getAlgoInfo</code> 选算法与协议，<code>getPatternInfo</code> 据此产生通信形态</td>
-<td><code>algorithm</code> 和 <code>protocol</code> 编进 <code>funcIndex</code>。<code>pattern</code> 决定代理要找哪些方向、邻居及每轮预算</td>
+<td><code>chunkSteps: int</code></td>
+<td>入口填写每块协议进度预算，例如 AllReduce 为 <code>ALLREDUCE_CHUNKSTEPS=4</code></td>
+<td><code>computeColl</code> 仅在 Ring + Simple 沿用入口值，其他集合组合令局部 <code>chunkSteps=1</code>。它进入 Host 的块字节数和代理步数计算</td>
 </tr>
 <tr class="even">
-<td><code>nChannels: int</code>、<code>nThreads: int</code></td>
-<td>调优或聚合规划选出的本操作通道数和每工作项线程数</td>
-<td><code>work-&gt;nChannels</code>、<code>work-&gt;header.nWarps</code>。内核启动维度会同时考虑该次启动中其他工作项</td>
+<td><code>sliceSteps: int</code></td>
+<td>入口填写每片协议步宽。Ring AllReduce + Simple 为 2</td>
+<td>同样由 <code>computeColl</code> 按组合选有效值，复制给 <code>proxyOp.sliceSteps</code>；代理在成功推进一片时按该步宽加计数</td>
+</tr>
+<tr class="odd">
+<td><code>opFull: ncclDevRedOpFull</code></td>
+<td><code>hostToDevRedOp</code> 生成。<code>op</code> 是设备操作枚举，<code>scalarArg</code> 是标量位模式或地址，<code>scalarArgIsPtr</code> 指示是否通过地址取值</td>
+<td><code>op</code> 编入 <code>funcIndex</code>，其余两个字段复制给设备工作项，用于预乘、后除等归约步骤</td>
+</tr>
+<tr class="even">
+<td><code>algorithm: int</code></td>
+<td><code>getAlgoInfo</code> 写入 Ring、Tree、CollNet 的算法编号</td>
+<td>用于预估开销、确定通信形态、选择 <code>funcIndex</code> 以及块长计算分支</td>
+</tr>
+<tr class="odd">
+<td><code>protocol: int</code></td>
+<td><code>getAlgoInfo</code> 选 Simple、LL、LL128 的协议编号</td>
+<td>作为 <code>buffSizes[]</code> 和 <code>buffs[]</code> 的协议下标，写入设备函数索引和代理计划</td>
+</tr>
+<tr class="even">
+<td><code>pattern: ncclPattern_t</code></td>
+<td><code>getPatternInfo</code> 根据操作和算法设置，如 Ring AllReduce 用 <code>ncclPatternRingTwice</code></td>
+<td><code>getLoopInfo</code> 据此算每轮块数与传递次数。<code>ncclProxySaveColl</code> 据此决定给哪条拓扑边登记收发</td>
+</tr>
+<tr class="odd">
+<td><code>nChannels: int</code></td>
+<td>调优或聚合规划得出的<strong>本操作</strong>逻辑通道数</td>
+<td>复制到 <code>ncclWorkElem.nChannels</code>，参与 GPU 排址与 Host 每轮覆盖量。例如第 5 节等于 2</td>
+</tr>
+<tr class="even">
+<td><code>nThreads: int</code></td>
+<td><code>getAlgoInfo</code> 选定的单工作项线程数，Simple 可加同步用 warp</td>
+<td><code>computeColl</code> 除以 32 写 <code>header.nWarps</code>。启动时线程块大小取本批所需线程数的上界</td>
 </tr>
 <tr class="odd">
 <td><code>nBytes: size_t</code></td>
-<td><code>ArgsCheck</code> 计算。AllGather、ReduceScatter 还乘 <code>nRanks</code></td>
-<td>Host 用于调优、估算轮数和比较门槛。<code>work-&gt;count</code> 保留它自己的元素或字节语义</td>
+<td><code>ArgsCheck</code> 由 <code>count×类型字节数</code> 算。AllGather、ReduceScatter 额外乘 <code>nRanks</code> 表示集合总规模</td>
+<td>用于算法选择、Host 缩块门槛、<code>nLoops</code> 预算。GPU 使用工作项 <code>count</code> 决定本地循环边界</td>
 </tr>
 <tr class="even">
-<td><code>nchunksPerLoop: int</code></td>
-<td>一轮中单个通道在用户地址上覆盖几个块。由 <code>getLoopInfo</code> 按通信形态填写</td>
-<td>Host 用 <code>nChannels×nchunksPerLoop×chunkEffectiveSize</code> 算该轮容量。例如 4-rank Ring AllReduce 每通道覆盖 4 个块</td>
-</tr>
-<tr class="odd">
 <td><code>nstepsPerLoop: int</code></td>
-<td>一轮中同一连接方向经历几次块传递，由 <code>getLoopInfo</code> 填写。上面 4-rank Ring AllReduce 为 <code>2×(4-1)=6</code> 次</td>
-<td><code>computeColl</code> 再乘 <code>nLoops</code> 和每块的 <code>chunkSteps</code>，得到 <code>proxyOp-&gt;nsteps</code>。每块 4 step 时，单轮这一方向走 24 个协议 step</td>
-</tr>
-<tr class="even">
-<td><code>channelId: int</code></td>
-<td><strong>这段数据交给哪一条实际通道。</strong> <code>scheduleSend</code> / <code>scheduleRecv</code> 用对端、收发方向和段编号调用 <code>ncclChannelCompute</code>。例如第 2 段可映射到实际通道 5</td>
-<td><code>ncclProxyComputeP2p</code> 把它复制到 <code>ncclProxyOp.channelId</code>。Host 据此选择 <code>comm-&gt;channels[5]</code> 的任务队列和 <code>peers[peer].send[1]</code> / <code>recv[1]</code>。GPU 的 <code>blockIdx.x=5</code> 读取同一通道</td>
+<td><code>getLoopInfo</code> 填一轮同一连接方向要处理几次块。四 rank Ring AllReduce 为 <code>2×(4-1)=6</code></td>
+<td>再乘轮数和每块 <code>chunkSteps</code>，得到该连接方向总的 <code>proxyOp.nsteps</code></td>
 </tr>
 <tr class="odd">
+<td><code>nchunksPerLoop: int</code></td>
+<td><code>getLoopInfo</code> 填每通道一轮的地址块数。四 rank Ring AllReduce 为 4，Tree 为 1，CollNet 为 <code>nHeads</code></td>
+<td>Host 的一轮容量为 <code>nChannels×nchunksPerLoop×chunkEffectiveSize</code></td>
+</tr>
+<tr class="even">
 <td><code>chunkSize: int</code></td>
-<td><strong>同一个通道里，GPU 原语一次最多处理多少字节。</strong> <code>ncclProxyComputeP2p</code> 先算协议缓冲容量的 <code>1/(8×4)</code>，再看此通道段的大小、有无数据推进回调以及 <code>NCCL_CHUNK_SIZE</code></td>
-<td>复制为 <code>ncclWorkElemP2p.chunkSize</code>，GPU 用 <code>min(chunkSize,count-offset)</code> 取本次大小。复制为 <code>ncclProxyOp.chunkSize</code>，Host 用 <code>ceil(nbytes/chunkSize)</code> 算代理步数。例如 800 KiB 的段按 64 KiB 处理，需要 12 个整块和 1 个 32 KiB 尾块</td>
+<td>逐点路径由 <code>ncclProxyComputeP2p</code> 写入，本通道的 GPU 原语一次最多处理多少字节。例如 800 KiB 通道段取 64 KiB</td>
+<td>一份写入 <code>ncclWorkElemP2p.chunkSize</code>，GPU 用于裁切 <code>nelem</code>；一份写入 <code>ncclProxyOp.chunkSize</code>，Host 据此预算步数</td>
+</tr>
+<tr class="odd">
+<td><code>channelId: int</code></td>
+<td>逐点 <code>scheduleSend</code> / <code>scheduleRecv</code> 写入实际通道编号。例如第 2 段映射到通道 5</td>
+<td><code>ncclProxyComputeP2p</code> 复制到 <code>proxyOp.channelId</code>。Host 用它定位 <code>channels[5].workFifo</code> 与对应对端连接，设备由 <code>blockIdx.x=5</code> 取通道</td>
 </tr>
 </tbody>
 </table>
-</div><p><a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/info.h#L83-L185">参数对象</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/all_reduce.cc#L42-L61">归约接口</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/misc/argcheck.cc#L169-L174">参数检查</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L3748-L3827">入队</a></p>
+</div><p><a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/info.h#L83-L185">定义</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/collectives.h#L51-L64">设备归约操作及标量结构</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/all_reduce.cc#L42-L61">AllReduce 构造参数</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/misc/argcheck.cc#L169-L174">参数单位转换</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L1501-L1657">填充工作项</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/group.cc#L365-L432">逐点分段后的参数</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L1233-L1289">逐点参数计算</a></p>
+<p><a name="field-work"></a></p>
 <h3 id="22-ncclworkelemheader-与-ncclworkelem-的全部成员">2.2 <code>ncclWorkElemHeader</code> 与 <code>ncclWorkElem</code> 的全部成员</h3>
-<p><code>ncclWorkElem</code> 表示 <strong>某个通道执行某一次集合操作所需的参数</strong>。一个 AllReduce 用两个通道时，Host 会把公共参数复制给两份设备工作项，各自填 <code>bid</code>。GPU 得到 <code>args</code> 后，再根据其指向的工作项算地址。对于 <code>ncclWorkElemHeader</code>，设备工作记录开头的这份头部决定整个记录如何分派。</p>
+<p>普通集合通信把一个 <code>ncclWorkElem</code> 分配到一个实际通道。一次操作使用两个通道时，两份工作项可以共享应用地址、元素数与算法选择，各自的 <code>bid</code> 决定要处理哪个用户地址区间。</p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
 <thead>
 <tr class="header">
-<th>成员与类型</th>
-<th>谁填入</th>
-<th>GPU 端的作用</th>
+<th><code>ncclWorkElemHeader</code> 成员</th>
+<th>赋值</th>
+<th>GPU 如何读</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td><code>header.funcIndex: uint16_t</code></td>
-<td><code>computeColl</code> 用 <code>FUNC_INDEX(coll, opFull.op, datatype, algorithm, protocol)</code> 生成。少量单 rank 分支用专门编号</td>
-<td>决定调用哪一种 GPU 实现。普通集合工作项通过这一编号确定模板类型 <code>T</code>、归约操作、算法和协议</td>
+<td><code>funcIndex: uint16_t</code></td>
+<td>集合用 <code>FUNC_INDEX(coll, opFull.op, datatype, algorithm, protocol)</code> 编码。特殊单 rank 路径用 <code>1+datatype</code>，逐点用 <code>FUNC_INDEX_P2P=0</code></td>
+<td><code>ncclKernel</code> 用它选择实例化的设备函数。一次启动里遇到不同编号时可转到设备函数表</td>
 </tr>
 <tr class="even">
-<td><code>header.type: ncclWorkElemType</code></td>
-<td>Host 写入工作项类别</td>
-<td><code>ncclWorkTypeUnused</code> 表示空闲记录或结束工作项遍历，<code>ncclWorkTypeColl</code> 表示普通集合通信，<code>ncclWorkTypeP2p</code> 表示逐点工作项，<code>ncclWorkTypeRegColl</code> 表示扩展集合工作项</td>
+<td><code>type: ncclWorkElemType</code></td>
+<td>Host 写 <code>ncclWorkTypeColl</code>、<code>ncclWorkTypeRegColl</code> 或 <code>ncclWorkTypeP2p</code>。队列空闲时为 <code>ncclWorkTypeUnused</code></td>
+<td>GPU 用它判断工作记录应解释为哪种数组，兼用于队列槽复用。整个批次结束由 <code>isLast</code> 判断</td>
 </tr>
 <tr class="odd">
-<td><code>header.nWarps: unsigned:5</code></td>
-<td>集合任务取 <code>info-&gt;nThreads/WARP_SIZE</code>。逐点入口先设为 <code>NCCL_MAX_NTHREADS/WARP_SIZE</code>，用于准备线程块启动维度和记录内分组</td>
-<td>一个 warp 是 32 个线程。集合任务用它限制实际参加工作的 warp；逐点任务的每项实际 warp 数由 <code>ncclWorkElemP2p.nWarps</code> 指定</td>
+<td><code>nWarps: unsigned:5</code></td>
+<td>集合是 <code>info-&gt;nThreads/32</code>。逐点头部预置为最大线程块所需 warp 数，实际逐点组大小另写在 <code>ncclWorkElemP2p.nWarps</code></td>
+<td>集合 <code>RunWork</code> 用它限制有效 warp，进入算法乘回 32。逐点启动和分组分别读取两个字段</td>
 </tr>
 <tr class="even">
-<td><code>header.isLast: unsigned:1</code></td>
-<td><code>setupLaunch</code> 标记通道本批的末条记录，内联首项也有相应标记</td>
-<td>完成该记录后退出本次读取工作队列的循环</td>
-</tr>
-<tr class="odd">
-<td><code>regUsed: uint8_t</code></td>
-<td><code>enqueueSegOp</code> 在附加成功映射的注册缓冲地址时置位</td>
-<td>集合网络算法据此选择带直接缓冲访问的路径，Simple 原语裹入相应注册工作项</td>
-</tr>
-<tr class="even">
-<td><code>direct: uint8_t</code></td>
-<td><code>computeColl</code> 在 CollNet + Simple 中按每通道消息大小选择直接写或直接读</td>
-<td>和连接能力以及 <code>regUsed</code> 一起决定原语的直接访问方式。例如某些接收路径可以直接读取对端输入</td>
-</tr>
-<tr class="odd">
-<td><code>redOpArgIsPtr: uint8_t</code></td>
-<td><code>info-&gt;opFull.scalarArgIsPtr</code></td>
-<td>GPU 用 <code>ncclRedopPtrDeref</code> 判断是否需要先从指针取归约标量</td>
-</tr>
-<tr class="even">
-<td><code>sendbuff: const void*</code>、<code>recvbuff: void*</code></td>
-<td>从 <code>info</code> 复制</td>
-<td>通信原语读取用户输入和写入用户输出。指针随工作项传递，张量数据由 GPU 原语按计算出的下标读写</td>
-</tr>
-<tr class="odd">
-<td><code>count: size_t</code></td>
-<td>从参数检查后的 <code>info-&gt;count</code> 复制</td>
-<td><code>args-&gt;count</code> 决定循环边界。本例是 <code>float</code> 元素数，AllGather、Broadcast 的设备端以单字节元素解释</td>
-</tr>
-<tr class="even">
-<td><code>lastChunkSize: size_t</code></td>
-<td><code>computeColl</code> 按算法和协议写入，单位为设备类型的元素数</td>
-<td>Tree + Simple、Tree + LL128、CollNet + Simple 用作基准块长。部分 Ring 集合的 LL 路径用作尾块长。Ring AllReduce 的三种协议都在设备端自己算实际块长</td>
-</tr>
-<tr class="odd">
-<td><code>root: uint32_t</code></td>
-<td><code>info-&gt;root</code></td>
-<td>Broadcast 决定最先发出数据的 rank，Reduce 决定最后写结果的 rank。AllReduce 主要使用环的 <code>index</code> 和拓扑成员</td>
-</tr>
-<tr class="even">
-<td><code>bid: uint8_t</code></td>
-<td><code>ncclEnqueueCollKernel</code> 按本操作遍历的逻辑序号填写</td>
-<td>同一个实际通道可以在不同操作中拿到不同 <code>bid</code>。例中 <code>bid=1</code> 表示本操作的第二个地址分区</td>
-</tr>
-<tr class="odd">
-<td><code>nChannels: uint8_t</code></td>
-<td><code>info-&gt;nChannels</code></td>
-<td>本次操作的逻辑通道总数。Ring AllReduce 用它求整轮跨度和尾轮块长</td>
-</tr>
-<tr class="even">
-<td><code>redOpArg: uint64_t</code></td>
-<td><code>info-&gt;opFull.scalarArg</code></td>
-<td>存归约标量的位表示或指针，原语将实际归约参数交给归约运算</td>
-</tr>
-<tr class="odd">
-<td><code>pad: uint64_t</code></td>
-<td>结构体布局保留字段</td>
-<td>用于工作项布局。当前数据切分公式不读取该成员</td>
+<td><code>isLast: unsigned:1</code></td>
+<td><code>setupLaunch</code> 给该实际通道本批最后一条记录置位。内联的首项由 Host 在准备参数时设置</td>
+<td>GPU 执行完该条记录后根据它退出本批循环</td>
 </tr>
 </tbody>
 </table>
-</div><p><a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/devcomm.h#L635-L725">工作项定义</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L1501-L1657">Host 写入</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/common.h#L598-L628">GPU 取归约标量并分派</a></p>
+</div><div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
+<thead>
+<tr class="header">
+<th><code>ncclWorkElem</code> 成员</th>
+<th>赋值</th>
+<th>GPU 如何读</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>header: ncclWorkElemHeader</code></td>
+<td><code>computeColl</code> 与 Host 入队设置</td>
+<td>用上述四个字段描述设备工作项</td>
+</tr>
+<tr class="even">
+<td><code>regUsed: uint8_t</code></td>
+<td><code>enqueueSegOp</code> 成功附上注册缓冲的映射指针后置 1</td>
+<td>CollNet 和 Simple 原语通过它判断是否可用 <code>ncclWorkElemReg</code> 的对端用户地址</td>
+</tr>
+<tr class="odd">
+<td><code>direct: uint8_t</code></td>
+<td><code>computeColl</code> 在 CollNet + Simple 中按每通道字节量设置直接写或读标志，阈值为 1 MiB</td>
+<td>Simple 原语结合连接标志、方向和 <code>regUsed</code> 使用。它表达工作项请求的方向，连接的地址能力另由 <code>ncclConnInfo.direct</code> 提供</td>
+</tr>
+<tr class="even">
+<td><code>redOpArgIsPtr: uint8_t</code></td>
+<td>从 <code>info-&gt;opFull.scalarArgIsPtr</code> 复制</td>
+<td><code>ncclRedopPtrDeref</code> 用它决定是否先解引用 <code>redOpArg</code></td>
+</tr>
+<tr class="odd">
+<td><code>sendbuff: const void*</code></td>
+<td>复制 <code>info-&gt;sendbuff</code></td>
+<td>传给原语作应用输入基址，例如读 <code>sendbuff+offset</code> 对应的元素</td>
+</tr>
+<tr class="even">
+<td><code>recvbuff: void*</code></td>
+<td>复制 <code>info-&gt;recvbuff</code></td>
+<td>传给原语作应用输出基址，例如归约完成后写 <code>recvbuff+offset</code> 对应的元素</td>
+</tr>
+<tr class="odd">
+<td><code>count: size_t</code></td>
+<td>复制检查后的 <code>info-&gt;count</code></td>
+<td><code>runRing</code> 等取为局部 <code>size</code>。决定 <code>gridOffset&lt;size</code> 的循环边界，并用 <code>size-offset</code> 截尾</td>
+</tr>
+<tr class="even">
+<td><code>lastChunkSize: size_t</code></td>
+<td><code>computeColl</code> 在适用分支将字节候选值换算为设备类型元素数</td>
+<td>Tree Simple、Tree LL128、CollNet Simple 用它作基准块长。部分 Ring 集合的 LL 用它作尾块长。Ring AllReduce 三种协议都自己算 <code>realChunkSize</code></td>
+</tr>
+<tr class="odd">
+<td><code>root: uint32_t</code></td>
+<td>复制 <code>info-&gt;root</code></td>
+<td>Broadcast 选源头，Reduce 选最后写结果的一端</td>
+</tr>
+<tr class="even">
+<td><code>bid: uint8_t</code></td>
+<td><code>ncclEnqueueCollKernel</code> 为本次操作的每份通道工作项填逻辑序号</td>
+<td>Ring Simple 按 <code>bid*nranks+chunk</code> 定轮内位置。若实际通道 5 领到 <code>bid=1</code>，数据仍按逻辑通道 1 的地址公式取</td>
+</tr>
+<tr class="odd">
+<td><code>nChannels: uint8_t</code></td>
+<td>复制 <code>info-&gt;nChannels</code></td>
+<td>决定一轮分几份。例如两通道、四 rank 的 Ring AllReduce 一轮有八个地址块</td>
+</tr>
+<tr class="even">
+<td><code>redOpArg: uint64_t</code></td>
+<td>来自 <code>info-&gt;opFull.scalarArg</code></td>
+<td>需要时先解引用，再给设备原语提供归约标量</td>
+</tr>
+<tr class="odd">
+<td><code>pad: uint64_t</code></td>
+<td>为记录布局保留的空间</td>
+<td>配合固定记录尺寸，算法不从这里取数据范围</td>
+</tr>
+</tbody>
+</table>
+</div><p><a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/devcomm.h#L635-L725">工作项定义</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L1501-L1657">Host 写入</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L2999-L3069">通道与逻辑编号</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/common.h#L528-L630">设备分派和出队</a></p>
 <h3 id="23-工作记录队列与特殊工作项">2.3 工作记录、队列与特殊工作项</h3>
 <div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
 <thead>
 <tr class="header">
-<th>对象</th>
-<th>成员和工作</th>
+<th>对象及成员</th>
+<th>类型、来源</th>
+<th>消费方式</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td><code>ncclQueueElem</code></td>
-<td>Host 暂存项。<code>work</code> 装设备记录，<code>proxyOp</code> 装网络代理计划，<code>buffRegInfo</code> 装启用注册缓冲路径时的地址元数据</td>
+<td><code>ncclQueueInfo.comm</code></td>
+<td><code>ncclComm_t</code>，创建队列信息时关联本通信器</td>
+<td>Host 回调从这个句柄找到所属通道与代理状态</td>
 </tr>
 <tr class="even">
-<td><code>ncclQueueInfo</code></td>
-<td><code>comm</code> 为所属通信器，<code>elemList</code> 为待提交项列表，<code>maxChannels</code> 为本批启动覆盖的通道数，<code>ret</code> 为 Host 设置结果，<code>nRegBuffs</code> 跟踪注册缓冲数量</td>
+<td><code>ncclQueueInfo.maxChannels</code></td>
+<td><code>int</code>，准备 launch 时保存覆盖的实际通道上限</td>
+<td>Host 提交批次用它决定覆盖哪些通道。逐点有工作在实际通道 5 时，启动范围至少覆盖到通道 5</td>
 </tr>
 <tr class="odd">
-<td><code>ncclBuffRegInfo</code></td>
-<td><code>sendbuffsBase[]</code>、<code>recvbuffsBase[]</code> 记录映射基址，<code>sendbuffs[]</code>、<code>recvbuffs[]</code> 为加过原缓冲相对偏移后的可用地址，<code>nBuffs</code> 记录个数。下标按代码使用的本机 rank 索引</td>
+<td><code>ncclQueueInfo.ret</code></td>
+<td><code>ncclResult_t</code>，Host 设置回调写结果</td>
+<td>同步提交路径在回调后检查错误</td>
 </tr>
 <tr class="even">
-<td><code>ncclWork</code></td>
-<td>每条记录固定 <code>NCCL_WORK_SIZE = 512</code> 字节。联合体以 <code>header</code> 查看记录的首部，以 <code>elems[]</code>、<code>p2pElems[]</code> 或 <code>regElems[]</code> 解释内容，<code>pad[]</code> 保证记录容量。多条小操作可聚合到同一个记录</td>
+<td><code>ncclQueueInfo.nRegBuffs</code></td>
+<td><code>int</code>，准备注册集合项时累计已记录的映射数量</td>
+<td>图清理路径据此检查是否要归还注册映射</td>
 </tr>
 <tr class="odd">
-<td><code>ncclWorkElemP2p</code></td>
-<td>对应某实际通道上一条逐点发送或接收段。<code>buff</code>、<code>count</code>、<code>chunkSize</code> 决定段内寻址，<code>peer</code> 选择连接，<code>ngroups</code>、<code>warpStart</code>、<code>nWarps</code> 分配线程。第 8.2 节逐项跟踪这些字段的赋值和读取</td>
+<td><code>ncclQueueInfo.elemList</code></td>
+<td><code>ncclQueueElemList*</code>，可复用的 Host 暂存列表</td>
+<td><code>ncclSetupCollKernel</code> / <code>ncclSetupP2pKernel</code> 申请项，<code>ncclEnqueueHostSetup</code> 遍历入队</td>
 </tr>
 <tr class="even">
-<td><code>ncclWorkElemReg</code></td>
-<td><code>elem</code> 是原来的集合工作项。<code>dnInputs[]</code>、<code>dnOutputs[]</code>、<code>upOutputs[]</code> 分别保存相应下方邻居的输入或输出、上方邻居的输出映射地址。下标来自邻居表的位置，用于 CollNet 直接读写路径</td>
+<td><code>ncclQueueElem.work</code></td>
+<td><code>ncclWork</code>，Host 先填写工作参数</td>
+<td>入队函数取其中的设备项并拷贝到实际通道的工作队列</td>
+</tr>
+<tr class="odd">
+<td><code>ncclQueueElem.proxyOp</code></td>
+<td><code>ncclProxyOp</code>，与 <code>work</code> 同时准备</td>
+<td>根据实际通道和连接发布代理计划</td>
+</tr>
+<tr class="even">
+<td><code>ncclQueueElem.buffRegInfo</code></td>
+<td><code>ncclBuffRegInfo</code>，需要用户缓冲注册时填充</td>
+<td><code>enqueueSegOp</code> 取已映射的对端指针，生成 <code>ncclWorkElemReg</code></td>
+</tr>
+<tr class="odd">
+<td><code>ncclBuffRegInfo.sendbuffsBase[]</code></td>
+<td><code>void*[]</code>，对应本机 rank 的输入映射基址</td>
+<td>归还映射资源时使用原基址</td>
+</tr>
+<tr class="even">
+<td><code>ncclBuffRegInfo.recvbuffsBase[]</code></td>
+<td><code>void*[]</code>，对应本机 rank 的输出映射基址</td>
+<td>归还映射资源时使用原基址</td>
+</tr>
+<tr class="odd">
+<td><code>ncclBuffRegInfo.sendbuffs[]</code></td>
+<td><code>void*[]</code>，输入映射基址加应用缓冲相对原分配的偏移</td>
+<td>例如 <code>dnInputs[i]=sendbuffs[rankToLocalRank[collTree.down[i]]]</code></td>
+</tr>
+<tr class="even">
+<td><code>ncclBuffRegInfo.recvbuffs[]</code></td>
+<td><code>void*[]</code>，输出映射基址加应用缓冲偏移</td>
+<td>写给 <code>dnOutputs[i]</code> 或 <code>upOutputs[i]</code>，这一层下标是对应拓扑邻居位置</td>
+</tr>
+<tr class="odd">
+<td><code>ncclBuffRegInfo.nBuffs</code></td>
+<td><code>int</code>，成功记录的映射数量</td>
+<td><code>enqueueSegOp</code> 用于判断本项是否附带可用注册缓冲</td>
+</tr>
+<tr class="even">
+<td><code>ncclWork.header</code></td>
+<td><code>ncclWorkElemHeader</code>，与首项头部共用记录起点</td>
+<td>Host 与 GPU 在不解析整个数组前看类型、首项函数、是否批末</td>
+</tr>
+<tr class="odd">
+<td><code>ncclWork.elems[]</code></td>
+<td><code>ncclWorkElem[]</code>，普通集合工作项视图</td>
+<td>GPU 用 <code>RunWork</code> 读同条记录中的集合项</td>
+</tr>
+<tr class="even">
+<td><code>ncclWork.p2pElems[]</code></td>
+<td><code>ncclWorkElemP2p[]</code>，逐点视图</td>
+<td>设备读线程组对应的项，偶数槽接收、奇数槽发送</td>
+</tr>
+<tr class="odd">
+<td><code>ncclWork.regElems[]</code></td>
+<td><code>ncclWorkElemReg[]</code>，带映射指针的集合视图</td>
+<td><code>ncclWorkElemReg.elem</code> 是常规集合项，扩展部分用于直接访问</td>
+</tr>
+<tr class="even">
+<td><code>ncclWork.pad[]</code></td>
+<td><code>char[NCCL_WORK_SIZE]</code>，与上述视图共用存储</td>
+<td>保证一条记录固定 512 字节</td>
 </tr>
 </tbody>
 </table>
-</div><p><a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/devcomm.h#L737-L862">三类设备记录</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/enqueue.h#L110-L193">Host 暂存结构</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L2636-L2757">逐点分组和注册地址入队</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/sendrecv.h#L238-L289">逐点 GPU 读取</a></p>
-<h3 id="24-通道拓扑和对端连接">2.4 通道、拓扑和对端连接</h3>
+</div><div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
+<thead>
+<tr class="header">
+<th><code>ncclWorkElemP2p</code> 成员</th>
+<th>谁填入</th>
+<th>谁读取</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>header: ncclWorkElemHeader</code></td>
+<td><code>computeP2pWorkElem</code> 写 <code>type=ncclWorkTypeP2p</code>、<code>funcIndex=0</code> 与头部 warp 数</td>
+<td>设备选择逐点分派，Host 由头部预算组织一条记录</td>
+</tr>
+<tr class="even">
+<td><code>peer: int32_t</code></td>
+<td>从分段后 <code>info.root</code> 复制对端 rank。空项由入队时置 -1</td>
+<td>GPU 查 <code>devPeers[peer]</code>，本 rank 在配对情况下走本地复制</td>
+</tr>
+<tr class="odd">
+<td><code>buff: void*</code></td>
+<td>从分段后 <code>info.recvbuff</code> 复制该通道段的用户起点</td>
+<td><code>runSend</code> 作源基址，<code>runRecv</code> 作目的基址</td>
+</tr>
+<tr class="even">
+<td><code>count: size_t</code></td>
+<td>从分段后 <code>info.count</code> 复制该段字节数</td>
+<td><code>runSend</code> / <code>runRecv</code> 循环到此边界</td>
+</tr>
+<tr class="odd">
+<td><code>chunkSize: int</code></td>
+<td><code>computeP2pWorkElem</code> 从已计算的 <code>info.chunkSize</code> 复制</td>
+<td>给设备每次原语设长度上限，尾片以剩余字节为准</td>
+</tr>
+<tr class="even">
+<td><code>ngroups: uint8_t</code></td>
+<td><code>enqueueSegOp</code> 把已占槽范围向上圆整到 2 的幂</td>
+<td>GPU 根据本记录组数和当前 warp 算组号，再取 <code>p2pElems[group]</code></td>
+</tr>
+<tr class="odd">
+<td><code>warpStart: uint8_t</code></td>
+<td><code>enqueueSegOp</code> 写本项起始的 warp 编号</td>
+<td>设备从块内 <code>tid</code> 减去 <code>warpStart×32</code>，得到本组局部索引</td>
+</tr>
+<tr class="even">
+<td><code>nWarps: uint8_t</code></td>
+<td><code>enqueueSegOp</code> 写这项实际分配的 warp 个数，发送组可多给一个</td>
+<td>GPU 乘 32 控制该项参与的线程数</td>
+</tr>
+<tr class="odd">
+<td><code>subType: ncclWorkElemSubType</code></td>
+<td>由 <code>info.coll</code> 分成 Send、Recv</td>
+<td><code>getSegment</code> 把同方向工作项放对应奇偶槽，设备按槽位派发</td>
+</tr>
+</tbody>
+</table>
+</div><div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
+<thead>
+<tr class="header">
+<th><code>ncclWorkElemReg</code> 成员</th>
+<th>来源和读取</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>elem: ncclWorkElem</code></td>
+<td>普通集合项拷贝到扩展记录开头，保留用户地址、逻辑通道、归约参数等</td>
+</tr>
+<tr class="even">
+<td><code>dnInputs[]: void*[]</code></td>
+<td><code>enqueueSegOp</code> 按 <code>collTree.down[i]</code> 查本地 rank，再取其注册输入地址。直接拉取下方邻居输入时由 Simple 原语消费</td>
+</tr>
+<tr class="odd">
+<td><code>dnOutputs[]: void*[]</code></td>
+<td>同一 <code>down[i]</code> 对应的注册输出地址，发往下方邻居且走直接写时使用</td>
+</tr>
+<tr class="even">
+<td><code>upOutputs[]: void*[]</code></td>
+<td>按 <code>collTree.up[i]</code> 找上方邻居的注册输出地址，直接收集时可读取</td>
+</tr>
+</tbody>
+</table>
+</div><p><a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/enqueue.h#L110-L248">Host 暂存结构和生命周期</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/devcomm.h#L737-L862">设备工作项布局</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L2541-L2551">GPU 工作项的构造</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L2475-L2510">段选择和映射地址入队</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L2636-L2746">线程组与对端地址</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L1490-L1602">直接路径读取映射指针</a></p>
+<p><a name="field-channel"></a></p>
+<p><a name="24-%E9%80%9A%E9%81%93%E6%8B%93%E6%89%91%E5%92%8C%E5%AF%B9%E7%AB%AF%E8%BF%9E%E6%8E%A5"></a></p>
+<h3 id="24-通信器通道拓扑和对端连接">2.4 通信器、通道、拓扑和对端连接</h3>
+<p><strong>实际通道 3 的 Ring 后继若是 rank 2</strong>，Host 访问 <code>comm-&gt;channels[3].peers[2].send[0]</code>。GPU 的线程块 3 先加载通道，再访问 <code>ncclShmem.channel.devPeers[2].send[0].conn</code>。这里 3 选通道，2 选对端，<code>send</code> 选方向，0 选连接索引。该通道此次如果领到逻辑 <code>bid=1</code>，用户地址按逻辑通道 1 排。</p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
 <thead>
 <tr class="header">
-<th>结构体</th>
-<th>成员和作用</th>
+<th><code>ncclComm</code> 中和本章数据路径直接相连的字段</th>
+<th>赋值或下标</th>
+<th>如何使用</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td><code>ncclComm</code></td>
-<td>Host 上的通信器。<code>nRanks</code>、<code>nNodes</code> 表示参与 rank 数和节点数。<code>channels[]</code> 是实际通道数组，<code>nChannels</code> 是集合通信可用通道数。<code>buffSizes[]</code> 按协议索引保存缓冲容量。<code>p2pnChannels</code>、<code>p2pnChannelsPerPeer</code>、<code>p2pChannels[]</code> 供逐点操作布置通道。<code>enqueueInfo</code>、<code>myParams</code>、<code>args</code> 分别关联 Host 待提交项、内核启动参数和候选内联首项。<code>collOpCount</code> 用于集合代理的操作编号</td>
+<td><code>rank: int</code></td>
+<td>初始化传入本通信器 rank，例如 2</td>
+<td>查自己的拓扑位置，判断逐点通信是否发给自己</td>
 </tr>
 <tr class="even">
-<td><code>ncclDevComm</code> 和 <code>ncclDevCommAndChannels</code></td>
-<td>设备读取的通信器含 <code>rank</code>、<code>nRanks</code>、<code>buffSizes[]</code>、<code>abortFlag</code>、<code>channels</code>。外层把 <code>comm</code> 和 <code>channels[MAXCHANNELS]</code> 排在相邻的设备内存里。<code>devCommSetup</code> 准备这份对象和 GPU 通道需要的映射</td>
+<td><code>nRanks: int</code></td>
+<td>初始化指定参与者总数</td>
+<td>用来给 <code>peers/devPeers</code> 分配空间、计算 Ring 每轮块数和分派单 rank 路径</td>
 </tr>
 <tr class="odd">
-<td><code>ncclChannel</code></td>
-<td><code>id</code> 是实际通道号，<code>ring</code>、<code>tree</code>、<code>collTree</code> 是本通道的三套算法邻接信息。<code>peers</code> 是 Host 侧按 rank 查找的连接数组，<code>devPeers</code> 是 GPU 侧镜像。<code>workFifo</code> 是 Host 工作记录环，<code>workCount</code> 是本批在此通道的记录数，<code>totalSize</code> 是 Host 做聚合负载估算的字节数。<code>workFifoTail</code> 是 Host 写位置计数，<code>index</code> 是 GPU 的下一读取槽。<code>workFifoDev</code> 是 GPU 读地址，<code>workFifoGdr</code> 与 <code>gdrMemDesc</code> 用于可选的 GDRCopy 工作队列路径。结构体的 <code>data[]</code> 让对象维持固定布局</td>
+<td><code>node: int</code></td>
+<td>拓扑规整时得到本节点编号</td>
+<td>逐点用所在节点与对端节点的距离计算实际通道基号</td>
 </tr>
 <tr class="even">
-<td><code>ncclRing</code></td>
-<td><code>prev</code> 是收数据的前驱 rank，<code>next</code> 是发数据的后继 rank，<code>index</code> 是本 rank 在环中的位置。<code>userRanks[]</code>、<code>devUserRanks[]</code> 是 Host、GPU 使用的环顺序映射，数组从本 rank 起排，<code>devUserRanks[1]</code> 是后继。环上位置和通信器 rank 编号可不同</td>
+<td><code>nNodes: int</code></td>
+<td>通信器节点总数</td>
+<td>Tree LL128 以它估算块长选择门槛，逐点调度用它做节点环绕</td>
 </tr>
 <tr class="odd">
-<td><code>ncclTree</code></td>
-<td><code>depth</code> 影响 Host 的树块长调优。<code>up</code> 是父 rank，根处为 -1。<code>down[]</code> 保存孩子 rank，末尾无效位置用 -1 表示</td>
+<td><code>localRank: int</code></td>
+<td>当前 rank 在本机 rank 表的位置</td>
+<td>索引本机队列和代理池，逐点遍历本地位置</td>
 </tr>
 <tr class="even">
-<td><code>ncclDirect</code></td>
-<td>在 <code>channel.collTree</code> 中保存机内外集合网络关系。<code>depth</code> 参与 Host 块长选择，<code>nHeads</code> 是该通道每节点的 head 数，<code>headRank</code> 是本 rank 的 head 序号，非 head 的场景按拓扑初始化值处理。<code>up[]</code>、<code>down[]</code> 是本机 head 或其下挂 rank 的列表，<code>shift</code> 调整机内遍历次序，<code>out</code> 是 head 面向集合网络的虚拟对端</td>
+<td><code>localRanks: int</code></td>
+<td>本节点参与 rank 数</td>
+<td>给本地进程关联的代理和节点 rank 映射分配容量</td>
 </tr>
 <tr class="odd">
-<td><code>ncclPeer</code></td>
-<td>某一个对端的两组方向连接。<code>send[]</code>、<code>recv[]</code> 分别是向它发、从它收。 <code>NCCL_MAX_CONNS = 2</code>，内层下标是连接索引。Ring、Tree 用 0，逐点 Send/Recv 用 1，CollNet 虚拟对端的发送用 1、接收用 0</td>
+<td><code>maxLocalRanks: int</code></td>
+<td>各节点本地 rank 数的上界</td>
+<td><code>ncclChannelComputeBase</code> 在节点内对齐发送、接收选通道时的位置差</td>
 </tr>
 <tr class="even">
-<td><code>ncclConnector</code></td>
-<td><code>connected</code> 表示连接是否建立，<code>proxyConn</code> 定位代理，<code>transportComm</code> 是该方向的传输函数表，<code>transportResources</code> 保存该 connector 的传输相关资源，<code>conn</code> 是 GPU 通信用的 <code>ncclConnInfo</code>，<code>comm</code> 指回 Host 通信器</td>
+<td><code>rankToNode: int*</code></td>
+<td>数组下标是通信器 rank，值是节点编号</td>
+<td><code>ncclChannelComputeBase</code> 查 <code>rankToNode[peer]</code></td>
+</tr>
+<tr class="odd">
+<td><code>rankToLocalRank: int*</code></td>
+<td>数组下标是通信器 rank，值为该 rank 在所在节点内的序号</td>
+<td>逐点通道映射和 CollNet 注册缓冲索引使用</td>
+</tr>
+<tr class="even">
+<td><code>localRankToRank: int*</code></td>
+<td>下标是本机位置，值是通信器 rank</td>
+<td>找实际同机 rank 的地址信息与代理</td>
+</tr>
+<tr class="odd">
+<td><code>nodeRanks: ncclNodeRanks*</code></td>
+<td>下标是节点，项内 <code>localRanks</code> 是该节点有效本地 rank 数，<code>localRankToRank[j]</code> 给出第 <code>j</code> 个通信器 rank</td>
+<td><code>ncclGroupEnd</code> 校验候选本地位置后转换成 <code>sendPeer</code> / <code>recvPeer</code></td>
+</tr>
+<tr class="even">
+<td><code>channels[MAXCHANNELS]: ncclChannel[]</code></td>
+<td>实际通道数组，初始化和拓扑连接写入各项</td>
+<td><code>channels[channelId]</code> 让 Host 找队列、拓扑与连接</td>
+</tr>
+<tr class="odd">
+<td><code>nChannels: int</code></td>
+<td>通信器集合可用通道数</td>
+<td>供 <code>getAlgoInfo</code> 及实际通道轮转。本操作的逻辑通道数由 <code>ncclInfo.nChannels</code> 给出</td>
+</tr>
+<tr class="even">
+<td><code>p2pnChannels: int</code></td>
+<td><code>ncclTopoComputeP2pChannels</code> 求逐点实际通道总数</td>
+<td>逐点 <code>channelId</code> 对它取模，设备初始化也据它考虑要复制的通道范围</td>
+</tr>
+<tr class="odd">
+<td><code>p2pnChannelsPerPeer: int</code></td>
+<td>初始化计划的单对端候选通道数</td>
+<td>逐点的段号对该值取模得到 <code>channelInc</code></td>
+</tr>
+<tr class="even">
+<td><code>p2pChannels[MAXCHANNELS]: int[]</code></td>
+<td>初始化构造的偏移表，下标为 <code>channelInc</code></td>
+<td><code>ncclChannelComputeFromBase</code> 把表值加到通道基号</td>
+</tr>
+<tr class="odd">
+<td><code>buffSizes[NCCL_NUM_PROTOCOLS]: int[]</code></td>
+<td><code>computeBuffSizes</code> 按协议下标设置总字节数，同时写到 <code>hostDevComm.buffSizes[]</code></td>
+<td>Host 定候选块和代理步数，GPU 用复制后的同一容量计算协议槽。<code>buffSizes[SIMPLE]=4194304</code> 时八槽各 524,288 字节</td>
+</tr>
+<tr class="even">
+<td><code>threadThresholds[][]: ssize_t[][]</code></td>
+<td>调优保存按算法、协议区别的线程门槛</td>
+<td><code>getAlgoInfo</code> 比较消息字节数与通道、线程、门槛的乘积，以缩减通道或线程</td>
+</tr>
+<tr class="odd">
+<td><code>maxThreads[][]: int[][]</code></td>
+<td>调优保存每算法、协议的线程预算</td>
+<td><code>getAlgoInfo</code> 取作 <code>nt</code> 初值</td>
+</tr>
+<tr class="even">
+<td><code>bandwidths[][][]: float[][][]</code></td>
+<td>调优填通信函数、算法、协议对应的估算带宽，单位 GB/s</td>
+<td>估时并判断该组合是否有可用带宽</td>
+</tr>
+<tr class="odd">
+<td><code>latencies[][][]: float[][][]</code></td>
+<td>同样三个下标对应的估算延迟，单位微秒</td>
+<td>估时与带宽一起用于选组合</td>
+</tr>
+<tr class="even">
+<td><code>peerInfo: ncclPeerInfo*</code></td>
+<td>初始化收集各 rank 的端点资料，下标是通信器 rank</td>
+<td>连接建立时用本端与对端的进程、设备、拓扑资料判断传输能力</td>
+</tr>
+<tr class="odd">
+<td><code>topo: ncclTopoSystem*</code></td>
+<td>初始化构造硬件拓扑</td>
+<td>选通道、网络设备、GPU 对等路径及直接访问能力</td>
+</tr>
+<tr class="even">
+<td><code>connect: int</code></td>
+<td>逐点保存阶段有尚未建立的连接就置位</td>
+<td>成组调度先预连接，然后清标志</td>
+</tr>
+<tr class="odd">
+<td><code>connectSend: uint32_t*</code></td>
+<td>每个对端的发送通道位图，位 <code>c</code> 表示实际通道 <code>c</code> 待连接</td>
+<td><code>ncclTransportP2pSetup</code> 按位建立发送 connector</td>
+</tr>
+<tr class="even">
+<td><code>connectRecv: uint32_t*</code></td>
+<td>每个对端的接收通道位图</td>
+<td>同样按位建立接收 connector</td>
+</tr>
+<tr class="odd">
+<td><code>p2pSends: ncclP2Plist**</code></td>
+<td>下标是发送对端 rank，链表元素是原始应用消息的 <code>buff/nbytes</code></td>
+<td><code>ncclGroupEnd</code> 逐条取出再切通道段</td>
+</tr>
+<tr class="even">
+<td><code>p2pRecvs: ncclP2Plist**</code></td>
+<td>下标是接收对端 rank</td>
+<td>同样取接收调用，按本端输出起点切段</td>
+</tr>
+<tr class="odd">
+<td><code>p2pSendCount: int</code></td>
+<td><code>ncclSaveP2p</code> 累计待调度发送条数</td>
+<td><code>ncclGroupEnd</code> 每取一条减少，控制是否继续安排</td>
+</tr>
+<tr class="even">
+<td><code>p2pRecvCount: int</code></td>
+<td>累计待调度接收条数</td>
+<td>与发送计数一起驱动逐点调度</td>
+</tr>
+<tr class="odd">
+<td><code>asyncOps: ncclInfo*</code></td>
+<td>成组时暂存集合调用参数</td>
+<td><code>ncclSetupAsyncKernels</code> 将各项串成启动和队列计划</td>
+</tr>
+<tr class="even">
+<td><code>asyncOpCount: int</code></td>
+<td>Host 保存的待处理集合调用数</td>
+<td>控制聚合规划的遍历范围</td>
+</tr>
+<tr class="odd">
+<td><code>asyncTotalSize: size_t</code></td>
+<td>聚合时累计的操作字节规模</td>
+<td>用于估算每通道的负载和聚合策略</td>
+</tr>
+<tr class="even">
+<td><code>channelSize: ssize_t</code></td>
+<td>聚合规划保存的目标通道负载量，字节</td>
+<td>为各操作决定分配多少通道提供参考</td>
+</tr>
+<tr class="odd">
+<td><code>lastChannel: int</code></td>
+<td>普通轮转分配推进的实际通道游标</td>
+<td><code>getNextChannel</code> 用它对 <code>nChannels</code> 取模</td>
+</tr>
+<tr class="even">
+<td><code>asyncAllocMode</code></td>
+<td>通道聚合分配模式枚举</td>
+<td>聚合时选择轮转或按较短队列分配</td>
+</tr>
+<tr class="odd">
+<td><code>enqueueInfo: ncclQueueInfo*</code></td>
+<td>Host 当前提交队列信息</td>
+<td><code>ncclEnqueueHostSetup</code> 取得待提交项并转换为通道记录</td>
+</tr>
+<tr class="even">
+<td><code>myParams: cudaLaunchParams*</code></td>
+<td>本 rank 的内核启动参数。Host 准备函数写 <code>func</code>、<code>gridDim</code>、<code>blockDim</code> 和执行流</td>
+<td><code>ncclLaunchKernel</code> 取来启动 GPU 内核。<code>gridDim.x</code> 覆盖最高使用通道，<code>blockDim.x</code> 为该次启动的线程块大小</td>
+</tr>
+<tr class="odd">
+<td><code>userStream: cudaStream_t</code></td>
+<td><code>checkSetStream</code> 保存用户流</td>
+<td>发布内核或在内部流与用户流之间安排事件</td>
+</tr>
+<tr class="even">
+<td><code>userStreamSet: bool</code></td>
+<td>记录本组是否已设定用户流，启动重置时清除</td>
+<td><code>checkSetStream</code> 决定首项写入还是检查后续流一致</td>
+</tr>
+<tr class="odd">
+<td><code>usingCudaGraph: int</code></td>
+<td>捕获检测阶段记录图模式状态</td>
+<td>决定由立即 Host 设置还是由图的 Host 节点执行，以及注册路径是否可用</td>
+</tr>
+<tr class="even">
+<td><code>args: ncclWorkElem</code></td>
+<td>Host 提交准备时可放入通道 0 的候选内联首项</td>
+<td>作为 GPU 内核的 <code>first</code> 参数，内联有效时 GPU 跳过相应队列加载</td>
+</tr>
+<tr class="odd">
+<td><code>argsptrs[2]: void*[]</code></td>
+<td>内核参数值的两个地址，关联设备通信器指针和内联工作项</td>
+<td>CUDA 启动时从它们取得参数</td>
+</tr>
+<tr class="even">
+<td><code>devComm: ncclDevComm*</code></td>
+<td><code>devCommSetup</code> 分配后指向设备通信器</td>
+<td>作为内核参数传进 GPU</td>
+</tr>
+<tr class="odd">
+<td><code>hostDevComm: ncclDevComm</code></td>
+<td>Host 填设备需要的 rank、缓冲与设备通道地址</td>
+<td><code>devCommSetup</code> 把它整体复制到 <code>devComm</code></td>
+</tr>
+<tr class="even">
+<td><code>abortFlag: volatile uint32_t*</code></td>
+<td>初始化准备 CPU/GPU 可访问的中止标记</td>
+<td>GPU 等待通信或读工作项时可检查中止</td>
+</tr>
+<tr class="odd">
+<td><code>collOpCount: uint64_t</code></td>
+<td>每次集合工作入队时使用并推进的编号</td>
+<td>写给这次各实际通道的 <code>proxyOp.opCount</code>。逐点代理从通道队列位置编号</td>
+</tr>
+<tr class="even">
+<td><code>opCount: uint64_t</code></td>
+<td>提交阶段计数，<code>ncclProxyStart</code> 等路径使用</td>
+<td>调试和提交顺序可读，集合代理分组取专门的 <code>collOpCount</code></td>
+</tr>
+<tr class="odd">
+<td><code>collNetSupport: int</code></td>
+<td>初始化判断是否支持集合网络</td>
+<td>Host 决定是否考虑 CollNet 算法</td>
+</tr>
+<tr class="even">
+<td><code>intraHighestTransportType: int</code></td>
+<td>初始化得到本机所用的最高传输类型编号</td>
+<td>CUDA 图下注册用户缓冲时用于检查本机连接条件</td>
+</tr>
+<tr class="odd">
+<td><code>proxyState: ncclProxyState</code></td>
+<td>本地代理连接、服务与数据推进状态</td>
+<td><code>ncclProxyStart</code> 和连接初始化经它发布任务或找共享资源，成员见第 3 节</td>
 </tr>
 </tbody>
 </table>
-</div><p>例如实际通道 3 的 Ring 后继是 rank 2，CPU 从 <code>comm-&gt;channels[3].peers[2].send[0]</code> 找这一条发送连接，GPU 从共享内存中的通道副本取 <code>ncclShmem.channel.devPeers[2].send[0].conn</code>。其中 <strong>3</strong> 选通道，<strong>2</strong> 选对端，<strong>0</strong> 选连接索引。用户数组切分仍由该工作项的 <code>args-&gt;bid</code> 决定。<a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/devcomm.h#L314-L564">拓扑及连接定义</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/devcomm.h#L880-L1018">通道和设备通信器</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/init.cc#L633-L663">设备初始化</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L1109-L1163">连接索引</a></p>
-<h3 id="25-gpu-连接协议握手和共享内存">2.5 GPU 连接、协议握手和共享内存</h3>
+</div><p><a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/comm.h#L262-L653">通信器字段</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/init.cc#L518-L536">设备通信器初始化</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/init.cc#L633-L663">复制设备通道</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/init.cc#L1111-L1148">协议缓冲大小</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L1909-L2260">聚合与工作项生成</a></p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
+<thead>
+<tr class="header">
+<th><code>ncclChannel</code> 成员</th>
+<th>谁准备、值是什么</th>
+<th>后续用途</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>ring: ncclRing</code></td>
+<td>Ring 拓扑建立并在初始化整理</td>
+<td><code>runRing</code> 读取环内次序与前后邻居</td>
+</tr>
+<tr class="even">
+<td><code>tree: ncclTree</code></td>
+<td>树拓扑建立时填父、子和深度</td>
+<td>Tree 设备算法找归约和分发边，Host 参考深度定块</td>
+</tr>
+<tr class="odd">
+<td><code>collTree: ncclDirect</code></td>
+<td>CollNet 拓扑填写 head 与机内外邻居</td>
+<td>CollNet 算法在每通道内继续按 <code>headRank</code> 排地址</td>
+</tr>
+<tr class="even">
+<td><code>id: int</code></td>
+<td><code>initChannel</code> 填实际下标，初始未初始化态为 -1</td>
+<td>Host 定位、诊断该通道</td>
+</tr>
+<tr class="odd">
+<td><code>peers: ncclPeer*</code></td>
+<td><code>initChannel</code> 在 Host 分配 <code>nRanks+1</code> 项</td>
+<td><code>peers[rank]</code> 给出该对端两个方向的 connector。额外下标 <code>nRanks</code> 供 CollNet 虚拟网络端点</td>
+</tr>
+<tr class="even">
+<td><code>devPeers: ncclPeer*</code></td>
+<td>同数目的设备数组；每条连接就绪后按方向和索引复制 connector</td>
+<td><code>Primitives</code> 用 <code>devPeers[peer].recv[connIndex]</code> 或 <code>send[connIndex]</code> 读设备可用地址</td>
+</tr>
+<tr class="odd">
+<td><code>workFifo: ncclWork*</code></td>
+<td><code>initChannel</code> 分配 Host 工作环</td>
+<td>Host 用 <code>workFifoTail%NCCL_MAX_OPS</code> 定写槽；GPU 读走记录后可清对应 Host 槽的类型</td>
+</tr>
+<tr class="even">
+<td><code>workCount: int</code></td>
+<td>为当前待启动批次入队时累计记录数，启动后重置</td>
+<td>判定是否可在上一条记录聚合、该通道是否需要占位记录</td>
+</tr>
+<tr class="odd">
+<td><code>totalSize: size_t</code></td>
+<td>集合入队时加估算的通道字节量，启动后重置</td>
+<td>聚合分配找负载较短的实际通道</td>
+</tr>
+<tr class="even">
+<td><code>workFifoTail: uint64_t</code></td>
+<td>Host 产生记录时推进的写位置计数</td>
+<td>取模选槽，逐点路径取 <code>workFifoTail-1</code> 关联代理操作编号</td>
+</tr>
+<tr class="odd">
+<td><code>index: uint16_t</code></td>
+<td>GPU 保留的下一条记录槽号</td>
+<td>下一次从 <code>workFifoDev[index]</code> 读，受 <code>NCCL_MAX_OPS</code> 循环约束</td>
+</tr>
+<tr class="even">
+<td><code>workFifoGdr: ncclWork*</code></td>
+<td>启用 GDRCopy 工作队列时的 Host 映射地址</td>
+<td><code>setupLaunch</code> 通过 <code>gdrMemDesc</code> 从 Host 记录复制到设备可见队列</td>
+</tr>
+<tr class="odd">
+<td><code>workFifoDev: ncclWork*</code></td>
+<td>GPU 读工作记录的地址。普通路径与 Host 工作环共享视图</td>
+<td><code>ncclKernel</code> 从这里加载下一条设备工作记录</td>
+</tr>
+<tr class="even">
+<td><code>gdrMemDesc: void*</code></td>
+<td>GDRCopy 队列分配返回的映射描述符</td>
+<td>用于队列拷贝及释放资源</td>
+</tr>
+<tr class="odd">
+<td><code>data[0x80]: int[]</code></td>
+<td>联合体尺寸占位</td>
+<td>维持通道对象固定的结构布局</td>
+</tr>
+</tbody>
+</table>
+</div><div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
+<thead>
+<tr class="header">
+<th><code>cudaLaunchParams</code> 成员</th>
+<th>Host 来源与启动用途</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>func: void*</code></td>
+<td>准备批次从 <code>ncclKerns[]</code> 选入口，同批其他工作项可由设备按 <code>funcIndex</code> 转派</td>
+</tr>
+<tr class="even">
+<td><code>gridDim: dim3</code></td>
+<td><code>.x</code> 覆盖需要处理的实际通道范围，GPU 用 <code>blockIdx.x</code> 取通道</td>
+</tr>
+<tr class="odd">
+<td><code>blockDim: dim3</code></td>
+<td><code>.x</code> 由该批最大线程需求决定，单项有效线程数再由工作项控制</td>
+</tr>
+<tr class="even">
+<td><code>args: void**</code></td>
+<td>指向参数地址数组，CUDA 启动取设备通信器指针与内联首项</td>
+</tr>
+<tr class="odd">
+<td><code>sharedMem: size_t</code></td>
+<td>启动传递的动态共享内存字节数</td>
+</tr>
+<tr class="even">
+<td><code>stream: cudaStream_t</code></td>
+<td>按本批用户流或内部执行流安排，用来提交内核</td>
+</tr>
+</tbody>
+</table>
+</div><p><a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/comm.h#L23-L48">启动参数结构</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L1928-L1958">计算批次启动参数</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L814-L837">GPU 启动</a></p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
+<thead>
+<tr class="header">
+<th>设备对象字段</th>
+<th>赋值和用途</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>ncclDevComm.rank: int</code></td>
+<td>初始化从本 rank 编号复制，设备用于判断对端是否自己或本 rank 的拓扑角色</td>
+</tr>
+<tr class="even">
+<td><code>ncclDevComm.nRanks: int</code></td>
+<td>初始化复制参与者总数，Ring 公式由此得到 <code>nranks</code></td>
+</tr>
+<tr class="odd">
+<td><code>ncclDevComm.buffSizes[]: int[]</code></td>
+<td>Host 按协议复制总字节容量，<code>Proto::calcBytePerStep</code> 读取</td>
+</tr>
+<tr class="even">
+<td><code>ncclDevComm.abortFlag: volatile uint32_t*</code></td>
+<td>Host 复制中止状态地址，GPU 等待路径据此检查退出</td>
+</tr>
+<tr class="odd">
+<td><code>ncclDevComm.channels: ncclChannel*</code></td>
+<td>指向设备分配中的通道数组</td>
+</tr>
+<tr class="even">
+<td><code>ncclDevCommAndChannels.comm: ncclDevComm</code></td>
+<td>设备分配起点处的通信器正文，内核参数指向它</td>
+</tr>
+<tr class="odd">
+<td><code>ncclDevCommAndChannels.channels[MAXCHANNELS]: ncclChannel[]</code></td>
+<td>同一分配内紧随通信器的实际通道数组，<code>blockIdx.x</code> 选其中一项并载入共享内存</td>
+</tr>
+</tbody>
+</table>
+</div><p><a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/channel.cc#L66-L111">通道分配</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/devcomm.h#L880-L1018">通道与设备通信器定义</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport.cc#L501-L533">连接镜像</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L364-L392">准备队列</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L456-L558">同步可选队列镜像</a></p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
+<thead>
+<tr class="header">
+<th>拓扑成员</th>
+<th>赋值来源、索引与消费</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>ncclRing.prev: int</code></td>
+<td>拓扑构造本通道的前驱 rank，Ring 设备原语从这个对端接收，Host 在同一前驱边上保存接收代理任务</td>
+</tr>
+<tr class="even">
+<td><code>ncclRing.next: int</code></td>
+<td>拓扑构造后继 rank，发送原语和发送代理从这个编号找对端</td>
+</tr>
+<tr class="odd">
+<td><code>ncclRing.userRanks: int*</code></td>
+<td><code>setupChannel</code> 将环旋转为从本 rank 开始的 Host rank 表。例如环顺序 0→2→1→3，本 rank 为 2 时表为 <code>[2,1,3,0]</code></td>
+</tr>
+<tr class="even">
+<td><code>ncclRing.devUserRanks: int*</code></td>
+<td>设备初始化复制同一环序表。AllGather 与 ReduceScatter 可按表下标取得本次应访问的用户 rank 段</td>
+</tr>
+<tr class="odd">
+<td><code>ncclRing.index: int</code></td>
+<td><code>setupChannel</code> 计算本 rank 相对于 rank 0 的环上序号。上例 rank 2 对应 1，Ring AllReduce 用它选本轮的起发块与归约终块</td>
+</tr>
+<tr class="even">
+<td><code>ncclTree.depth: int</code></td>
+<td>树拓扑计算的深度估计，Host 在 Tree Simple 缩块时用它乘门槛系数</td>
+</tr>
+<tr class="odd">
+<td><code>ncclTree.up: int</code></td>
+<td>父 rank，-1 是根。<code>runTreeSplit</code> 把它作为上行发送或下行接收连接的对端</td>
+</tr>
+<tr class="even">
+<td><code>ncclTree.down[]: int[NCCL_MAX_TREE_ARITY]</code></td>
+<td>子 rank 列表，-1 终止。下标是本 rank 的子邻居位置</td>
+</tr>
+<tr class="odd">
+<td><code>ncclDirect.depth: int</code></td>
+<td>CollNet 布置完成后据机内是否有上下邻居取 1 或 2，参与 Host 缩块门槛</td>
+</tr>
+<tr class="even">
+<td><code>ncclDirect.out: int</code></td>
+<td>head 的集合网络虚拟对端填 <code>nRanks</code>，普通叶端可为 -1。Proxy 通过这个索引找到插件边</td>
+</tr>
+<tr class="odd">
+<td><code>ncclDirect.nHeads: int</code></td>
+<td>拓扑选定的每节点 head 数</td>
+</tr>
+<tr class="even">
+<td><code>ncclDirect.headRank: int</code></td>
+<td>若此 rank 是 head，记录它的序号；未分配初始为 -1。例中 head 1 处理本通道范围内的第 2 块</td>
+</tr>
+<tr class="odd">
+<td><code>ncclDirect.shift: int</code></td>
+<td>拓扑按节点内位置计算的邻居轮转量。用于机内 scatter/gather 错开访问次序</td>
+</tr>
+<tr class="even">
+<td><code>ncclDirect.up[]: int[NCCL_MAX_DIRECT_ARITY]</code></td>
+<td>本机的上方 head 邻居，数组下标对应拓扑位置，可用于 <code>upOutputs[]</code> 等扩展地址索引</td>
+</tr>
+<tr class="odd">
+<td><code>ncclDirect.down[]: int[NCCL_MAX_DIRECT_ARITY]</code></td>
+<td>本 head 下方的机内 rank，作为机内原语的接收或发送集合；注册缓冲中同位置对应 <code>dnInputs[]</code>、<code>dnOutputs[]</code></td>
+</tr>
+</tbody>
+</table>
+</div><p><code>nHeads</code> 也进入 <code>loopSize=nChannels*nHeads*chunkSize</code>。以第 7 节的 2 个 head、每块 32,768 元素为例，head 0 起点是该通道的块组基址，head 1 再加 32,768 个元素。<a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/devcomm.h#L441-L539">拓扑字段定义</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/init.cc#L803-L837">环序装入</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/graph/connect.cc#L512-L598">树连接</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/graph/connect.cc#L683-L771">CollNet 拓扑</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_reduce.h#L1080-L1360">GPU 的 head 寻址</a></p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
+<thead>
+<tr class="header">
+<th>连接对象成员</th>
+<th>赋值、索引与读取</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>ncclPeer.send[NCCL_MAX_CONNS]: ncclConnector[]</code></td>
+<td>向该 rank 发送的连接组。普通 Ring/Tree 用索引 0，逐点用 1，CollNet 虚拟发送用 1</td>
+</tr>
+<tr class="even">
+<td><code>ncclPeer.recv[NCCL_MAX_CONNS]: ncclConnector[]</code></td>
+<td>从该 rank 接收的连接组。普通 Ring/Tree 用 0，逐点用 1，CollNet 虚拟接收用 0</td>
+</tr>
+<tr class="odd">
+<td><code>ncclConnector.connected: int</code></td>
+<td><code>ncclTransportP2pSetup</code> 完成 connect 后置 1。逐点入队时检查尚未连接的通道</td>
+</tr>
+<tr class="even">
+<td><code>ncclConnector.proxyConn: ncclProxyConnector</code></td>
+<td>建立代理连接时填，Host 从中找到提供资源或推进数据的代理</td>
+</tr>
+<tr class="odd">
+<td><code>ncclConnector.transportComm: ncclTransportComm*</code></td>
+<td><code>selectTransport</code> 为当前发送或接收方向设置函数表。<code>SaveProxy</code> 检查 <code>proxyProgress</code> 是否存在</td>
+</tr>
+<tr class="even">
+<td><code>ncclConnector.transportResources: void*</code></td>
+<td>connector 一侧保存的传输资源，类型由传输实现解释，如普通网络映射对象或 P2P 资源</td>
+</tr>
+<tr class="odd">
+<td><code>ncclConnector.conn: ncclConnInfo</code></td>
+<td>传输 connect 阶段填缓冲、控制地址；随后复制到 <code>devPeers</code>，由 GPU 原语消费</td>
+</tr>
+<tr class="even">
+<td><code>ncclConnector.comm: ncclComm*</code></td>
+<td><code>initChannel</code> 写回通信器。Host 释放、建立或登记代理任务时可沿它回到相关状态</td>
+</tr>
+<tr class="odd">
+<td><code>ncclProxyConnector.rank: int</code></td>
+<td><code>ncclProxyConnect</code> 选中的代理 rank，可以因为同机网络中转而与发起 rank 不同</td>
+</tr>
+<tr class="even">
+<td><code>ncclProxyConnector.localRank: int</code></td>
+<td>上述代理在节点内的编号。<code>ncclLocalOpAppend</code> 通过它选择 <code>proxyOps[]</code> 的对应槽</td>
+</tr>
+<tr class="odd">
+<td><code>ncclProxyConnector.connection: ncclProxyConnection*</code></td>
+<td>代理初始化返回连接对象句柄。保存任务后，代理端用它找资源及方向回调</td>
+</tr>
+<tr class="even">
+<td><code>ncclProxyConnector.comm: ncclComm*</code></td>
+<td>与该代理 connector 关联的本地通信器。Host 用它定位 <code>proxyState.proxyOps</code></td>
+</tr>
+<tr class="odd">
+<td><code>ncclConnect.data[CONNECT_SIZE]: char[]</code></td>
+<td>对端交换用的 128 字节载体。Setup 写本传输的连接信息，随后对端 connect 按其传输格式读取</td>
+</tr>
+</tbody>
+</table>
+</div><p><a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/devcomm.h#L369-L422">连接结构</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/devcomm.h#L545-L564">对端数组</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport.cc#L99-L146">选择实现</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport.cc#L501-L533">映射到设备</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L2356-L2420">代理连接</a></p>
+<p><a name="field-conn-info"></a></p>
+<p><a name="25-gpu-%E8%BF%9E%E6%8E%A5%E5%8D%8F%E8%AE%AE%E6%8F%A1%E6%89%8B%E5%92%8C%E5%85%B1%E4%BA%AB%E5%86%85%E5%AD%98"></a></p>
+<h3 id="25-ncclconninfo控制内存设备共享内存和-simple-原语">2.5 <code>ncclConnInfo</code>、控制内存、设备共享内存和 Simple 原语</h3>
 <div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
 <thead>
 <tr class="header">
 <th><code>ncclConnInfo</code> 成员</th>
-<th>指向哪里、什么时候用</th>
+<th>连接阶段给谁赋值</th>
+<th>每片数据怎么使用</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
 <td><code>buffs[NCCL_NUM_PROTOCOLS]: char*[]</code></td>
-<td>按协议选连接的数据缓冲。网络连接由传输层映射出 GPU 可访问地址。GPU 原语的 <code>connEltsFifo</code> 等指针来自这里</td>
+<td>传输 connect 按协议填 GPU 可访问的基址</td>
+<td>原语取当前协议基址。专用 Simple 槽从这里加物理槽步距，共享路径则加 <code>offsFifo[slot]</code></td>
 </tr>
 <tr class="even">
 <td><code>head: uint64_t*</code></td>
-<td>指向该连接方向的<strong>可用空间进度</strong>。Simple 的发送等待线程读取它检查 <code>head+NCCL_STEPS &gt;= step+StepPerSlice</code>。例如槽深度 8，<code>step=8</code> 且 <code>StepPerSlice=1</code>，<code>head</code> 至少到 1 才能重用槽 0。同机 P2P / SHM 通常由接收 GPU 发布，普通网络各本地连接的发布者见第 6 节</td>
+<td>connect 指向可用空间进度；同机一般能由收端原语写并由发端原语读</td>
+<td>Simple 发端等 <code>head+NCCL_STEPS &gt;= step+StepPerSlice</code>。<code>step=8</code>、每片 1 step 时，<code>head</code> 到 1 后才能复用第 0 槽。网络连接按第 6 节的本端交接分别发布</td>
 </tr>
 <tr class="odd">
 <td><code>tail: uint64_t*</code></td>
-<td>指向该连接方向的<strong>数据就绪进度</strong>。Simple 等待需经协议槽的接收时，<code>tail &gt;= step+StepPerSlice</code> 才能消费。以 <code>step=0</code>、每片 1 step 为例，生产者写入第 0 槽后发布 <code>tail=1</code>。同机连接由发送 GPU 发布，普通网络跨网后的接收缓冲由接收 Proxy 发布</td>
+<td>connect 指向该方向的写数据就绪进度</td>
+<td>Simple 在等待协议槽的接收路径上检查 <code>tail &gt;= step+StepPerSlice</code>。发送者先写数据后发布 <code>tail</code></td>
 </tr>
 <tr class="even">
 <td><code>direct: int</code></td>
-<td>由连接建立时设置可用的直接访问标志。Simple 原语还要看调用方式、读写方向和是否有注册工作项，才决定把本片地址指向用户缓冲还是协议槽。同机 P2P 写入对端用户缓冲时，另用 <code>ptrExchange</code> 交换目标地址</td>
+<td>连接初始化按能力及模式设定的标志位</td>
+<td>Simple 原语结合当前读写方向、注册工作项和指针可用性决定是否直接访问用户缓冲。CollNet 工作项自己的 <code>direct</code> 是另一层选择</td>
 </tr>
 <tr class="odd">
 <td><code>shared: int</code></td>
-<td>表示此传输是否采用共享协议数据区。走共享槽路径时，<code>offsFifo[slot]</code> 提供共享池字节偏移；专用缓冲用 <code>slot×物理槽字节数</code>。这里的共享能力也用于普通 NET 的共享池选择</td>
+<td>传输 setup 记录是否共享数据区</td>
+<td>NET connect 据映射设置是否提供 <code>offsFifo</code>，设备根据实际偏移指针进入共享地址路径</td>
 </tr>
 <tr class="even">
 <td><code>ptrExchange: void**</code></td>
-<td>直接写的接收 GPU 把<strong>当前通道段输出起点</strong>编码后发布到此控制槽，发送 GPU 读取、解码并清槽，得到 <code>directBuff</code>。随后用 <code>directBuff+段内偏移+片内偏移</code> 写对端用户缓冲。该槽保存地址，实际数据写在地址指向的缓冲中</td>
+<td>P2P 连接指向交换用户地址的控制槽</td>
+<td>直接写接收端公布输出起点，发送端取得并清槽。直接读则由提供方给出可读取的输入或输出基址</td>
 </tr>
 <tr class="odd">
 <td><code>redOpArgExchange: uint64_t*</code></td>
-<td>直接从对端缓冲读取并做归约时交换需要的归约标量，指向可供交换的控制内存</td>
+<td>P2P 连接指向交换标量的控制内存</td>
+<td>直接读取对端输入并归约时，原语取对端预乘标量所需的位模式</td>
 </tr>
 <tr class="even">
 <td><code>sizesFifo: int*</code></td>
-<td>GPU 可访问的长度数组。发送时 <code>sizesFifo[slot]</code> 是该片登记的字节数，<code>-1</code> 表示还没有待提交的数据，<code>0</code> 表示已经登记一片零字节</td>
+<td>NET 等方向 connect 把长度数组地址交给 GPU；是否填由传输决定</td>
+<td>GPU 在 <code>sizesFifo[slot]</code> 登记请求的<strong>字节数</strong>。NET 发送 Proxy 用 -1 区分没有到达的长度，0 则可表示已登记的空片</td>
 </tr>
 <tr class="odd">
 <td><code>offsFifo: int*</code></td>
-<td>有共享数据池时，Proxy 为该槽登记数据在共享池中的字节偏移，GPU 据此找片地址</td>
+<td>用共享缓冲时 connect 把共享偏移数组地址交给 GPU</td>
+<td>Proxy 写相对于共享池的字节偏移，GPU 从 <code>connEltsFifo + offsFifo[slot]/sizeof(T)</code> 取地址</td>
 </tr>
 <tr class="even">
 <td><code>step: uint64_t</code></td>
-<td>GPU 侧持久连接进度。原语开始时读出，Simple 按一个块的步宽对齐，析构把结束进度写回</td>
+<td>每条设备连接的持久步数；原语构造读旧值</td>
+<td>Simple 按 <code>SlicePerChunk*StepPerSlice</code> 对齐，等待/发布角色各推进，析构保存结束值以供下一工作项使用</td>
 </tr>
 <tr class="odd">
 <td><code>llLastCleaning: uint64_t</code></td>
-<td>与低延迟协议清理相关的保留字段。本文追踪的 LL 清理条件直接比较 <code>sendStep[i]</code> 或 <code>sendConnHead</code> 与 <code>NCCL_LL_CLEAN_MASK</code></td>
+<td>连接结构保留的低延迟清理相关成员</td>
+<td>本版 LL 的实际清理条件可直接从 <code>sendStep[i]</code>、<code>sendConnHead</code> 与掩码的比较追踪，见第 4 节</td>
 </tr>
 </tbody>
 </table>
-</div><p><code>ncclSendMem</code>、<code>ncclRecvMem</code> 提供底层存储。<code>ncclSendMem.head</code>、<code>ptrExchange</code>、<code>redOpArgExchange[2]</code>、<code>offsFifo[8]</code> 对应进度、指针与标量交换、可供传输使用的偏移区。<code>ncclRecvMem.tail</code>、<code>sizesFifo[8]</code>、<code>offsFifo[8]</code>、<code>flush</code> 对应生产进度、数据字节数、共享位置和可见性处理用存储。两端分别有自己的控制内存。普通网络的发送和接收映射在 <code>net.cc</code> 各赋值一次，发送端共享偏移和接收端共享偏移分别由各自的 Proxy 发布。<code>pad*</code> 是缓存行或分配布局用字段。<a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/devcomm.h#L314-L363">连接成员</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/comm.h#L92-L182">控制内存</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L870-L895">普通网络发送映射</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L940-L971">普通网络接收映射</a></p>
-<div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
+</div><div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
 <thead>
 <tr class="header">
-<th>GPU 侧临时对象</th>
-<th>成员和来源</th>
+<th>控制内存成员</th>
+<th>值和实际读写位置</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td><code>ncclShmemData</code></td>
-<td><code>comm</code>、<code>channel</code>、<code>work</code> 是本线程块共享内存里的通信器、通道、当前工作记录。<code>groups[]</code> 和 <code>ll128warp[][]</code> 共用一片临时区，分别供 Simple 线程组和 LL128 的 warp 使用。<code>redOpArgs[]</code> 装归约参数，<code>pad</code> 保证工作项对齐</td>
+<td><code>ncclSendMem.head: uint64_t</code></td>
+<td>连接可复用步数的存储位置。普通 NET 发送侧通常由 Proxy 写给发送 GPU；普通 NET 接收侧由接收 GPU 写给接收 Proxy。同机 P2P/SHM 的两端映射同一个发送侧控制量</td>
 </tr>
 <tr class="even">
-<td><code>ncclShmemGroup</code></td>
-<td><code>recvConns[]</code>、<code>sendConns[]</code> 按原语邻居位置保存连接。<code>srcs[]</code>、<code>dsts[]</code> 是本片实际使用的源和目标地址，按需把用户地址放在首项，其他位置留给对端连接。<code>totalSendSize[]</code> 供 Simple 分发或收集原语记录片长</td>
+<td><code>ncclSendMem.ptrExchange: void*</code></td>
+<td>接收者或发送者按直接读写角色发布/取得的指针槽。<code>ncclConnInfo.ptrExchange</code> 指向该槽</td>
 </tr>
 <tr class="odd">
-<td><code>Primitives</code> 的 Simple 特化</td>
-<td><code>tid</code> 是当前线程组内编号，<code>nthreads</code> 是组内线程数，<code>nworkers</code> 是参与搬运的线程数。<code>fan</code> 记录当前接收、发送邻居数，<code>index</code> 定位当前线程负责的邻居，<code>flags</code> 标出等待、发布等责任，<code>group</code> 选共享区。<code>stepSize</code> 是一物理槽可容纳的 <code>T</code> 元素数。<code>userBuff</code>、<code>connEltsFifo</code> 取用户或协议缓冲地址，<code>directBuff</code> 取直接访问地址。<code>connSizesFifoPtr</code>、<code>connOffsFifoPtr</code> 读写长度和偏移，<code>connStepPtr</code> 指向此角色要读写的 <code>head</code> 或 <code>tail</code>，<code>connStepCache</code> 保存已看到的进度，<code>step</code> 为本线程角色的当前连接步</td>
+<td><code>ncclSendMem.redOpArgExchange[2]: uint64_t[2]</code></td>
+<td>直接通信交换归约标量使用的两个存储字，原语在交换阶段读取并清回</td>
+</tr>
+<tr class="even">
+<td><code>ncclSendMem.offsFifo[NCCL_STEPS]: int[]</code></td>
+<td>发送侧控制结构里声明的偏移空间。普通 NET 设备的共享偏移实际接到 <code>recvMem-&gt;offsFifo</code>，应从各传输的 connect 赋值判断</td>
+</tr>
+<tr class="odd">
+<td><code>ncclRecvMem.tail: uint64_t</code></td>
+<td>数据生产进度的存储位置。普通 NET 发端由 GPU 发布，本地收端由 Proxy 发布；传输可把设备端指针切到同步映射</td>
+</tr>
+<tr class="even">
+<td><code>ncclRecvMem.sizesFifo[NCCL_STEPS]: int[]</code></td>
+<td>每个循环槽登记的请求字节数。正规 NET 发送按 <code>base+transmitted</code> 对 8 取模来读</td>
+</tr>
+<tr class="odd">
+<td><code>ncclRecvMem.offsFifo[NCCL_STEPS]: int[]</code></td>
+<td>共享数据池的地址索引。普通 NET Proxy 先填同槽的字节偏移，再推进允许使用此槽的进度</td>
+</tr>
+<tr class="even">
+<td><code>ncclRecvMem.flush: int</code></td>
+<td>控制结构中留出的可见性处理字段。本章普通 NET 接收路径通过 <code>resources-&gt;gdcFlush</code> 或后端 <code>Iflush</code> 执行可见性处理</td>
+</tr>
+<tr class="odd">
+<td><code>ncclSendMem.pad1/pad2/pad3</code>、<code>ncclRecvMem.pad1/pad4</code></td>
+<td><code>char[]</code>，做缓存线和控制内存布局保留。通信通过上面的实际字段交接</td>
 </tr>
 </tbody>
 </table>
-</div><p><a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/common.h#L319-L389">共享内存结构</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L54-L161">Simple 原语成员</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L1245-L1315">构造及角色分配</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L1344-L1358">连接进度回写</a></p>
+</div><div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
+<thead>
+<tr class="header">
+<th>GPU 共享内存成员</th>
+<th>赋值和读法</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>ncclShmemData.comm: ncclDevComm</code></td>
+<td><code>ncclKernel</code> 把设备通信器内容载入共享内存，供线程块内算法读取</td>
+</tr>
+<tr class="even">
+<td><code>ncclShmemData.channel: ncclChannel</code></td>
+<td>按 <code>blockIdx.x</code> 加载实际通道副本，原语查其中的 <code>devPeers</code></td>
+</tr>
+<tr class="odd">
+<td><code>ncclShmemData.work: ncclWork</code></td>
+<td>当前工作记录，来自 <code>first</code> 或 <code>workFifoDev</code></td>
+</tr>
+<tr class="even">
+<td><code>ncclShmemData.groups[NCCL_MAX_GROUPS]: ncclShmemGroup[]</code></td>
+<td>Simple 原语的组内工作区，下标为原语的组号</td>
+</tr>
+<tr class="odd">
+<td><code>ncclShmemData.ll128warp[][]: uint64_t[][]</code></td>
+<td>LL128 的 warp 装填临时缓冲，第一维是当前线程块的 warp，第二维以 64 位字计。它与 <code>groups[]</code> 共用存储</td>
+</tr>
+<tr class="even">
+<td><code>ncclShmemData.redOpArgs[]: uint64_t[]</code></td>
+<td>阶段需要的归约标量，下标和输入地址列表对应</td>
+</tr>
+<tr class="odd">
+<td><code>ncclShmemData.pad: uint64_t</code></td>
+<td>使 <code>work</code> 保持 16 字节对齐</td>
+</tr>
+<tr class="even">
+<td><code>ncclShmemGroup.recvConns[]: ncclConnInfo*[]</code></td>
+<td>接收等待线程按原语邻居列表位置存入。<code>setDataPtrs</code> 和结束时的进度写回取对应项</td>
+</tr>
+<tr class="odd">
+<td><code>ncclShmemGroup.sendConns[]: ncclConnInfo*[]</code></td>
+<td>发送方向的连接指针，按发送邻居列表位置存入并读取</td>
+</tr>
+<tr class="even">
+<td><code>ncclShmemGroup.srcs[]: void*[]</code></td>
+<td><code>genericOp</code> 为本片准备的源地址。用户输入参与时占首项，其他项来自接收连接</td>
+</tr>
+<tr class="odd">
+<td><code>ncclShmemGroup.dsts[]: void*[]</code></td>
+<td>本片目标地址。存在用户输出时占首项，其他项是发送连接地址</td>
+</tr>
+<tr class="even">
+<td><code>ncclShmemGroup.totalSendSize[]: int[]</code></td>
+<td>scatter/gather 路径按片累计发送量。发送发布线程据其是否为正，决定是否需要系统内存栅栏</td>
+</tr>
+</tbody>
+</table>
+</div><div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
+<thead>
+<tr class="header">
+<th>Simple 特化的 <code>Primitives</code> 成员</th>
+<th>初值与用途</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>tid: const int</code></td>
+<td>构造时传入的线程组内编号。算法划出多个组时会先减去组首线程号</td>
+</tr>
+<tr class="even">
+<td><code>nthreads: int</code></td>
+<td>构造函数传入该原语参与线程数，决定角色排布与同步范围</td>
+</tr>
+<tr class="odd">
+<td><code>nworkers: int</code></td>
+<td>通常等于 <code>nthreads</code>；有足够多线程且可能发送时留一 warp 给同步角色，使搬运线程数少 32</td>
+</tr>
+<tr class="even">
+<td><code>stepSize: const int</code></td>
+<td>协议缓冲字节数除以 8 和 <code>sizeof(T)</code> 得出的<strong>每物理槽元素数</strong>，用于按 <code>T*</code> 前移</td>
+</tr>
+<tr class="odd">
+<td><code>fan: Fan</code></td>
+<td>构造函数扫描收发 peer 列表得到 <code>nrecv()</code>、<code>nsend()</code>，决定原语读几路、写几路</td>
+</tr>
+<tr class="even">
+<td><code>index: int</code></td>
+<td>按角色将线程序号映射为邻居列表下标。同一个 peer 可以在拓扑列表的第 0 个位置，而它的全局 rank 是 2</td>
+</tr>
+<tr class="odd">
+<td><code>flags: int</code></td>
+<td>构造时分配等待、发布、输入、输出角色，加载连接时追加共享偏移、长度登记、直接读写标记</td>
+</tr>
+<tr class="even">
+<td><code>group: int</code></td>
+<td>从构造参数低 16 位取，索引 <code>ncclShmem.groups[]</code>。高位的连接索引由构造函数另行解出</td>
+</tr>
+<tr class="odd">
+<td><code>step: uint64_t</code></td>
+<td>当前线程角色维护的绝对步。<code>waitPeer</code> / <code>postPeer</code> 分别推进该角色，最终发布或保存到持久连接</td>
+</tr>
+<tr class="even">
+<td><code>connOffsFifoPtr: int*</code></td>
+<td>有共享偏移时从 <code>conn-&gt;offsFifo</code> 取得，按 <code>step%8</code> 查某片偏移</td>
+</tr>
+<tr class="odd">
+<td><code>userBuff: T*</code></td>
+<td>输入、输出角色从 <code>setDataPtrs</code> 得到用户缓冲基址</td>
+</tr>
+<tr class="even">
+<td><code>connEltsFifo: T*</code></td>
+<td>与 <code>userBuff</code> 共用存储的连接角色指针，从 <code>conn-&gt;buffs[SIMPLE]</code> 得到</td>
+</tr>
+<tr class="odd">
+<td><code>connSizesFifoPtr: volatile int*</code></td>
+<td>发送等待角色在有长度通知时从 <code>conn-&gt;sizesFifo</code> 取得，登记该片发送字节数</td>
+</tr>
+<tr class="even">
+<td><code>directBuff: T*</code></td>
+<td>与 <code>connSizesFifoPtr</code> 共用存储的直接地址，按直接通信模式从映射指针或交换槽取得</td>
+</tr>
+<tr class="odd">
+<td><code>connStepPtr: volatile uint64_t*</code></td>
+<td>接收等待取 <code>tail</code>、发送等待取 <code>head</code>、接收发布写 <code>head</code>、发送发布写 <code>tail</code></td>
+</tr>
+<tr class="even">
+<td><code>connStepCache: uint64_t</code></td>
+<td>等待角色缓存的上一次看到的进度；等待条件不满足时重新读 <code>*connStepPtr</code></td>
+</tr>
+</tbody>
+</table>
+</div><p><a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/devcomm.h#L314-L363">连接和控制块定义</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/comm.h#L92-L182">控制块字段</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L870-L971">NET 设备指针映射</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/common.h#L319-L389">共享内存对象</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L56-L161">Simple 成员</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L1007-L1358">原语角色、指针和回写</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L1460-L1602">直接通信交换</a></p>
 <h2 id="3-proxy-和后端的结构体及成员">3. Proxy 和后端的结构体及成员</h2>
-<h3 id="31-从一条计划到一组正在执行的代理任务">3.1 从一条计划到一组正在执行的代理任务</h3>
-<p>Host 先生成 <code>ncclProxyOp</code>。<code>SaveProxy</code> 根据传输函数表确认这条连接有数据推进回调，然后把任务放到相应 Proxy。<code>ncclProxyOpToArgs</code> 把单条计划转换成 <code>ncclProxyArgs</code> 的一项 <code>subs[]</code>。可以把 <code>args</code> 理解为一次回调共同推进的一组连接子任务，<code>sub</code> 则是其中一条连接的一个方向。</p>
+<p><a name="field-proxy"></a></p>
+<h3 id="31-ncclproxyopncclproxyargs-与-ncclproxysubargs">3.1 <code>ncclProxyOp</code>、<code>ncclProxyArgs</code> 与 <code>ncclProxySubArgs</code></h3>
+<p><code>ncclProxyOp</code> 是准备发布的一条计划。转成运行状态后，<code>ncclProxyArgs</code> 保存公共参数和回调，<code>subs[i]</code> 记录第 <code>i</code> 条连接方向自己的步数、请求和资源。在两个字段同名时，先确认你看的是<strong>一组任务</strong>还是<strong>组里的单个连接</strong>。例如 <code>args-&gt;done=2</code> 意味两条子任务结束，<code>sub-&gt;done=2</code> 意味某一条连接已完成两个协议 step。</p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
 <thead>
 <tr class="header">
 <th><code>ncclProxyOp</code> 成员</th>
-<th>赋值与消费者</th>
+<th>写入及单位</th>
+<th>谁读取</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
 <td><code>connection: ncclProxyConnection*</code></td>
-<td>本地代理任务入队时由 connector 的 <code>proxyConn.connection</code> 提供。Proxy 用它取传输回调及资源</td>
+<td><code>ncclLocalOpAppend</code> 从所选 connector 的 <code>proxyConn.connection</code> 写入</td>
+<td>运行态子任务取自身的传输资源，组取该连接的回调、追加指针</td>
 </tr>
 <tr class="even">
 <td><code>channelId: int</code></td>
-<td>实际通道号。Host 先定位 <code>comm-&gt;channels[channelId]</code>，再用对端和收发方向定位 connector。普通 NET 共享池还用它定位这条通道的槽区。例如通道 5 的共享池全局槽号从 <code>5×NCCL_SHARED_STEPS</code> 起算</td>
+<td>集合入队/逐点调度得到的实际通道号</td>
+<td>保存任务时先找 <code>comm-&gt;channels[channelId]</code>，共享池分区也用它定位</td>
 </tr>
 <tr class="odd">
 <td><code>nsteps: int</code></td>
-<td>集合调用用 <code>nstepsPerLoop × nLoops × chunkSteps</code>。Send/Recv 用该通道字节数除以微块字节数向上取整，最少 1</td>
+<td>集合由 <code>nstepsPerLoop*nLoops*chunkSteps</code> 计算，逐点为至少一步的 <code>ceil(nbytes/chunkSize)</code></td>
+<td><code>sub-&gt;nsteps</code> 是此连接方向的相对步数终点</td>
 </tr>
 <tr class="even">
 <td><code>nbytes: ssize_t</code></td>
-<td>集合调用填 <code>stepSize × sliceSteps</code>，表示一个 slice 的物理容量上限。Send/Recv 填本通道该方向的整段字节数。普通 NET 真正的发送请求长度从 <code>sizesFifo[buffSlot]</code> 取出</td>
+<td>集合为 <code>stepSize*sliceSteps</code> 的物理片容量，逐点为整个通道段字节数</td>
+<td><code>sub-&gt;nbytes</code> 参与 NET 接收容量限制。NET 发送的实际字节数另从 <code>sizesFifo</code> 读</td>
 </tr>
 <tr class="odd">
 <td><code>root: int</code></td>
-<td>集合通信的根 rank，或者逐点操作的对端 rank。保存成代理子任务的 <code>peer</code></td>
+<td>复制 <code>info.root</code>，集合含根/默认根参数，逐点为对端 rank</td>
+<td>集合选根相关边时使用，转给 <code>sub-&gt;peer</code> 时保持该语义</td>
 </tr>
 <tr class="even">
 <td><code>next: int</code></td>
-<td>待发布任务池中的下一项索引</td>
+<td><code>ncclLocalOpAppend</code> 用任务池索引串链，-1 为尾</td>
+<td>Host 发布待处理链，代理按索引取各计划。它是池内索引</td>
 </tr>
 <tr class="odd">
 <td><code>opCount: uint64_t</code></td>
-<td>集合用 <code>comm-&gt;collOpCount</code>，逐点用所属通道的队列位置。供代理保持操作关联与顺序</td>
+<td>集合取 <code>comm-&gt;collOpCount</code>，逐点取 <code>channel-&gt;workFifoTail-1</code></td>
+<td>共享连接追加任务时与已有组的编号比较，以便维持操作关系</td>
 </tr>
 <tr class="even">
-<td><code>sliceSteps: int</code>、<code>chunkSteps: int</code></td>
-<td>前者是每推进一片增加的连接步数，后者用于预算及把连接起点向上对齐</td>
+<td><code>sliceSteps: int</code></td>
+<td>Host 填每次收发推进的协议步数</td>
+<td>某个协议片提交、完成、通知或消费时，相应阶段的计数按此加</td>
 </tr>
 <tr class="odd">
+<td><code>chunkSteps: int</code></td>
+<td>Host 填块步宽</td>
+<td>连接历史进度用它对齐，集合预算也乘它</td>
+</tr>
+<tr class="even">
 <td><code>chunkSize: int</code></td>
-<td>字节数，读取方式随路径而异。逐点 <code>ncclProxySaveP2p</code> 用它除通道段字节数算 <code>nsteps</code>。CollNet 用它作为每个代理子项占用的固定共享缓冲步距。普通 NET 提交发送时实际使用 <code>sizesFifo[buffSlot]</code>，例如末片登记 32 KiB 就提交 32 KiB</td>
-</tr>
-<tr class="even">
-<td><code>dtype: ncclDataType_t</code>、<code>redOp: ncclRedOp_t</code></td>
-<td><code>dtype</code> 关联数据类型。CollNet 用 <code>dtype</code> 和 <code>redOp</code> 提交集合网络归约。普通路径的 <code>redOp</code> 填 <code>ncclNumOps</code> 作为标记</td>
+<td>集合 <code>computeColl</code> 计算的块字节数，逐点为本通道微块字节数</td>
+<td>CollNet 用作子项固定打包步距，逐点计算 <code>nsteps</code></td>
 </tr>
 <tr class="odd">
-<td><code>pattern: ncclPattern_t</code>、<code>protocol: uint8_t</code></td>
-<td><code>pattern</code> 选拓扑边及方向，<code>protocol</code> 选缓冲及就绪规则</td>
+<td><code>dtype: ncclDataType_t</code></td>
+<td>复制 <code>info.datatype</code></td>
+<td>CollNet 插件换算字节和元素并执行归约，公共参数一致性检查也读取</td>
 </tr>
 <tr class="even">
+<td><code>redOp: ncclRedOp_t</code></td>
+<td>集合网络按插件操作设置。普通集合计划填 <code>ncclNumOps</code>，逐点计划先清零</td>
+<td>CollNet 将它传给插件。普通集合入队也用 <code>ncclNumOps</code> 判断工作项布局分支</td>
+</tr>
+<tr class="odd">
+<td><code>pattern: ncclPattern_t</code></td>
+<td>从集合形态复制或设为 <code>ncclPatternSend</code> / <code>ncclPatternRecv</code></td>
+<td>Host 据此选择真实边、对端和连接方向</td>
+</tr>
+<tr class="even">
+<td><code>protocol: uint8_t</code></td>
+<td>复制集合调优结果，逐点固定 Simple</td>
+<td>代理据此取协议缓冲、判断就绪规则及数据字节上限</td>
+</tr>
+<tr class="odd">
 <td><code>pad: uint16_t</code></td>
-<td>保持 <code>ncclProxyOp</code> 的 64 字节布局</td>
+<td>布局字段</td>
+<td>保持计划尺寸 64 字节</td>
 </tr>
 </tbody>
 </table>
@@ -507,29 +1465,85 @@ figcaption{text-align:center}
 <thead>
 <tr class="header">
 <th><code>ncclProxyArgs</code> 成员</th>
-<th>执行时怎样使用</th>
+<th>写入和用途</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td><code>subs[]</code>、<code>nsubs</code></td>
-<td>子任务数组和有效项数。普通 NET 接收可按网络接收通信对象重新组织子项成批</td>
+<td><code>subs[NCCL_PROXY_MAX_SUBS]: ncclProxySubArgs[]</code></td>
+<td><code>ncclProxyOpToArgs</code> 按 <code>subIndex</code> 填各连接方向的计划。普通 NET 接收可以把同一后端接收通信对象的项移到一起</td>
 </tr>
 <tr class="even">
-<td><code>progress</code>、<code>state</code>、<code>idle</code>、<code>done</code></td>
-<td>函数指针取自 <code>connection-&gt;tcomm-&gt;proxyProgress</code>。<code>state</code> 在待初始化、推进中和结束状态之间切换。<code>idle</code> 表示这一次回调有没有推进，普通 NET 的 <code>done</code> 统计已完成的子任务个数</td>
+<td><code>progress: proxyProgressFunc_t</code></td>
+<td>取首个连接的 <code>tcomm-&gt;proxyProgress</code>。活动代理线程以此调用具体传输的发送或接收推进函数</td>
 </tr>
 <tr class="odd">
-<td><code>opCount</code>、<code>sliceSteps</code>、<code>chunkSteps</code>、<code>chunkSize</code>、<code>dtype</code>、<code>redOp</code>、<code>pattern</code>、<code>protocol</code></td>
-<td>首项从 <code>ncclProxyOp</code> 复制的公共参数。合并新的子任务时，源码检查步宽、协议、数据类型、归约类型与待启动状态</td>
+<td><code>nsubs: int</code></td>
+<td>填每项后为 <code>subIndex+1</code>，是有效子项的数量</td>
 </tr>
 <tr class="even">
-<td><code>sharedBuff[]</code>、<code>sharedSize[]</code></td>
-<td>集合网络代理记录共享缓冲地址和每项的固定字节数</td>
+<td><code>done: int</code></td>
+<td>首项初始化为 0。普通 NET 每当一个子任务结束就加 1，等于 <code>nsubs</code> 后整组结束</td>
 </tr>
 <tr class="odd">
-<td><code>next</code>、<code>nextPeer</code>、<code>proxyAppendPtr</code></td>
-<td>活跃代理任务的串接、同连接后继任务和追加指针，用于管理进度链表</td>
+<td><code>opCount: uint64_t</code></td>
+<td>复制首项操作编号。共享连接后续计划按它匹配同组</td>
+</tr>
+<tr class="even">
+<td><code>sliceSteps: int</code></td>
+<td>从首项复制，合并后检查一致。所有子项用同一片步宽推进</td>
+</tr>
+<tr class="odd">
+<td><code>chunkSteps: int</code></td>
+<td>从首项复制，合并后检查一致。每项用自己的旧连接进度向上对齐</td>
+</tr>
+<tr class="even">
+<td><code>chunkSize: int</code></td>
+<td>从首项复制。CollNet 以此确定子项共享地址的间距和插件批量</td>
+</tr>
+<tr class="odd">
+<td><code>dtype: ncclDataType_t</code></td>
+<td>从首项复制，合并检查。CollNet 插件用相应元素类型</td>
+</tr>
+<tr class="even">
+<td><code>redOp: ncclRedOp_t</code></td>
+<td>从首项复制，合并检查。CollNet 统一做该归约运算</td>
+</tr>
+<tr class="odd">
+<td><code>pattern: ncclPattern_t</code></td>
+<td>首项的通信形态，供运行状态保留并识别任务</td>
+</tr>
+<tr class="even">
+<td><code>protocol: uint8_t</code></td>
+<td>从首项复制，合并检查。回调据它查缓冲与就绪条件</td>
+</tr>
+<tr class="odd">
+<td><code>state: int</code></td>
+<td><code>ncclProxyOpToArgs</code> 设 <code>ncclProxyOpReady</code>，回调启动后转 <code>Progress</code>，完成设 <code>None</code>，供活动任务链回收</td>
+</tr>
+<tr class="even">
+<td><code>sharedBuff[NCCL_STEPS]: char*[]</code></td>
+<td>CollNet 按共享槽记打包缓冲起点。同一槽各子项在它之后放置</td>
+</tr>
+<tr class="odd">
+<td><code>sharedSize[NCCL_STEPS]: int[]</code></td>
+<td>CollNet 按共享槽记每个子项预留的字节数；插件处理数量以它乘组内子项数得到</td>
+</tr>
+<tr class="even">
+<td><code>idle: int</code></td>
+<td>回调进入先标空闲，有任何实际推进就清为 0，代理主循环据此判断是否有进展</td>
+</tr>
+<tr class="odd">
+<td><code>next: ncclProxyArgs*</code></td>
+<td>指向活动链的下一组</td>
+</tr>
+<tr class="even">
+<td><code>nextPeer: ncclProxyArgs*</code></td>
+<td>同一代理追加位置之后等待的下一组。上一组结束后接替它</td>
+</tr>
+<tr class="odd">
+<td><code>proxyAppendPtr: ncclProxyArgs**</code></td>
+<td>指向该连接或共享资源槽保存的追加尾项。追加和回收时更新</td>
 </tr>
 </tbody>
 </table>
@@ -537,294 +1551,2146 @@ figcaption{text-align:center}
 <thead>
 <tr class="header">
 <th><code>ncclProxySubArgs</code> 成员</th>
-<th>如何读懂</th>
+<th>写入和用途</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td><code>connection</code>、<code>peer</code></td>
-<td><code>connection</code> 决定回调可以读到哪个 <code>transportResources</code>。<code>peer</code> 从 <code>op-&gt;root</code> 复制，逐点任务中是通信器内的对端 rank</td>
+<td><code>connection: ncclProxyConnection*</code></td>
+<td>复制计划连接。回调通过 <code>sub-&gt;connection-&gt;transportResources</code> 找这一方向的协议缓冲、网络通信对象和历史进度</td>
 </tr>
 <tr class="even">
-<td><code>channelId</code></td>
-<td>从 <code>op-&gt;channelId</code> 复制，普通 NET 共享池据此选通道的地址区</td>
+<td><code>channelId: int</code></td>
+<td>复制实际通道号，NET 共享池用它选通道分区</td>
 </tr>
 <tr class="odd">
-<td><code>nsteps</code></td>
-<td>从 <code>op-&gt;nsteps</code> 复制，表示这个子任务要推进的相对步数。<code>sub-&gt;done==sub-&gt;nsteps</code> 后此子任务可以完成</td>
+<td><code>nsteps: int</code></td>
+<td>需推进的总 step，作为相对计数的结束边界</td>
 </tr>
 <tr class="even">
-<td><code>nbytes</code></td>
-<td>从 <code>op-&gt;nbytes</code> 复制。逐点时代表当前通道的整段字节数，普通 NET 接收用它限制申请给后端的单次接收容量，例如 <code>min(物理槽大小×sliceSteps, nbytes)</code>。发送实际长度另读 GPU 发布的 <code>sizesFifo</code></td>
+<td><code>nbytes: ssize_t</code></td>
+<td>从计划复制。逐点是通道总字节数，集合一般是一片容量，接收用它设本次可接收上限</td>
 </tr>
 <tr class="odd">
-<td><code>groupSize</code></td>
-<td>普通 NET 接收时，共用同一个 <code>netRecvComm</code> 的连续子项数，受后端 <code>maxRecvs</code> 限制</td>
+<td><code>peer: int</code></td>
+<td>从计划 <code>root</code> 复制。逐点是对端 rank；网络匹配 tag 还取传输资源里的本端或远端 rank</td>
 </tr>
 <tr class="even">
+<td><code>groupSize: int</code></td>
+<td>普通 NET 接收按相同 <code>netRecvComm</code>、<code>maxRecvs</code> 分组成相邻子项，记录这一组长度</td>
+</tr>
+<tr class="odd">
 <td><code>base: uint64_t</code></td>
-<td>当前任务的<strong>绝对起始 step</strong>，取 <code>ROUNDUP(resources-&gt;step, args-&gt;chunkSteps)</code></td>
-</tr>
-<tr class="odd">
-<td><code>posted</code></td>
-<td>从 <code>base</code> 算起已安排的相对步数。NET 发送侧表示已安排 GPU 可以生产的片，接收侧表示已经过 <code>Irecv</code> 提交的片</td>
+<td>从 <code>ROUNDUP(resources-&gt;step,args-&gt;chunkSteps)</code> 得出的任务绝对起点</td>
 </tr>
 <tr class="even">
-<td><code>received</code></td>
-<td>普通 NET 和 CollNet 接收侧，已拿到网络接收完成信息的相对步数。Simple 接收 GPU 看到的 <code>tail</code> 还要等必要的可见性处理</td>
+<td><code>posted: uint64_t</code></td>
+<td>相对进度。发送表示已安排 GPU 可生产，接收表示已交给网络后端接收的范围</td>
 </tr>
 <tr class="odd">
-<td><code>flushed</code></td>
-<td>CollNet 接收侧确认可见性处理完成的相对步数。普通 NET 用 <code>received</code>、<code>transmitted</code> 和中间请求跟踪这一过程</td>
+<td><code>received: uint64_t</code></td>
+<td>接收方向已见网络完成的相对进度。CollNet 发送回调也用此字段跟踪 GPU 生产并就绪的片</td>
 </tr>
 <tr class="even">
-<td><code>transmitted</code></td>
-<td>NET 发送侧表示 <code>Isend</code> 已被后端接收的步数。NET 和 CollNet 接收侧则是已经向 GPU 发布的相对步数</td>
+<td><code>flushed: uint64_t</code></td>
+<td>CollNet 接收侧可见性处理完毕的相对进度</td>
 </tr>
 <tr class="odd">
-<td><code>done</code></td>
-<td>当前连接方向已经可以回收的步数。普通 NET 发送侧等待 <code>ncclNetTest</code>，接收侧等待 GPU 的 <code>head</code>。例如 <code>base=8</code>、<code>done=2</code> 时，要用下一步的缓冲槽就查 <code>(8+2)%8=2</code></td>
+<td><code>transmitted: uint64_t</code></td>
+<td>NET 发送侧已被 <code>Isend</code> 接受的范围；接收侧已向设备发布的数据范围。这个字段是由当前回调的方向解释的</td>
 </tr>
 <tr class="even">
+<td><code>done: uint64_t</code></td>
+<td>已允许回收的相对进度。发送侧经网络完成，接收侧经 GPU <code>head</code> 消费确认。普通 NET 等于 <code>nsteps</code> 才完成该项</td>
+</tr>
+<tr class="odd">
 <td><code>end: uint64_t</code></td>
-<td>结构体中声明的结束字段。本章两种网络传输进度回调用 <code>nsteps</code> 判定该子任务完成</td>
+<td>结构中声明的结束字段。本章追到的普通 NET／CollNet 主推进路径以 <code>nsteps</code> 判断范围</td>
+</tr>
+<tr class="even">
+<td><code>requests[NCCL_STEPS]: void*[]</code></td>
+<td>每片或每批异步网络请求句柄。普通 NET 发送按绝对步槽存；成组接收时使用组首项的相对步槽并在收包、可见性阶段复用</td>
 </tr>
 <tr class="odd">
-<td><code>requests[NCCL_STEPS]</code>、<code>profilingEvents[NCCL_STEPS]</code></td>
-<td>异步请求句柄和性能分析记录。普通 NET 发送按绝对步取模存请求，普通 NET 批接收按组首项的相对步取模存请求</td>
+<td><code>profilingEvents[NCCL_STEPS]: void*[]</code></td>
+<td>按步保存追踪事件，供启用分析时标记各阶段</td>
 </tr>
 </tbody>
 </table>
-</div><p><code>ncclProxyConnector</code> 是 Host 连接里用于找 Proxy 的对象，<code>rank</code>、<code>localRank</code> 标识负责代理的 rank，<code>connection</code> 是代理连接，<code>comm</code> 是所属通信器。<code>ncclProxyConnection</code> 的 <code>send</code>、<code>transport</code>、<code>shared</code> 说明方向、传输类型和共享方式，<code>localRank</code>、<code>sock</code> 关联本地代理与控制连接，<code>tcomm</code>、<code>transportResources</code> 定位回调和执行所需的传输资源，<code>proxyAppend</code>、<code>proxyAppendPtr</code> 组织待推进任务。<a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/proxy.h#L59-L300">代理结构定义</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/proxy.h#L590-L621">代理连接结构</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L611-L657">参数转换</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L1031-L1163">连接选择</a></p>
-<h3 id="32-从代理连接找到协议缓冲和网络请求">3.2 从代理连接找到协议缓冲和网络请求</h3>
-<p><code>ncclTransport</code> 用 <code>name</code> 标识传输类型，<code>canConnect</code> 判断两端能否用它，<code>send</code> 和 <code>recv</code> 分别是方向函数表 <code>ncclTransportComm</code>。该表的 <code>setup</code>、<code>connect</code>、<code>free</code> 管理连接建立和清理，<code>proxySharedInit</code>、<code>proxySetup</code>、<code>proxyConnect</code>、<code>proxyFree</code> 管理代理侧资源，<code>proxyProgress</code> 负责实际收发推进。Host 选传输时设置 <code>ncclConnector.transportComm</code>，代理执行时从 <code>ncclProxyConnection.tcomm</code> 取回调。<a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/transport.h#L140-L257">传输函数表</a></p>
+</div><p>若 <code>resources-&gt;step=13</code>、<code>chunkSteps=4</code>，本次 <code>base=16</code>。假设相对 <code>transmitted=4</code>，则 NET 发送下一数据槽是 <code>(16+4)%8=4</code>，绝对数据步为 20。若 <code>args-&gt;done=1</code>，意思是本组已经结束了一条连接方向，与编号 20 或槽 4 是独立的量。<a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/proxy.h#L59-L300">代理结构定义</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L611-L657">计划转运行态</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L705-L755">合并和追加</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L2411-L2710">NET 发送推进</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L2976-L3513">NET 接收推进</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/coll_net.cc#L1846-L2517">CollNet 方向进度</a></p>
+<p><a name="32-%E4%BB%8E%E4%BB%A3%E7%90%86%E8%BF%9E%E6%8E%A5%E6%89%BE%E5%88%B0%E5%8D%8F%E8%AE%AE%E7%BC%93%E5%86%B2%E5%92%8C%E7%BD%91%E7%BB%9C%E8%AF%B7%E6%B1%82"></a></p>
+<h3 id="32-代理连接发布队列和共享资源">3.2 代理连接、发布队列和共享资源</h3>
 <div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
 <thead>
 <tr class="header">
-<th>对象</th>
-<th>成员和消费者</th>
+<th>对象成员</th>
+<th>写入、编号空间与消费</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td>普通 NET 的 <code>sendResources</code>、<code>recvResources</code></td>
-<td><code>map</code> 保存 GPU 和后端地址映射。<code>netSendComm</code>、<code>netRecvComm</code> 是网络后端的发送和接收通信对象，<code>netListenComm</code> 用于接收连接的建立。<code>sendMem</code>、<code>recvMem</code> 指向进度和槽信息。<code>buffers[]</code>、<code>buffSizes[]</code>、<code>mhandles[]</code> 分别是缓冲指针、每协议缓冲大小和注册句柄。<code>rank</code>、<code>localRank</code>、<code>remoteRank</code> 及接收侧 <code>proxyRank</code> 用于区分通信端和代理端。<code>netDev</code> 选网络设备，<code>channelId</code>、<code>connIndex</code> 关联连接，<code>shared</code> 控制共享缓冲，<code>useGdr</code> 控制网卡直接访问 GPU 缓冲的路径，<code>maxRecvs</code> 限制成批接收项数。<code>gdcSync</code>、接收侧 <code>gdcFlush</code>、<code>gdrDesc</code> 与可选的 GDRCopy 同步、可见性和映射资源有关。<code>step</code> 跨任务承接连接进度，<code>llLastCleaning</code> 是结构体中的清理相关字段</td>
+<td><code>ncclProxyConnection.send: int</code></td>
+<td>代理连接初始化记录方向，发送与接收选择对应的 <code>tcomm</code></td>
 </tr>
 <tr class="even">
-<td><code>connectMap</code>、<code>connectMapMem</code></td>
-<td><code>sameProcess</code>、<code>shared</code>、<code>cudaDev</code> 定义地址使用场景，<code>mems[]</code> 按内存类型保存 <code>gpuPtr</code>、<code>cpuPtr</code>、<code>size</code> 及共享路径或 CUDA 进程间内存句柄。<code>offsets.sendMem</code>、<code>offsets.recvMem</code>、<code>offsets.buffs[]</code> 用于构造相应一侧的地址。后端视图取名 <code>cpu</code>，仍能表示交给网络设备的 GPU 内存地址</td>
+<td><code>ncclProxyConnection.transport: int</code></td>
+<td>记录 P2P、SHM、NET 或 CollNet 的传输编号，选传输函数表</td>
 </tr>
 <tr class="odd">
-<td>集合网络的 <code>sendResources</code>、<code>recvResources</code></td>
-<td><code>collNetComm</code> 是插件通信对象，<code>sendMhandles[]</code>、<code>recvMhandles[]</code>、接收侧 <code>mhandles[]</code> 提供注册句柄。<code>reqFifo[group][slot]</code> 联系本机集合网络的发送和接收代理，<code>reqSlot.recvBuff</code> 是结果目的地址，<code>reqSlot.size</code> 是每组内一个子项的字节数。<code>collNetRank</code> 给出集合网络内部的 rank。双方还有各自的 <code>map</code>、<code>sendMem</code>、<code>recvMem</code>、<code>rank</code>、<code>nranks</code>、<code>netDev</code>、<code>useGdr</code>、<code>gdcSync</code>、<code>gdrDesc</code>、<code>step</code>，接收侧另有 <code>gdcFlush</code></td>
+<td><code>ncclProxyConnection.shared: int</code></td>
+<td>传输 setup 设置是否使用共享资源，供 <code>ProxyAppend</code> 决定是否尝试合并同操作项</td>
 </tr>
 <tr class="even">
-<td>内置 InfiniBand 后端的 <code>ncclIbRequest</code></td>
-<td><code>verbs</code> 是后端上下文，<code>type</code> 是请求类别，<code>events</code> 是待回收完成计数，<code>addr</code> 是网络对端地址信息，<code>nreqs</code> 保存该组请求数量。发送项有 <code>send.data</code>、<code>send.size</code>、<code>send.lkey</code>、<code>send.offset</code>，分别是本地起点、请求字节数、本地内存键、请求内的字节进度。接收项 <code>recv.sizes[]</code> 返回各项实际接收大小</td>
+<td><code>ncclProxyConnection.localRank: int</code></td>
+<td>连接关联的本机 rank 索引，可用于共享资源分区</td>
 </tr>
 <tr class="odd">
-<td><code>ncclIbSendFifo</code>、<code>ncclIbSendComm</code></td>
-<td>接收端公布 <code>addr</code>、<code>size</code>、<code>rkey</code>、<code>nreqs</code>、<code>tag</code>、<code>idx</code>，分别给出远端地址、接收容量、远端内存键、组大小、匹配标签、槽序号。发送对象用 <code>fifoHead</code> 查 <code>fifo[][]</code>，用 <code>fifoReqs[][]</code> 保存每组的请求指针，再用 <code>qps[]</code>、<code>nqps</code>、<code>wrs[]</code>、<code>sges[]</code> 把请求提交到队列对。工作请求描述操作，散布聚集项描述本地内存地址、键和长度</td>
+<td><code>ncclProxyConnection.sock: ncclSocket*</code></td>
+<td>代理服务控制连接，设置、连接等消息使用它</td>
+</tr>
+<tr class="even">
+<td><code>ncclProxyConnection.tcomm: ncclTransportComm*</code></td>
+<td>对应该方向的初始化和数据推进回调表</td>
+</tr>
+<tr class="odd">
+<td><code>ncclProxyConnection.proxyAppend: ncclProxyArgs*</code></td>
+<td>连接私有的追加末项存储</td>
+</tr>
+<tr class="even">
+<td><code>ncclProxyConnection.proxyAppendPtr: ncclProxyArgs**</code></td>
+<td>追加位置的地址，可指向私有末项或传输设置的共享末项</td>
+</tr>
+<tr class="odd">
+<td><code>ncclProxyConnection.transportResources: void*</code></td>
+<td>代理侧 setup 得到发送或接收资源。运行时按传输类型转换，比如 NET <code>sendResources</code></td>
+</tr>
+<tr class="even">
+<td><code>ncclProxyOps.pool: ncclProxyOpsPool*</code></td>
+<td>Host 对该代理计划池的映射</td>
+</tr>
+<tr class="odd">
+<td><code>ncclProxyOps.count: int</code></td>
+<td>Host 本地积累的待发布项数，发布后重置</td>
+</tr>
+<tr class="even">
+<td><code>ncclProxyOps.freeOp: int</code></td>
+<td>Host 可取的空闲计划槽索引</td>
+</tr>
+<tr class="odd">
+<td><code>ncclProxyOps.nextOps: int</code></td>
+<td>Host 尚待发布链的首槽索引</td>
+</tr>
+<tr class="even">
+<td><code>ncclProxyOps.nextOpsEnd: int</code></td>
+<td>Host 尚待发布链的末槽索引</td>
+</tr>
+<tr class="odd">
+<td><code>ncclProxyOpsPool.ops[]: ncclProxyOp[]</code></td>
+<td>Host 填计划、代理取计划的共享数组，索引是计划槽号</td>
+</tr>
+<tr class="even">
+<td><code>ncclProxyOpsPool.nextOps: volatile int</code></td>
+<td>共享已发布链的首项。<code>ncclProxyPost</code> 负责入链</td>
+</tr>
+<tr class="odd">
+<td><code>ncclProxyOpsPool.nextOpsEnd: volatile int</code></td>
+<td>共享已发布链末项，追加时更新</td>
+</tr>
+<tr class="even">
+<td><code>ncclProxyOpsPool.freeOps[]: volatile int[]</code></td>
+<td>按本机提交者 rank 分配的空闲槽链头</td>
+</tr>
+<tr class="odd">
+<td><code>ncclProxyOpsPool.mutex: pthread_mutex_t</code></td>
+<td>同步发布与等待队列</td>
+</tr>
+<tr class="even">
+<td><code>ncclProxyOpsPool.cond: pthread_cond_t</code></td>
+<td>通知等待中的代理有新计划</td>
+</tr>
+<tr class="odd">
+<td><code>ncclProxyState.thread: pthread_t</code></td>
+<td><code>ncclProxyCreate</code> 启动的服务线程句柄。处理 Setup、Connect 等控制消息</td>
+</tr>
+<tr class="even">
+<td><code>ncclProxyState.listenSock: ncclSocket*</code></td>
+<td>服务线程接收其他本机 rank 控制连接的监听对象</td>
+</tr>
+<tr class="odd">
+<td><code>ncclProxyState.stop: int</code></td>
+<td>停止服务线程的标志，服务处理循环检查</td>
+</tr>
+<tr class="even">
+<td><code>ncclProxyState.peerAddresses: ncclSocketAddress*</code></td>
+<td>下标为通信器 rank。<code>ncclProxyConnect</code> 从 <code>peerAddresses[rank]</code> 找负责代理的网络地址</td>
+</tr>
+<tr class="odd">
+<td><code>ncclProxyState.peerSocks: ncclSocket*</code></td>
+<td>下标为本地代理 rank。连接到同一台机器上的同一代理时复用此控制 socket</td>
+</tr>
+<tr class="even">
+<td><code>ncclProxyState.proxyOps: ncclProxyOps*</code></td>
+<td>按本机代理编号保存本地对计划池的映射、暂存链和空闲链</td>
+</tr>
+<tr class="odd">
+<td><code>ncclProxyState.sharedDevMems: void**</code></td>
+<td>缓存从其他代理取得的共享设备内存映射，本地视图按相应本机索引保存</td>
+</tr>
+<tr class="even">
+<td><code>ncclProxyState.progressState: ncclProxyProgressState</code></td>
+<td>运行的数据推进状态。服务线程准备资源，数据线程用活动链推进任务</td>
+</tr>
+<tr class="odd">
+<td><code>ncclProxyProgressState.opsPool: ncclProxyOpsPool*</code></td>
+<td>数据推进线程消费的已发布共享计划池</td>
+</tr>
+<tr class="even">
+<td><code>ncclProxyProgressState.opsPoolShmSuffix[6]: char[]</code></td>
+<td>映射这个共享计划池用的名字后缀，经控制连接通知提交端</td>
+</tr>
+<tr class="odd">
+<td><code>ncclProxyProgressState.thread: pthread_t</code></td>
+<td>数据推进线程的句柄，回收代理时用它同步结束</td>
+</tr>
+<tr class="even">
+<td><code>ncclProxyProgressState.stop: bool</code></td>
+<td>结束数据推进的标志</td>
+</tr>
+<tr class="odd">
+<td><code>ncclProxyProgressState.localPeers: ncclProxyPeer**</code></td>
+<td>按本机 rank 索引的共享资源指针数组，每项保存两方向的共享数据区</td>
+</tr>
+<tr class="even">
+<td><code>ncclProxyProgressState.netComms[]: ncclSharedNetComms*[]</code></td>
+<td>首层下标为网络设备，再按对端/代理和实际通道找可共享的方向对象</td>
+</tr>
+<tr class="odd">
+<td><code>ncclProxyProgressState.collNet: ncclProxySharedCollNet</code></td>
+<td>集合网络共享数据区和可复用连接资源</td>
+</tr>
+<tr class="even">
+<td><code>ncclProxyProgressState.active: ncclProxyArgs*</code></td>
+<td>目前在推进的运行组链头</td>
+</tr>
+<tr class="odd">
+<td><code>ncclProxyProgressState.pool: ncclProxyArgs*</code></td>
+<td>运行态任务节点的空闲链，已完成的组归还到这里</td>
+</tr>
+<tr class="even">
+<td><code>ncclProxyProgressState.pools: ncclProxyPool*</code></td>
+<td>管理成批分配的运行态节点池，销毁代理时释放</td>
+</tr>
+<tr class="odd">
+<td><code>ncclProxyProgressState.nextOps: int</code></td>
+<td>拉取已发布计划后，下一待处理的计划槽索引</td>
+</tr>
+<tr class="even">
+<td><code>ncclProxyPeer.send: ncclProxySharedP2p</code></td>
+<td>向该连接方向提供发送共享数据区和追加位置</td>
+</tr>
+<tr class="odd">
+<td><code>ncclProxyPeer.recv: ncclProxySharedP2p</code></td>
+<td>为接收方向维护独立的共享数据区和追加位置</td>
+</tr>
+<tr class="even">
+<td><code>ncclProxySharedP2p.refcount: int</code></td>
+<td>使用这一共享缓冲的连接数，释放时减计数，最后一个引用负责回收</td>
+</tr>
+<tr class="odd">
+<td><code>ncclProxySharedP2p.size: int</code></td>
+<td>共享数据区总字节数，由通道数、共享窗和槽大小确定</td>
+</tr>
+<tr class="even">
+<td><code>ncclProxySharedP2p.cudaBuff: char*</code></td>
+<td>使用 GPU 共享缓冲时的基址</td>
+</tr>
+<tr class="odd">
+<td><code>ncclProxySharedP2p.hostBuff: char*</code></td>
+<td>使用主机共享缓冲时的基址</td>
+</tr>
+<tr class="even">
+<td><code>ncclProxySharedP2p.ipc: cudaIpcMemHandle_t</code></td>
+<td>跨进程打开共享 CUDA 数据区的句柄</td>
+</tr>
+<tr class="odd">
+<td><code>ncclProxySharedP2p.proxyAppend[]: ncclProxyArgs*[]</code></td>
+<td>单方向的待推进代理组追加末项，实际通道号为下标</td>
+</tr>
+<tr class="even">
+<td><code>ncclSharedNetComms.sendComm[]: void*[]</code></td>
+<td>按实际通道共享的后端发送对象</td>
+</tr>
+<tr class="odd">
+<td><code>ncclSharedNetComms.recvComm[]: void*[]</code></td>
+<td>按实际通道共享的后端接收对象，合并接收组还比较该对象的地址</td>
+</tr>
+<tr class="even">
+<td><code>ncclSharedNetComms.sendRefCount[]: int[]</code></td>
+<td>同通道发送对象的引用数</td>
+</tr>
+<tr class="odd">
+<td><code>ncclSharedNetComms.recvRefCount[]: int[]</code></td>
+<td>同通道接收对象的引用数</td>
+</tr>
+<tr class="even">
+<td><code>ncclProxySharedCollNet.size: int</code></td>
+<td>集合网络共享协议区总字节数</td>
+</tr>
+<tr class="odd">
+<td><code>ncclProxySharedCollNet.cudaBuff: char*</code></td>
+<td>GPU 视图可用的集合网络数据缓冲基址</td>
+</tr>
+<tr class="even">
+<td><code>ncclProxySharedCollNet.hostBuff: char*</code></td>
+<td>选择主机内存路径时的集合网络缓冲基址</td>
+</tr>
+<tr class="odd">
+<td><code>ncclProxySharedCollNet.proxyAppend[]: ncclProxyArgs*[]</code></td>
+<td>按网络设备及方向选队列追加位置</td>
+</tr>
+<tr class="even">
+<td><code>ncclProxySharedCollNet.resources: void*</code></td>
+<td>集合网络的私有共享连接资源，传输中解释为 <code>sharedResources</code></td>
 </tr>
 </tbody>
 </table>
-</div><p><a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L122-L385">普通网络映射和资源</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L1676-L1763">缓冲注册</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/coll_net.cc#L223-L369">集合网络资源</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net_ib.cc#L1118-L1329">InfiniBand 请求与发送对象</a></p>
+</div><p>一条普通 NET 发送任务从 <code>ncclLocalOpAppend</code> 进入对应池的 <code>ops[opIndex]</code>，依次经 <code>ncclProxyStart</code>、<code>ncclProxyPost</code> 发布，再由数据推进线程取计划，形成 <code>args-&gt;subs[]</code>。任务池索引、工作记录槽、协议槽分别用于计划、GPU 工作描述、实际协议数据。<a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/proxy.h#L330-L621">代理池定义</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L884-L991">Host 写计划</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L1954-L1979">发布</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L1102-L1198">共享池分配</a></p>
+<p><a name="field-transport"></a></p>
+<h3 id="33-传输选择普通-net-映射与发送接收资源">3.3 传输选择、普通 NET 映射与发送接收资源</h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
+<thead>
+<tr class="header">
+<th>对象字段</th>
+<th>类型、来源与消费者</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>ncclTransport.name[4]</code></td>
+<td><code>const char[4]</code>，声明传输标识，日志可读</td>
+</tr>
+<tr class="even">
+<td><code>ncclTransport.canConnect</code></td>
+<td>函数指针，传入拓扑和两端端点，返回此实现能否承载当前边</td>
+</tr>
+<tr class="odd">
+<td><code>ncclTransport.send</code></td>
+<td><code>ncclTransportComm</code>，此传输的发送函数表</td>
+</tr>
+<tr class="even">
+<td><code>ncclTransport.recv</code></td>
+<td><code>ncclTransportComm</code>，此传输的接收函数表</td>
+</tr>
+<tr class="odd">
+<td><code>ncclTransportComm.setup</code></td>
+<td>准备本端资源与需发给对端的 <code>ncclConnect</code></td>
+</tr>
+<tr class="even">
+<td><code>ncclTransportComm.connect</code></td>
+<td>取得对端资料并完成连接地址映射，填 <code>connector.conn</code></td>
+</tr>
+<tr class="odd">
+<td><code>ncclTransportComm.free</code></td>
+<td>回收本方向 connector 的资源</td>
+</tr>
+<tr class="even">
+<td><code>ncclTransportComm.proxySharedInit</code></td>
+<td>初始化代理侧的共享资源</td>
+</tr>
+<tr class="odd">
+<td><code>ncclTransportComm.proxySetup</code></td>
+<td>服务线程处理设置请求，如分配缓冲或创建监听对象</td>
+</tr>
+<tr class="even">
+<td><code>ncclTransportComm.proxyConnect</code></td>
+<td>服务线程建立或完成代理的后端连接，并返回连接结果</td>
+</tr>
+<tr class="odd">
+<td><code>ncclTransportComm.proxyFree</code></td>
+<td>回收代理侧资源</td>
+</tr>
+<tr class="even">
+<td><code>ncclTransportComm.proxyProgress</code></td>
+<td>CPU 数据推进回调。<code>SaveProxy</code> 只有看到此回调才发布该方向的数据任务</td>
+</tr>
+<tr class="odd">
+<td><code>ncclPeerInfo.rank: int</code></td>
+<td>端点的通信器 rank，与 <code>peers[]</code> 的索引语义一致</td>
+</tr>
+<tr class="even">
+<td><code>ncclPeerInfo.cudaDev: int</code></td>
+<td>端点的 CUDA 设备号，设备互访或设置设备用</td>
+</tr>
+<tr class="odd">
+<td><code>ncclPeerInfo.netDev: int</code></td>
+<td>端点公布的本地网络设备选择信息，供网络拓扑和代理建立路径参考</td>
+</tr>
+<tr class="even">
+<td><code>ncclPeerInfo.gdrSupport: int</code></td>
+<td>初始化得到的直接网卡访问 GPU 能力，供网络数据缓冲方案参考</td>
+</tr>
+<tr class="odd">
+<td><code>ncclPeerInfo.hostHash: uint64_t</code></td>
+<td>比较两端是否位于同一主机</td>
+</tr>
+<tr class="even">
+<td><code>ncclPeerInfo.pidHash: uint64_t</code></td>
+<td>同机时用于区分进程，P2P 映射据此选本进程指针或跨进程句柄</td>
+</tr>
+<tr class="odd">
+<td><code>ncclPeerInfo.shmDev: dev_t</code></td>
+<td>主机共享内存设备标识，SHM 可用性检查会比较</td>
+</tr>
+<tr class="even">
+<td><code>ncclPeerInfo.busId: int64_t</code></td>
+<td>设备总线标识，拓扑函数以此定位 GPU</td>
+</tr>
+<tr class="odd">
+<td><code>ncclPeerInfo.comm: ncclComm*</code></td>
+<td>与端点关联的 Host 通信器指针，同进程相关路径可用</td>
+</tr>
+<tr class="even">
+<td><code>ncclPeerInfo.cudaCompCap: int</code></td>
+<td>设备计算能力编码，用于拓扑和能力条件</td>
+</tr>
+</tbody>
+</table>
+</div><p>普通 NET 的 <code>connectMap</code> 允许同一片协议内存在 GPU 视图和后端视图中各有适合的地址。<code>offsets</code> 编码含内存区编号、已使用标记及低位字节偏移。设某个区的两端视图分别为 <code>A_gpu</code> 与 <code>A_cpu</code>，协议区域低位偏移 4096，内核得到 <code>A_gpu+4096</code>，代理得到 <code>A_cpu+4096</code>，两者访问同一协议区域。</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
+<thead>
+<tr class="header">
+<th>普通 NET 映射成员</th>
+<th>写入或读取</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>connectMap.sameProcess: int</code></td>
+<td>代理建图时按进程身份决定是否需要建立跨进程映射</td>
+</tr>
+<tr class="even">
+<td><code>connectMap.shared: int</code></td>
+<td>表示此连接用共享池，影响区域编号与 <code>offsFifo</code> 指针赋值</td>
+</tr>
+<tr class="odd">
+<td><code>connectMap.cudaDev: int</code></td>
+<td>固定内存所在或构建映射时关联的 CUDA 设备</td>
+</tr>
+<tr class="even">
+<td><code>connectMap.mems[NCCL_NET_MAP_MEMS]: connectMapMem[]</code></td>
+<td>区域表，按宏解出的内存区编号取地址</td>
+</tr>
+<tr class="odd">
+<td><code>connectMap.offsets.sendMem: uint32_t</code></td>
+<td>记录发送控制块的内存区与偏移</td>
+</tr>
+<tr class="even">
+<td><code>connectMap.offsets.recvMem: uint32_t</code></td>
+<td>记录接收控制块的内存区与偏移</td>
+</tr>
+<tr class="odd">
+<td><code>connectMap.offsets.buffs[]: uint32_t[]</code></td>
+<td>按协议记录该协议数据区的位置。共享分配的单片偏移再由 <code>offsFifo</code> 提供</td>
+</tr>
+<tr class="even">
+<td><code>connectMapMem.gpuPtr: char*</code></td>
+<td>供 GPU 的区域基址，设备 connector 从此构建协议地址</td>
+</tr>
+<tr class="odd">
+<td><code>connectMapMem.cpuPtr: char*</code></td>
+<td>供代理和后端的区域基址，GDR 时可以表示交给网卡的 GPU 地址</td>
+</tr>
+<tr class="even">
+<td><code>connectMapMem.size: int</code></td>
+<td>该区分配或映射字节数，用于后续子区排列和释放</td>
+</tr>
+<tr class="odd">
+<td><code>connectMapMem.shmPath[PATH_MAX]</code></td>
+<td>跨进程主机映射路径，<code>char[]</code></td>
+</tr>
+<tr class="even">
+<td><code>connectMapMem.ipc: cudaIpcMemHandle_t</code></td>
+<td>与 <code>shmPath</code> 共用存储的 CUDA 跨进程内存句柄，按区域类型解释</td>
+</tr>
+</tbody>
+</table>
+</div><div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
+<thead>
+<tr class="header">
+<th>普通 NET <code>sendResources</code> / <code>recvResources</code> 成员</th>
+<th>写入及每次取用</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>map: connectMap</code></td>
+<td>connect 阶段建立的控制与数据区地址表</td>
+</tr>
+<tr class="even">
+<td><code>netSendComm: void*</code></td>
+<td>发送 connect 获得的后端通信对象，传给 <code>ncclNetIsend</code>、发送资源注销</td>
+</tr>
+<tr class="odd">
+<td><code>netListenComm: void*</code></td>
+<td>接收 setup 获得的网络监听对象，connect 时用于接受对端连接</td>
+</tr>
+<tr class="even">
+<td><code>netRecvComm: void*</code></td>
+<td>accept 返回的接收通信对象，接收提交与可见性处理传入</td>
+</tr>
+<tr class="odd">
+<td><code>sendMem: ncclSendMem*</code></td>
+<td>代理视图的发送控制块地址，可读取或发布 <code>head</code></td>
+</tr>
+<tr class="even">
+<td><code>recvMem: ncclRecvMem*</code></td>
+<td>代理视图的接收控制块，提供 <code>tail/sizesFifo/offsFifo</code></td>
+</tr>
+<tr class="odd">
+<td><code>rank: int</code></td>
+<td>从 setup 请求复制的本端任务 rank。发送时作为后端 tag</td>
+</tr>
+<tr class="even">
+<td><code>localRank: int</code></td>
+<td>本机 rank 索引。共享数据区按此找到所属本机资源</td>
+</tr>
+<tr class="odd">
+<td><code>remoteRank: int</code></td>
+<td>连接对端的通信器 rank。接收请求使用它作 tag，与发送端 <code>rank</code> 匹配</td>
+</tr>
+<tr class="even">
+<td><code>proxyRank: int</code></td>
+<td>接收连接请求给出的发送侧代理 rank，接收端共享后端对象时用它作实际网络对端索引</td>
+</tr>
+<tr class="odd">
+<td><code>netDev: int</code></td>
+<td>选中的后端网络设备号，监听、连接和共享资源池取用</td>
+</tr>
+<tr class="even">
+<td><code>useGdr: int</code></td>
+<td>拓扑和后端配置决定此方向是否采用 GPU 直达的数据缓冲，接收还据此判断是否需要可见性处理</td>
+</tr>
+<tr class="odd">
+<td><code>maxRecvs: int</code></td>
+<td>后端属性返回的接收批量上限。接收回调按此与 <code>netRecvComm</code> 划组</td>
+</tr>
+<tr class="even">
+<td><code>gdcSync: uint64_t*</code></td>
+<td>启用相应 GDRCopy 同步映射时的代理地址，代替普通发端 <code>head</code> 或收端 <code>tail</code> 的发布位置</td>
+</tr>
+<tr class="odd">
+<td><code>gdcFlush: uint64_t*</code></td>
+<td>接收可用的 GDRCopy 读取地址。启用时读它做可见性处理，否则按分支走后端 <code>Iflush</code></td>
+</tr>
+<tr class="even">
+<td><code>gdrDesc: void*</code></td>
+<td>持有同步或可见性映射的资源描述，退出时释放</td>
+</tr>
+<tr class="odd">
+<td><code>shared: int</code></td>
+<td>setup 复制是否采用共享数据池，回调据其选择 <code>localBuff+offset</code> 或 <code>localBuff+slot*stepSize</code></td>
+</tr>
+<tr class="even">
+<td><code>channelId: int</code></td>
+<td>setup 的实际通道号，用于共享网络通信对象和数据区组织</td>
+</tr>
+<tr class="odd">
+<td><code>connIndex: int</code></td>
+<td>setup 记录的收发组内部连接索引，用于区分同一通道同一 peer 的不同 connector</td>
+</tr>
+<tr class="even">
+<td><code>buffers[NCCL_NUM_PROTOCOLS]: char*[]</code></td>
+<td>代理获得的各协议基址，用于注册及在释放时对应注销</td>
+</tr>
+<tr class="odd">
+<td><code>buffSizes[NCCL_NUM_PROTOCOLS]: int[]</code></td>
+<td>每协议总字节量，推进回调用 <code>/NCCL_STEPS</code> 得到专用物理槽步距</td>
+</tr>
+<tr class="even">
+<td><code>mhandles[NCCL_NUM_PROTOCOLS]: void*[]</code></td>
+<td><code>ncclNetRegMr</code> 返回的注册句柄，实际网络请求带上它访问缓冲</td>
+</tr>
+<tr class="odd">
+<td><code>step: uint64_t</code></td>
+<td>本方向与任务跨界的历史进度。普通 NET 以 <code>base+nsteps</code> 更新到任务结束处</td>
+</tr>
+<tr class="even">
+<td><code>llLastCleaning: uint64_t</code></td>
+<td>资源结构里留存的 LL 清理相关字段，本章普通 NET 的发送就绪检查读取行标记和 <code>base+transmitted</code></td>
+</tr>
+</tbody>
+</table>
+</div><p><code>setupReq</code> 是服务消息的参数载体，含上表的 <code>rank</code>、<code>localRank</code>、<code>remoteRank</code>、<code>shared</code>、<code>netDev</code>、<code>useGdr</code>、<code>channelId</code>、<code>connIndex</code>，均为 <code>int</code>。发送、接收 setup 把它们复制到各自的资源，接着再取得运行时通信对象、地址与注册句柄。<a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/transport.h#L67-L257">端点与传输函数表</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L62-L116">偏移解码</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L122-L385">NET 资源定义</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L449-L482">代理 setup 参数</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L1374-L1389">发送 setup</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L1454-L1472">接收 setup</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L1676-L1763">注册发送区</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L1970-L2041">注册接收区</a></p>
+<h3 id="34-同机-p2pshm-与-collnet-私有资源">3.4 同机 P2P、SHM 与 CollNet 私有资源</h3>
+<p>P2P 的数据路径完成后，两端 GPU 各有地址视图。如果两边用协议槽，写模式的实际物理区在接收侧，Simple 读模式可在发送侧。SHM 使用由接收方向创建的主机共享区，两个 GPU 用各自的映射地址读写。</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
+<thead>
+<tr class="header">
+<th>P2P 成员</th>
+<th>含义、写入与方向</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>ncclP2pBuff.directPtr: void*</code></td>
+<td><code>p2pProxySetup</code> 分配 GPU 缓冲得到的地址，同进程映射可直接使用</td>
+</tr>
+<tr class="even">
+<td><code>ncclP2pBuff.devIpc: cudaIpcMemHandle_t</code></td>
+<td>为同一分配取得的跨进程 CUDA 句柄，对端跨进程时打开</td>
+</tr>
+<tr class="odd">
+<td><code>p2pConnectInfo.rank: int</code></td>
+<td>当前传输分配的拥有者 rank，可能等于本端或拓扑选出的中转 rank</td>
+</tr>
+<tr class="even">
+<td><code>p2pConnectInfo.read: int</code></td>
+<td>P2P 协议内存放置选择；Simple 读模式使用发端协议缓冲</td>
+</tr>
+<tr class="odd">
+<td><code>p2pConnectInfo.p2pBuff: ncclP2pBuff</code></td>
+<td>随连接资料交换的分配描述，connect 端据此映射</td>
+</tr>
+<tr class="even">
+<td><code>p2pSendResources.devMem: ncclSendMem*</code></td>
+<td>发送控制结构的本端视图，读模式时 Simple 区紧跟在此控制块后</td>
+</tr>
+<tr class="odd">
+<td><code>p2pRecvResources.devMem: ncclRecvMem*</code></td>
+<td>接收控制结构的本端视图，写模式时协议区从此控制块后开始</td>
+</tr>
+<tr class="even">
+<td><code>p2pSendResources.sendMemIpc</code> 和 <code>p2pRecvResources.sendMemIpc</code></td>
+<td><code>void*</code>，发送侧控制分配的跨进程打开记录。前者来自发送 setup，后者来自接收 connect</td>
+</tr>
+<tr class="odd">
+<td><code>p2pSendResources.recvMemIpc</code> 和 <code>p2pRecvResources.recvMemIpc</code></td>
+<td><code>void*</code>，接收侧控制分配的跨进程打开记录。前者来自发送 connect，后者来自接收 setup</td>
+</tr>
+</tbody>
+</table>
+</div><div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
+<thead>
+<tr class="header">
+<th>SHM 成员</th>
+<th>含义、写入与方向</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>shmConnectInfo.shmName[7]: char[]</code></td>
+<td>本端创建共享对象后的短名，对端据此打开同一个对象</td>
+</tr>
+<tr class="even">
+<td><code>shmConnectInfo.shmSize: int</code></td>
+<td>发送侧一般是 <code>sizeof(ncclSendMem)</code>；接收侧是 <code>sizeof(ncclRecvMem)+各协议容量</code></td>
+</tr>
+<tr class="odd">
+<td><code>shmSendResources.shmSize: int</code></td>
+<td>发送 setup 记录本端发送控制分配的字节数</td>
+</tr>
+<tr class="even">
+<td><code>shmSendResources.remShmSize: int</code></td>
+<td>发送 connect 从接收方描述取得接收分配总字节数，用于打开与释放对端映射</td>
+</tr>
+<tr class="odd">
+<td><code>shmSendResources.hostMem: ncclSendMem*</code></td>
+<td>本端发送分配的 CPU 映射，用于初始化和释放</td>
+</tr>
+<tr class="even">
+<td><code>shmSendResources.devHostMem: ncclSendMem*</code></td>
+<td>上述发送控制块的 GPU 视图，发送连接从其 <code>head</code> 判断已消费空间</td>
+</tr>
+<tr class="odd">
+<td><code>shmSendResources.remHostMem: ncclRecvMem*</code></td>
+<td>对端共享接收区在本进程 CPU 的基址</td>
+</tr>
+<tr class="even">
+<td><code>shmSendResources.devRemHostMem: ncclRecvMem*</code></td>
+<td>对端接收共享区的 GPU 基址。发送原语写入它后面的协议数据缓冲，推进其中的 <code>tail</code></td>
+</tr>
+<tr class="odd">
+<td><code>shmRecvResources.shmSize: int</code></td>
+<td>接收 setup 计算本端接收控制块加协议数据区合计字节数</td>
+</tr>
+<tr class="even">
+<td><code>shmRecvResources.remShmSize: int</code></td>
+<td>由发送方公布的共享分配字节数，用于打开和释放对端控制内存</td>
+</tr>
+<tr class="odd">
+<td><code>shmRecvResources.hostMem: ncclRecvMem*</code></td>
+<td>本地接收区 CPU 映射</td>
+</tr>
+<tr class="even">
+<td><code>shmRecvResources.devHostMem: ncclRecvMem*</code></td>
+<td>本地接收区 GPU 映射。原语从控制块后的协议槽读数据，检查控制块中的 <code>tail</code></td>
+</tr>
+<tr class="odd">
+<td><code>shmRecvResources.remHostMem: ncclSendMem*</code></td>
+<td>发送控制块在本进程的 CPU 映射</td>
+</tr>
+<tr class="even">
+<td><code>shmRecvResources.devRemHostMem: ncclSendMem*</code></td>
+<td>发送控制块在本 GPU 的地址，接收者读完协议槽后写它的 <code>head</code></td>
+</tr>
+</tbody>
+</table>
+</div><div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
+<thead>
+<tr class="header">
+<th>CollNet 对象或字段</th>
+<th>含义与消费者</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>collNetRecvConnectInfo.rank / nranks</code></td>
+<td>连接资料结构中声明的编号字段。本版实际调用插件 connect 使用 <code>collNetConnectArgs.rank</code>、<code>nranks</code>，并从 <code>collNetRecvConnectInfo</code> 取各端 <code>collNetHandle</code></td>
+</tr>
+<tr class="even">
+<td><code>collNetRecvConnectInfo.collNetHandle</code></td>
+<td>插件监听出来的连接句柄，连接阶段汇总并交给后端</td>
+</tr>
+<tr class="odd">
+<td><code>collNetSendConnectInfo.mhandles[]</code></td>
+<td>按协议传递接收端已注册的句柄，发送侧用它提交目标地址</td>
+</tr>
+<tr class="even">
+<td><code>collNetSendConnectInfo.reqFifo</code></td>
+<td>接收资源内 <code>reqFifo[][]</code> 的地址，发送代理用来找到接收目标</td>
+</tr>
+<tr class="odd">
+<td><code>collNetConnectArgs.rank / nranks / connectInfos</code></td>
+<td>提交给代理的插件 rank、插件规模和连接资料数组地址</td>
+</tr>
+<tr class="even">
+<td><code>setupReq.netDev / useGdr</code></td>
+<td>CollNet setup 给代理的两个选择值，确定设备与直接访问缓冲路径</td>
+</tr>
+<tr class="odd">
+<td><code>connectMap.shared / mems[] / offsets</code></td>
+<td>与 NET 同类的共享标志、区域数组、区内地址编码；<code>offsets</code> 的 <code>sendMem</code>、<code>recvMem</code>、<code>buffs[]</code> 分别定位两个控制块和各协议区域</td>
+</tr>
+<tr class="even">
+<td><code>connectMapMem.gpuPtr / cpuPtr / size</code></td>
+<td>CollNet 区域在 GPU、代理的视图基址及字节容积</td>
+</tr>
+<tr class="odd">
+<td><code>sendResources.map / recvResources.map</code></td>
+<td>各方向对应的地址映射表</td>
+</tr>
+<tr class="even">
+<td><code>sendResources.collNetComm / recvResources.collNetComm</code></td>
+<td>后端插件通信对象。发送提交 <code>Iallreduce</code>，接收侧用它安排可见性等操作</td>
+</tr>
+<tr class="odd">
+<td><code>sendResources.sendMem / recvResources.sendMem</code></td>
+<td>本方向的发送控制块视图，映射空间回收进度 <code>head</code></td>
+</tr>
+<tr class="even">
+<td><code>sendResources.recvMem / recvResources.recvMem</code></td>
+<td>本方向的接收控制块视图，映射 <code>tail</code>、片长和偏移</td>
+</tr>
+<tr class="odd">
+<td><code>sendResources.rank / recvResources.rank</code></td>
+<td>资源结构中的 rank 字段，当前收发主循环按 <code>sub-&gt;connection</code> 获取实际连接，插件编号见 <code>collNetRank</code></td>
+</tr>
+<tr class="even">
+<td><code>sendResources.nranks / recvResources.nranks</code></td>
+<td>资源结构内的数量字段。实际连接建立传入的插件规模由 <code>collNetConnectArgs.nranks</code> 提供</td>
+</tr>
+<tr class="odd">
+<td><code>sendResources.netDev / recvResources.netDev</code></td>
+<td>setup 保存网络设备号，供连接池调用和释放</td>
+</tr>
+<tr class="even">
+<td><code>sendResources.useGdr / recvResources.useGdr</code></td>
+<td>GDR 路径开关，决定共享区位置及接收可见性处理</td>
+</tr>
+<tr class="odd">
+<td><code>sendResources.gdcSync / recvResources.gdcSync</code></td>
+<td>可选的进度发布映射，发端用于 <code>head</code>，收端用于 <code>tail</code></td>
+</tr>
+<tr class="even">
+<td><code>recvResources.gdcFlush</code></td>
+<td>可选的接收可见性读取地址</td>
+</tr>
+<tr class="odd">
+<td><code>sendResources.gdrDesc / recvResources.gdrDesc</code></td>
+<td>GDRCopy 映射描述符，用于释放</td>
+</tr>
+<tr class="even">
+<td><code>sendResources.sendMhandles[]</code></td>
+<td>发送区注册句柄</td>
+</tr>
+<tr class="odd">
+<td><code>sendResources.recvMhandles[]</code></td>
+<td>自接收侧交换来的目标区域注册句柄</td>
+</tr>
+<tr class="even">
+<td><code>recvResources.mhandles[]</code></td>
+<td>接收侧登记的协议区注册句柄，供交换和接收可见性使用</td>
+</tr>
+<tr class="odd">
+<td><code>sendResources.step / recvResources.step</code></td>
+<td>两方向各自的持久步，任务启动时据 <code>base+nsteps</code> 预留结束位置</td>
+</tr>
+<tr class="even">
+<td><code>sendResources.reqFifo</code></td>
+<td>指向接收资源拥有的组通知数组</td>
+</tr>
+<tr class="odd">
+<td><code>recvResources.reqFifo[COLLNET_MAX_GROUPS][NCCL_STEPS]</code></td>
+<td>第一维是插件打包的子任务组，第二维是协议循环槽。由接收方向拥有、两侧代理协作</td>
+</tr>
+<tr class="even">
+<td><code>sendResources.collNetRank / recvResources.collNetRank</code></td>
+<td>连接阶段从 <code>args-&gt;rank</code> 保留插件内部 rank</td>
+</tr>
+<tr class="odd">
+<td><code>reqSlot.recvBuff: volatile void*</code></td>
+<td>接收 Proxy 发布插件结果目的地址，发送 Proxy 提交时读取。该请求完成后由发送 Proxy 清为 nullptr，接收 Proxy 观察此变化</td>
+</tr>
+<tr class="even">
+<td><code>reqSlot.size: volatile int</code></td>
+<td>发送 Proxy 填每子项预留字节数，接收 Proxy 以组内子项个数乘它定处理大小</td>
+</tr>
+<tr class="odd">
+<td><code>sharedResources.collNetListenComms[]</code></td>
+<td><code>void*[]</code>，按网络设备复用监听对象</td>
+</tr>
+<tr class="even">
+<td><code>sharedResources.collNetComms[]</code></td>
+<td><code>void*[]</code>，同下标保存已建立的插件通信对象</td>
+</tr>
+<tr class="odd">
+<td><code>sharedResources.commRefCount[]</code></td>
+<td><code>int[]</code>，连接使用计数，退出时控制何时释放共享通信对象</td>
+</tr>
+</tbody>
+</table>
+</div><p>举例，两个 CollNet 子项各预留 131,072 字节且合进同一组。第 0 项从共享槽基址开始，第 1 项从基址加 131,072 开始。<code>reqSlot.size</code> 填 131,072，插件请求处理两项合计 262,144 字节，按 <code>float</code> 计为 65,536 个元素。GPU 原语自己的 <code>nelem</code> 则按各自用户区间裁尾。<a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/p2p.cc#L21-L88">P2P 资源定义与映射</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/p2p.cc#L733-L855">P2P 地址连接</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/shm.cc#L14-L86">SHM 字段</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/shm.cc#L187-L449">SHM 分配和映射</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/coll_net.cc#L165-L369">CollNet 资源定义</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/coll_net.cc#L596-L609">建立连接和共享状态</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/coll_net.cc#L875-L926">共享插件对象</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/coll_net.cc#L1931-L2090">发送打包</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/coll_net.cc#L2318-L2517">接收发布</a></p>
+<p><a name="field-network-request"></a></p>
+<h3 id="35-内置-infiniband-的匹配记录请求和队列对">3.5 内置 InfiniBand 的匹配记录、请求和队列对</h3>
+<p>读网络后端时，先认清三种不同的内存地址。<code>ncclIbRequest.send.data</code> 是本次发送的本地数据起点，<code>ncclIbSendFifo.addr</code> 是接收端希望写入的远端数据起点，<code>ncclIbRemFifo.addr</code> 是发送端<strong>控制记录数组</strong>的远端地址。接收端先把目标数据描述写到对方控制数组，发送端取得描述后，才写入真正的数据。</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
+<thead>
+<tr class="header">
+<th><code>ncclIbRequest</code> 成员</th>
+<th>谁填入、读出和单位</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>verbs: ncclIbVerbs*</code></td>
+<td>分配请求时关联后端状态，<code>ncclIbTest</code> 用它找到完成队列和请求池</td>
+</tr>
+<tr class="even">
+<td><code>type: int</code></td>
+<td>发送、接收、可见性处理或空闲类型，决定完成项的解释</td>
+</tr>
+<tr class="odd">
+<td><code>events: int</code></td>
+<td>发送/接收请求初始化为队列对数，完成事件每到一个就减 1，归零才完成当前请求</td>
+</tr>
+<tr class="even">
+<td><code>addr: ncclSocketAddress*</code></td>
+<td>指向对端控制 socket 的地址信息，用于请求定位与出错日志</td>
+</tr>
+<tr class="odd">
+<td><code>nreqs: int</code></td>
+<td>同一批包含几项，发送取对端发布的项数，接收用提交的数组长度</td>
+</tr>
+<tr class="even">
+<td><code>send.size: int</code></td>
+<td>该发送请求总有效字节数，从代理 <code>Isend</code> 参数写入；它受对端公布的接收容量约束</td>
+</tr>
+<tr class="odd">
+<td><code>send.data: void*</code></td>
+<td>本地请求首地址，发送工作请求的本地散布聚集项从这里开始</td>
+</tr>
+<tr class="even">
+<td><code>send.lkey: uint32_t</code></td>
+<td>从本地内存注册对象取得的本地内存键，供网卡读取缓冲</td>
+</tr>
+<tr class="odd">
+<td><code>send.offset: int</code></td>
+<td>从本发送请求首地址算的字节进度，初始 0；每过一个队列对加规划分块长度</td>
+</tr>
+<tr class="even">
+<td><code>recv.sizes[]: int[]</code></td>
+<td>从完成通知回填。单项是发送总字节数；本版一次批接收多项时，拆立即数中各项是否有数据的标记，得到 0/1。此时逐项值用于识别有无数据</td>
+</tr>
+</tbody>
+</table>
+</div><div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
+<thead>
+<tr class="header">
+<th><code>ncclIbSendFifo</code> 成员</th>
+<th>发布方和读取方</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>addr: uint64_t</code></td>
+<td>接收方发布目标数据地址，发送方用来构造远端写地址</td>
+</tr>
+<tr class="even">
+<td><code>size: int</code></td>
+<td>接收方公布此地址最多接收多少字节，发送方校验自己的请求不超容量</td>
+</tr>
+<tr class="odd">
+<td><code>rkey: uint32_t</code></td>
+<td>接收方注册区的远端内存键，发送网卡经它访问目标区</td>
+</tr>
+<tr class="even">
+<td><code>nreqs: uint32_t</code></td>
+<td>该批的条目总数，发送方等对应项匹配后一起提交</td>
+</tr>
+<tr class="odd">
+<td><code>tag: uint32_t</code></td>
+<td>接收计划的匹配标签，普通 NET 中与对应发送方的 rank 配对</td>
+</tr>
+<tr class="even">
+<td><code>idx: uint64_t</code></td>
+<td>对端发布的队列序号，<code>fifoTail+1</code>。发送方期待 <code>fifoHead+1</code>，阻止把绕环前的旧记录当成新记录</td>
+</tr>
+</tbody>
+</table>
+</div><div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
+<thead>
+<tr class="header">
+<th><code>ncclIbSendComm</code> 或共用状态成员</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>ncclIbVerbs.dev: int</code></td>
+<td>当前后端设备索引，选内存注册和设备资源</td>
+</tr>
+<tr class="even">
+<td><code>ncclIbVerbs.pd: ibv_pd*</code></td>
+<td>设备保护域引用，分配与此连接匹配的队列对和内存权限</td>
+</tr>
+<tr class="odd">
+<td><code>ncclIbVerbs.cq: ibv_cq*</code></td>
+<td>网卡完成队列，<code>Test</code> 从此轮询完成记录</td>
+</tr>
+<tr class="even">
+<td><code>ncclIbVerbs.reqs[MAX_REQUESTS]: ncclIbRequest[]</code></td>
+<td>请求池，完成记录里的 <code>wr_id</code> 编码了该数组下标</td>
+</tr>
+<tr class="odd">
+<td><code>ncclIbVerbs.pad: uint64_t[1]</code></td>
+<td>公共状态结构内的布局保留</td>
+</tr>
+<tr class="even">
+<td><code>ncclIbSendComm.verbs: ncclIbVerbs</code></td>
+<td>此发送通信对象关联的后端状态</td>
+</tr>
+<tr class="odd">
+<td><code>ncclIbSendComm.fifo[][]: ncclIbSendFifo[][]</code></td>
+<td>接收端远程写入的匹配记录，第一维为请求组槽，第二维为组内项</td>
+</tr>
+<tr class="even">
+<td><code>ncclIbSendComm.fifoHead: uint64_t</code></td>
+<td>已取到的控制组进度，用 <code>%MAX_REQUESTS</code> 找匹配槽</td>
+</tr>
+<tr class="odd">
+<td><code>ncclIbSendComm.fifoReqs[][]: ncclIbRequest*[][]</code></td>
+<td>已到达的本地发送请求与对端项按槽配对。一组齐备后调用 <code>ncclIbMultiSend</code></td>
+</tr>
+<tr class="even">
+<td><code>ncclIbSendComm.wrs[]: ibv_send_wr[]</code></td>
+<td>本批用于提交到队列对的工作请求数组，携带远端地址、远端键以及完成通知参数</td>
+</tr>
+<tr class="odd">
+<td><code>ncclIbSendComm.sges[]: ibv_sge[]</code></td>
+<td>本地内存片描述，<code>addr</code>、<code>length</code>、<code>lkey</code> 分别指定本地地址、片长和本地键</td>
+</tr>
+<tr class="even">
+<td><code>ncclIbSendComm.sock: ncclSocket</code></td>
+<td>控制连接及对端地址，供就绪检测和诊断</td>
+</tr>
+<tr class="odd">
+<td><code>ncclIbSendComm.ready: int</code></td>
+<td>后端连接是否完成，<code>Isend</code> 在未就绪时暂不接纳当前请求</td>
+</tr>
+<tr class="even">
+<td><code>ncclIbSendComm.qps[]: ibv_qp*[]</code></td>
+<td>已建立的发送队列对，<code>ncclIbMultiSend</code> 按下标循环提交请求片</td>
+</tr>
+<tr class="odd">
+<td><code>ncclIbSendComm.nqps: int</code></td>
+<td>每连接实际队列对数，计算每队列对分片并初始化待完成事件数</td>
+</tr>
+<tr class="even">
+<td><code>ncclIbSendComm.fifoMr: ibv_mr*</code></td>
+<td>本端控制队列的注册对象，接收方需要对应远端键才能发布匹配记录</td>
+</tr>
+</tbody>
+</table>
+</div><div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
+<thead>
+<tr class="header">
+<th><code>ncclIbRecvComm</code> 及其子对象成员</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>ncclIbRecvComm.verbs: ncclIbVerbs</code></td>
+<td>接收方向的设备、保护域、完成队列及请求池</td>
+</tr>
+<tr class="even">
+<td><code>ncclIbRecvComm.remFifo: ncclIbRemFifo</code></td>
+<td>接收 Proxy 构建及发布匹配记录所用状态</td>
+</tr>
+<tr class="odd">
+<td><code>ncclIbRecvComm.sock: ncclSocket</code></td>
+<td>接收方向的控制 socket</td>
+</tr>
+<tr class="even">
+<td><code>ncclIbRecvComm.ready: int</code></td>
+<td>接收连接就绪标记，<code>Irecv</code> 先检查</td>
+</tr>
+<tr class="odd">
+<td><code>ncclIbRecvComm.qps[]: ibv_qp*[]</code></td>
+<td>接收方向的队列对，接收完成通知按每队列对预投递</td>
+</tr>
+<tr class="even">
+<td><code>ncclIbRecvComm.nqps: int</code></td>
+<td>接收方向的实际队列对数</td>
+</tr>
+<tr class="odd">
+<td><code>ncclIbRecvComm.gpuFlush: ncclIbGpuFlush</code></td>
+<td>GPU 数据可见性所需的一组资源</td>
+</tr>
+<tr class="even">
+<td><code>ncclIbRemFifo.elems[][]: ncclIbSendFifo[][]</code></td>
+<td>接收方本地构建供对端读取的匹配记录，组槽由 <code>fifoTail%MAX_REQUESTS</code> 决定</td>
+</tr>
+<tr class="odd">
+<td><code>ncclIbRemFifo.fifoTail: uint64_t</code></td>
+<td>接收方已发布控制组的累计进度</td>
+</tr>
+<tr class="even">
+<td><code>ncclIbRemFifo.addr: uint64_t</code></td>
+<td>发送方控制匹配数组地址，发控制记录时在它上面再加槽偏移</td>
+</tr>
+<tr class="odd">
+<td><code>ncclIbRemFifo.rkey: uint32_t</code></td>
+<td>上述远端控制区的内存键</td>
+</tr>
+<tr class="even">
+<td><code>ncclIbRemFifo.flags: uint32_t</code></td>
+<td>发布控制记录的工作请求标志，包含按配置选择的内联方式</td>
+</tr>
+<tr class="odd">
+<td><code>ncclIbRemFifo.mr: ibv_mr*</code></td>
+<td>接收方暂存匹配记录的本地注册对象</td>
+</tr>
+<tr class="even">
+<td><code>ncclIbRemFifo.sge: ibv_sge</code></td>
+<td>描述从本地暂存记录读出的起点、长度和键</td>
+</tr>
+<tr class="odd">
+<td><code>ncclIbGpuFlush.enabled: int</code></td>
+<td>接收资源是否启用后端可见性操作</td>
+</tr>
+<tr class="even">
+<td><code>ncclIbGpuFlush.hostMem: int</code></td>
+<td>可见性读取落到的一小块本地主机存储</td>
+</tr>
+<tr class="odd">
+<td><code>ncclIbGpuFlush.hostMr: ibv_mr*</code></td>
+<td>上述主机存储的注册对象</td>
+</tr>
+<tr class="even">
+<td><code>ncclIbGpuFlush.sge: ibv_sge</code></td>
+<td>告诉网卡把读取数据写到哪段注册的主机地址</td>
+</tr>
+<tr class="odd">
+<td><code>ncclIbGpuFlush.qp: ibv_qp*</code></td>
+<td>可见性处理用的本地自连队列对</td>
+</tr>
+</tbody>
+</table>
+</div><div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
+<thead>
+<tr class="header">
+<th>注册和连接参数成员</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>ncclIbMr.addr: uintptr_t</code></td>
+<td>按内存页向下对齐的本地地址，用来查注册缓存</td>
+</tr>
+<tr class="even">
+<td><code>ncclIbMr.pages: int</code></td>
+<td>注册覆盖的内存页数，用来判断已有区域能否覆盖本次请求</td>
+</tr>
+<tr class="odd">
+<td><code>ncclIbMr.refs: int</code></td>
+<td>已复用此注册区的引用数，注销时减少</td>
+</tr>
+<tr class="even">
+<td><code>ncclIbMr.mr: ibv_mr*</code></td>
+<td>真正的网卡内存注册对象，包含本地键和远端键</td>
+</tr>
+<tr class="odd">
+<td><code>ncclIbMrCache.slots: ncclIbMr*</code></td>
+<td>保存活动内存注册的槽数组</td>
+</tr>
+<tr class="even">
+<td><code>ncclIbMrCache.capacity: int</code></td>
+<td>已分配槽数，用于判断是否扩容</td>
+</tr>
+<tr class="odd">
+<td><code>ncclIbMrCache.population: int</code></td>
+<td>当前有效注册条目数</td>
+</tr>
+<tr class="even">
+<td><code>ncclIbQpInfo.lid / ib_port / link_layer</code></td>
+<td>建立队列对时交换的端口路径标识、端口号和链路类型</td>
+</tr>
+<tr class="odd">
+<td><code>ncclIbQpInfo.qpn[]</code></td>
+<td>每条对端队列对的硬件编号，按相同队列对下标设置</td>
+</tr>
+<tr class="even">
+<td><code>ncclIbQpInfo.spn / iid</code></td>
+<td>全局地址的前缀和接口部分，用于需要全局寻址的连接</td>
+</tr>
+<tr class="odd">
+<td><code>ncclIbQpInfo.mtu</code></td>
+<td>建立路径需要的最大传输单元配置</td>
+</tr>
+<tr class="even">
+<td><code>ncclIbQpInfo.fifoRkey / fifoAddr</code></td>
+<td><strong>控制匹配数组</strong>的远端键和首地址，用于初始化 <code>remFifo</code></td>
+</tr>
+<tr class="odd">
+<td><code>ncclIbCommStage.state / offset</code></td>
+<td>非阻塞建连阶段枚举，以及控制消息读写的字节进度</td>
+</tr>
+<tr class="even">
+<td><code>ncclIbCommStage.buffer / comm</code></td>
+<td>建连过程中暂存的消息缓冲和尚未交付的后端通信对象</td>
+</tr>
+<tr class="odd">
+<td><code>ncclIbHandle.connectAddr / stage</code></td>
+<td>对端连接地址和本地亲自推进的建连阶段</td>
+</tr>
+<tr class="even">
+<td><code>ncclIbListenComm.dev / sock / stage</code></td>
+<td>监听所用设备、控制 socket 及接受连接进度</td>
+</tr>
+</tbody>
+</table>
+</div><p>工作请求里的 <code>wr_id</code> 和 <code>imm_data</code> 是两条不同的信息。前者帮助本地从完成记录反查请求池，后者被对端用来解释接收完成。队列对内分片示例见第 6.4 节。<a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net_ib.cc#L63-L171">InfiniBand 结构</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net_ib.cc#L968-L1442">连接和请求定义</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net_ib.cc#L2616-L2770">注册缓存</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net_ib.cc#L2887-L3040">构造和划分工作请求</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net_ib.cc#L3134-L3379">匹配与发布接收地址</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net_ib.cc#L3729-L3829">完成结果的单项与批量解释</a></p>
+<h3 id="36-socket-后端的请求与字节进度">3.6 Socket 后端的请求与字节进度</h3>
+<p>普通 NET 换成 Socket 后端时，设备仍按第 6 节通过协议槽和 Proxy 交接。同一个网络请求进入 Socket 之后，用已有连接的收发线程搬运 TCP 字节流。需要区别<strong>请求层的进度</strong>与<strong>单 socket 子任务的进度</strong>。</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
+<thead>
+<tr class="header">
+<th>Socket 对象成员</th>
+<th>来源与读法</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>ncclSocketRequest.op: int</code></td>
+<td><code>Isend</code> / <code>Irecv</code> 设置发送或接收方向</td>
+</tr>
+<tr class="even">
+<td><code>ncclSocketRequest.data: void*</code></td>
+<td>当前普通 NET 请求在协议缓冲中的起点</td>
+</tr>
+<tr class="odd">
+<td><code>ncclSocketRequest.size: int</code></td>
+<td>发送时为请求字节数；接收先给容量，交换长度后取本请求实际字节数</td>
+</tr>
+<tr class="even">
+<td><code>ncclSocketRequest.ctrlSock: ncclSocket*</code></td>
+<td>交换请求长度的控制 socket，零个数据 socket 时也能走此连接</td>
+</tr>
+<tr class="odd">
+<td><code>ncclSocketRequest.offset: int</code></td>
+<td>交换长度后清零，无数据 socket 的路径用它跟踪请求数据已搬字节。交换长度本身用 <code>ncclSocketTest</code> 的局部 <code>offset</code></td>
+</tr>
+<tr class="even">
+<td><code>ncclSocketRequest.used: int</code></td>
+<td>请求在池中的占用或进度状态，<code>Test</code> 据它切换阶段并回收</td>
+</tr>
+<tr class="odd">
+<td><code>ncclSocketRequest.comm: ncclSocketComm*</code></td>
+<td>指向所属后端通信对象，找数据连接、辅助线程和队列</td>
+</tr>
+<tr class="even">
+<td><code>ncclSocketRequest.tasks[MAX_SOCKETS]: ncclSocketTask*[]</code></td>
+<td>这条请求拆出的各 socket 传输任务</td>
+</tr>
+<tr class="odd">
+<td><code>ncclSocketRequest.nSubs: int</code></td>
+<td>实际拆出的任务数，检查这些子项是否均完成</td>
+</tr>
+<tr class="even">
+<td><code>ncclSocketTask.op: int</code></td>
+<td>从请求复制发送/接收方向</td>
+</tr>
+<tr class="odd">
+<td><code>ncclSocketTask.data: void*</code></td>
+<td>请求基址加分给此数据 socket 的起始偏移</td>
+</tr>
+<tr class="even">
+<td><code>ncclSocketTask.size: int</code></td>
+<td>该子任务需要搬运的字节数</td>
+</tr>
+<tr class="odd">
+<td><code>ncclSocketTask.sock: ncclSocket*</code></td>
+<td>本子任务使用的数据连接</td>
+</tr>
+<tr class="even">
+<td><code>ncclSocketTask.offset: int</code></td>
+<td>此子任务已搬运的字节数，允许在后续进度调用接着发送或接收</td>
+</tr>
+<tr class="odd">
+<td><code>ncclSocketTask.used: int</code></td>
+<td>线程任务槽占用标记</td>
+</tr>
+<tr class="even">
+<td><code>ncclSocketTask.result: ncclResult_t</code></td>
+<td>搬运结果，测试完成阶段检查</td>
+</tr>
+<tr class="odd">
+<td><code>ncclSocketTaskQueue.next: int</code></td>
+<td>下一次安排任务时的队列扫描索引</td>
+</tr>
+<tr class="even">
+<td><code>ncclSocketTaskQueue.len: int</code></td>
+<td>辅助线程任务队列容量</td>
+</tr>
+<tr class="odd">
+<td><code>ncclSocketTaskQueue.tasks: ncclSocketTask*</code></td>
+<td>任务存储的起点，线程遍历其中已占用任务</td>
+</tr>
+<tr class="even">
+<td><code>ncclSocketThreadResources.threadTaskQueue: ncclSocketTaskQueue</code></td>
+<td>每个辅助线程自己的转运任务队列</td>
+</tr>
+<tr class="odd">
+<td><code>ncclSocketThreadResources.stop: int</code></td>
+<td>通知辅助线程退出的标记</td>
+</tr>
+<tr class="even">
+<td><code>ncclSocketThreadResources.comm: ncclSocketComm*</code></td>
+<td>该线程所属通信对象</td>
+</tr>
+<tr class="odd">
+<td><code>ncclSocketThreadResources.threadLock: pthread_mutex_t</code></td>
+<td>保护队列上新任务的发布和线程等待操作</td>
+</tr>
+<tr class="even">
+<td><code>ncclSocketThreadResources.threadCond: pthread_cond_t</code></td>
+<td>唤醒等待任务的辅助线程</td>
+</tr>
+<tr class="odd">
+<td><code>ncclSocketComm.ctrlSock: ncclSocket</code></td>
+<td>控制 socket，先交换请求长度；无数据 socket 时也搬用户数据</td>
+</tr>
+<tr class="even">
+<td><code>ncclSocketComm.socks[MAX_SOCKETS]: ncclSocket[]</code></td>
+<td>可并行搬运的数据 socket 数组</td>
+</tr>
+<tr class="odd">
+<td><code>ncclSocketComm.dev: int</code></td>
+<td>本通信对象的后端网络设备编号</td>
+</tr>
+<tr class="even">
+<td><code>ncclSocketComm.cudaDev: int</code></td>
+<td>创建通信时所在 CUDA 设备号，辅助线程启动时沿用相应设备上下文</td>
+</tr>
+<tr class="odd">
+<td><code>ncclSocketComm.nSocks: int</code></td>
+<td>此连接的数据 socket 数。<code>Test</code> 用它把请求候选字节数均分</td>
+</tr>
+<tr class="even">
+<td><code>ncclSocketComm.nThreads: int</code></td>
+<td>与数据 socket 配合的辅助线程数</td>
+</tr>
+<tr class="odd">
+<td><code>ncclSocketComm.nextSock: int</code></td>
+<td>下次分派数据任务选 socket 的轮转索引</td>
+</tr>
+<tr class="even">
+<td><code>ncclSocketComm.requests[]: ncclSocketRequest[]</code></td>
+<td>后端请求池，<code>ncclSocketGetRequest</code> 找可用项</td>
+</tr>
+<tr class="odd">
+<td><code>ncclSocketComm.helperThread[MAX_THREADS]: pthread_t[]</code></td>
+<td>按线程索引保存辅助线程句柄</td>
+</tr>
+<tr class="even">
+<td><code>ncclSocketComm.threadResources[MAX_THREADS]: ncclSocketThreadResources[]</code></td>
+<td>同一线程索引对应的任务队列与同步资源</td>
+</tr>
+<tr class="odd">
+<td><code>ncclSocketCommStage.state: ncclSocketCommState</code></td>
+<td>非阻塞控制连接的当前阶段</td>
+</tr>
+<tr class="even">
+<td><code>ncclSocketCommStage.iteration: uint8_t</code></td>
+<td>正在建立第几个数据或控制 socket</td>
+</tr>
+<tr class="odd">
+<td><code>ncclSocketCommStage.sock: ncclSocket*</code></td>
+<td>当前阶段正在建立的 socket</td>
+</tr>
+<tr class="even">
+<td><code>ncclSocketCommStage.comm: ncclSocketComm*</code></td>
+<td>暂未交付的后端通信对象</td>
+</tr>
+<tr class="odd">
+<td><code>ncclSocketHandle.connectAddr: ncclSocketAddress</code></td>
+<td>监听方公布给连接方的控制地址</td>
+</tr>
+<tr class="even">
+<td><code>ncclSocketHandle.nSocks: int</code></td>
+<td>与对端交换的此连接数据 socket 数</td>
+</tr>
+<tr class="odd">
+<td><code>ncclSocketHandle.nThreads: int</code></td>
+<td>此连接的辅助线程配置</td>
+</tr>
+<tr class="even">
+<td><code>ncclSocketHandle.stage: ncclSocketCommStage</code></td>
+<td>连接方持续推进、尚未完成的状态</td>
+</tr>
+<tr class="odd">
+<td><code>ncclSocketListenComm.sock: ncclSocket</code></td>
+<td>监听控制 socket</td>
+</tr>
+<tr class="even">
+<td><code>ncclSocketListenComm.stage: ncclSocketCommStage</code></td>
+<td>接入方记录的建连进度</td>
+</tr>
+<tr class="odd">
+<td><code>ncclSocketListenComm.nSocks: int</code></td>
+<td>监听方采用的数据 socket 配置</td>
+</tr>
+<tr class="even">
+<td><code>ncclSocketListenComm.nThreads: int</code></td>
+<td>监听方采用的辅助线程配置</td>
+</tr>
+<tr class="odd">
+<td><code>ncclSocketListenComm.dev: int</code></td>
+<td>监听和接收所用的后端网络设备编号</td>
+</tr>
+</tbody>
+</table>
+</div><div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
+<thead>
+<tr class="header">
+<th>Socket 子任务计算量</th>
+<th>来源与用途</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>ncclSocketTest::data: int</code></td>
+<td>控制连接交换的实际请求长度，接收端检查是否超过本端容量</td>
+</tr>
+<tr class="even">
+<td><code>ncclSocketTest::offset: int</code></td>
+<td>临时控制消息已经交换的字节数</td>
+</tr>
+<tr class="odd">
+<td><code>ncclSocketTest::taskSize: int</code></td>
+<td><code>max(MIN_CHUNKSIZE,ceil(request.size/nSocks))</code>，候选子任务大小</td>
+</tr>
+<tr class="even">
+<td><code>ncclSocketTest::chunkOffset: int</code></td>
+<td>从单次网络请求起点开始的字节偏移</td>
+</tr>
+<tr class="odd">
+<td><code>ncclSocketTest::chunkSize: int</code></td>
+<td>候选子任务再按请求剩余字节裁剪</td>
+</tr>
+<tr class="even">
+<td><code>ncclSocketTest::nCompleted: int</code></td>
+<td>已经完成的 socket 子任务数，达到 <code>nSubs</code> 后归还池中槽位</td>
+</tr>
+</tbody>
+</table>
+</div><p><a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net_socket.cc#L391-L629">Socket 结构</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net_socket.cc#L1344-L1385">获得请求槽</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net_socket.cc#L1568-L1684">测试并拆分请求</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net_socket.cc#L1747-L1800">后端收发入口</a></p>
 <h2 id="4-切分和地址变量索引">4. 切分和地址变量索引</h2>
-<p>源码用同一个变量名表达不同层次的量。先找它的声明位置，再看它的单位及相对起点。下表中的 <code>ceil(a/b)</code> 表示向上取整，<code>roundUp(a,b)</code> 表示把 <code>a</code> 向上对齐到 <code>b</code> 的倍数。</p>
+<p>读地址公式时，先问偏移从哪个地址开始算。<code>gridOffset</code> 从用户数组起点算，Simple 的 <code>genericOp::offset</code> 从当前块起点算，<code>offsFifo[]</code> 从共享协议池起点算，<code>req-&gt;send.offset</code> 从当前网络请求起点算。四个起点分别用在不同代码层。以下 <code>ceil</code> 为向上取整，<code>roundUp(a,b)</code> 为把 <code>a</code> 向上对齐到 <code>b</code> 的倍数。</p>
 <h3 id="41-host-怎样计算连接预算">4.1 Host 怎样计算连接预算</h3>
 <div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
 <thead>
 <tr class="header">
-<th>名字</th>
-<th>身份和单位</th>
-<th>从哪里得到和值交给谁</th>
+<th><code>getAlgoInfo</code> 或聚合规划的变量</th>
+<th>谁填入、单位和用途</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>collNetTypeSupport: int</code></td>
+<td>参数，当前调用的数据类型、归约和插件是否支持 CollNet，等于 1 才保留此候选</td>
+</tr>
+<tr class="even">
+<td><code>numPipeOps: int</code></td>
+<td>参数，估时考虑的流水操作量。聚合时可取 <code>perChannelOps</code></td>
+</tr>
+<tr class="odd">
+<td><code>a: int</code></td>
+<td>候选算法下标，胜出的值写入 <code>info.algorithm</code></td>
+</tr>
+<tr class="even">
+<td><code>p: int</code></td>
+<td>候选协议下标，胜出的值写入 <code>info.protocol</code></td>
+</tr>
+<tr class="odd">
+<td><code>time: float</code></td>
+<td>当前组合估计耗时，单位微秒。负值表示候选不可用</td>
+</tr>
+<tr class="even">
+<td><code>minTime: float</code></td>
+<td>当前最短的有效候选耗时，发现更短者时一起更新算法、协议</td>
+</tr>
+<tr class="odd">
+<td><code>nc: int</code></td>
+<td>从调用预设或通信器通道数起步。按消息大小缩减后写 <code>info.nChannels</code></td>
+</tr>
+<tr class="even">
+<td><code>nt: int</code></td>
+<td>取该算法与协议的线程预算。缩减后若为 Simple 再补同步用 warp，写 <code>info.nThreads</code></td>
+</tr>
+<tr class="odd">
+<td><code>threadThreshold: int</code></td>
+<td>取预调优的规模门槛，和通道数、线程数等一起乘，比较消息字节量</td>
+</tr>
+<tr class="even">
+<td><code>ncSwitch: int</code></td>
+<td>CollNet 中阶段性的通道边界，从 16 逐档折半</td>
+</tr>
+<tr class="odd">
+<td><code>flag: bool</code></td>
+<td>当前消息规模满足继续缩减通道的条件，控制 CollNet 的门槛循环</td>
+</tr>
+<tr class="even">
+<td><code>ncclSetupAsyncKernels::channelSize: size_t</code></td>
+<td>聚合路径的目标通道字节量，用 <code>ceil(info.nBytes/channelSize)</code> 初选本项通道数</td>
+</tr>
+<tr class="odd">
+<td><code>channelUsed: int</code></td>
+<td>聚合各项所需逻辑通道数之和，用来得到实际通道覆盖预算</td>
+</tr>
+<tr class="even">
+<td><code>homogeneous: int</code></td>
+<td>各调用的类型、设备归约和数据类型是否相同，决定能否按 <code>total</code> 统筹估时</td>
+</tr>
+<tr class="odd">
+<td><code>allCollNetSupport: int</code></td>
+<td>聚合项对 CollNet 的支持检查结果，作为估时准入参数</td>
+</tr>
+<tr class="even">
+<td><code>total: ncclInfo</code></td>
+<td>估时用临时描述，保存同类操作、总字节数和通道数</td>
+</tr>
+<tr class="odd">
+<td><code>perChannelOps: int</code></td>
+<td><code>ceil(channelUsed/total.nChannels)</code>，作为估计流水操作数</td>
+</tr>
+</tbody>
+</table>
+</div><p><a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L1143-L1249">算法和线程选择</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L2173-L2262">聚合规模与通道预算</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/graph/tuning.cc#L886-L918">算法估时</a></p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
+<thead>
+<tr class="header">
+<th>名字及类型</th>
+<th>初值与单位</th>
+<th>下一个使用者</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
 <td><code>NCCL_STEPS</code></td>
-<td>编译期宏，8 个协议槽</td>
-<td>集合及逐点路径用它算物理槽容量，设备和代理用它对连接进度取模</td>
+<td>协议槽深度的编译期宏，等于 8</td>
+<td><code>buffSizes[p]/8</code> 得到物理槽容量，连接绝对计数对 8 取模得到槽号</td>
 </tr>
 <tr class="even">
-<td><code>comm-&gt;buffSizes[protocol]</code></td>
-<td>通信器成员，字节</td>
-<td><code>computeBuffSizes</code> 用协议默认或环境变量配置，同时填 Host 和设备通信器的容量</td>
+<td><code>computeColl::stepSize: int</code></td>
+<td><code>comm-&gt;buffSizes[info-&gt;protocol]/NCCL_STEPS</code>，字节/物理槽</td>
+<td>乘 <code>chunkSteps</code> 得候选块字节数，乘 <code>sliceSteps</code> 得代理 <code>nbytes</code></td>
 </tr>
 <tr class="odd">
-<td><code>computeColl::stepSize</code></td>
-<td><code>int</code> 局部变量，字节每物理槽</td>
-<td><code>buffSizes[protocol] / 8</code>。用于计算 <code>chunkSize</code> 和 <code>proxyOp-&gt;nbytes</code></td>
+<td><code>computeColl::chunkSteps: int</code></td>
+<td>Ring Simple 用接口传入的块步宽。Ring AllReduce 为 4，其他算法协议通过条件选择 1</td>
+<td>乘候选槽容量得到 <code>chunkSize</code>，并乘块的传递次数换算代理总 step</td>
 </tr>
 <tr class="even">
-<td><code>computeColl::chunkSteps</code>、<code>sliceSteps</code></td>
-<td><code>int</code> 局部变量，连接 step 数</td>
-<td>Ring + Simple 取接口预设，其他集合组合取 1。AllReduce 的预设为 4 和 2。它们写入 <code>proxyOp</code></td>
+<td><code>computeColl::sliceSteps: int</code></td>
+<td>Ring Simple 采用接口片步宽，Ring AllReduce 为 2，其他组合通过条件取 1</td>
+<td>进入代理；回调每推进一片时加相应步数</td>
 </tr>
 <tr class="odd">
-<td><code>computeColl::chunkSize</code></td>
-<td><code>int</code> 局部变量，每块候选物理字节数</td>
-<td>初值 <code>stepSize × chunkSteps</code>，部分 Tree、CollNet 分支会对它减半。写到 <code>proxyOp-&gt;chunkSize</code>，特定算法还换算为 <code>work-&gt;lastChunkSize</code></td>
+<td><code>computeColl::chunkSize: int</code></td>
+<td>物理候选块字节数，初值 <code>stepSize*chunkSteps</code>。Tree 和 CollNet 某些组合在门槛范围内反复减半</td>
+<td>一部分分支换算成 <code>work-&gt;lastChunkSize</code>，同时进入 <code>proxyOp-&gt;chunkSize</code> 和有效块容量计算</td>
 </tr>
 <tr class="even">
-<td><code>computeColl::sliceSize</code>、<code>loopSize</code></td>
-<td>仅 LL 分支的 <code>const ssize_t</code> 局部量，分别为一个 LL 物理槽的有效字节数、整轮有效字节数</td>
-<td><code>sliceSize = stepSize / 2</code>，<code>loopSize = nChannels × nchunksPerLoop × sliceSize</code>。Host 用总字节数对这轮跨度求余，再平均并对齐得到 <code>lastChunkSize</code></td>
+<td><code>computeColl::sliceSize: const ssize_t</code></td>
+<td>只在 LL 分支，等于 <code>stepSize*sizeof(uint64_t)/sizeof(ncclLLFifoLine)</code>，即一槽有效用户字节数</td>
+<td>用于 LL 路径的 Host <code>loopSize</code></td>
 </tr>
 <tr class="odd">
-<td><code>computeColl::chunkEffectiveSize</code></td>
-<td><code>int</code> 局部变量，每块可计入用户数据的字节数</td>
-<td>Simple 使用候选块字节数，LL 除以 2，LL128 按协议行的 15 个数据字和 1 个标记字折算</td>
+<td><code>computeColl::loopSize: const ssize_t</code></td>
+<td>也只在 LL 分支声明。<code>info-&gt;nChannels*info-&gt;nchunksPerLoop*sliceSize</code>，单位字节</td>
+<td>用总字节除该量求完整轮与余量，对余量平均后按 <code>nThreads*sizeof(uint64_t)</code> 对齐，最后换元素放 <code>lastChunkSize</code></td>
 </tr>
 <tr class="even">
-<td><code>info-&gt;nchunksPerLoop</code>、<code>info-&gt;nstepsPerLoop</code></td>
-<td><code>ncclInfo</code> 的 <code>int</code> 成员，每通道块数、每连接方向的块操作次数</td>
-<td>Ring AllReduce 分别为 <code>nranks</code>、<code>2*(nranks-1)</code>。Tree AllReduce 为 1、1，CollNet AllReduce 为 <code>nHeads</code>、1。后者预算的是有关连接的一次块传递</td>
+<td><code>computeColl::nNodes: int</code></td>
+<td>Tree LL128 读取通信器节点数</td>
+<td>算平均每节点 rank 数和缩块门槛</td>
 </tr>
 <tr class="odd">
-<td><code>nLoops</code></td>
-<td><code>int</code> 局部变量，轮数</td>
-<td><code>ceil(info-&gt;nBytes /(nChannels × nchunksPerLoop × chunkEffectiveSize))</code>，用于 <code>proxyOp-&gt;nsteps</code></td>
+<td><code>computeColl::ppn: float</code></td>
+<td>Tree LL128 中 <code>nRanks/nNodes</code></td>
+<td>与 <code>nstepsLL128</code> 一起计算两个缩块阈值</td>
 </tr>
 <tr class="even">
-<td><code>proxyOp-&gt;nsteps</code></td>
-<td><code>ncclProxyOp</code> 成员，连接 step 数</td>
-<td><code>nLoops × info-&gt;nstepsPerLoop × chunkSteps</code>。每条需要 Proxy 的连接方向分别使用该预算</td>
+<td><code>computeColl::nstepsLL128: float</code></td>
+<td>Tree LL128 的门槛估计量，<code>1+log2i(nNodes)+0.1*ppn</code></td>
+<td>与通道候选块能覆盖的轮数比较，选择 <code>lastChunkSize</code></td>
+</tr>
+<tr class="odd">
+<td><code>computeColl::chunkEffectiveSize: int</code></td>
+<td>每块计入用户数据的字节数。Simple 保持候选量，LL 减半，LL128 扣掉每行标记字</td>
+<td>放进总消息量除以每轮有效容量的分母</td>
+</tr>
+<tr class="even">
+<td><code>computeColl::nLoops: int</code></td>
+<td>向上取整的 Host 轮数，分母是 <code>nChannels*nchunksPerLoop*chunkEffectiveSize</code></td>
+<td>乘 <code>nstepsPerLoop</code> 与 <code>chunkSteps</code> 生成代理总步数</td>
+</tr>
+<tr class="odd">
+<td><code>ncclEnqueueCollKernel::channelSize: size_t</code></td>
+<td><code>elem-&gt;count*ncclTypeSize(proxyOp-&gt;dtype)/elem-&gt;nChannels</code>，估算该任务占用单实际通道的字节量</td>
+<td>累加到 <code>channel-&gt;totalSize</code>，供较短队列分配使用</td>
+</tr>
+<tr class="even">
+<td><code>ncclEnqueueCollKernel::channelId: int</code></td>
+<td><code>getNextChannel</code> 返回实际通道</td>
+<td>选 <code>comm-&gt;channels[channelId]</code> 和代理的拓扑边</td>
+</tr>
+<tr class="odd">
+<td><code>ncclEnqueueCollKernel::bid: int</code></td>
+<td>本次操作遍历的逻辑通道序号，写到 <code>elem-&gt;bid</code></td>
+<td>GPU 用这个序号排列该操作的用户地址段</td>
+</tr>
+<tr class="even">
+<td><code>ncclEnqueueCollKernel::opIndex: int</code></td>
+<td>聚合路径下，由 <code>(workFifoTail-1+NCCL_MAX_OPS)%NCCL_MAX_OPS</code> 求上一条记录槽</td>
+<td>尝试在兼容的记录内拼工作项</td>
+</tr>
+<tr class="odd">
+<td><code>ncclEnqueueCollKernel::segment: int</code></td>
+<td>上一条可聚合记录的项下标，-1 表示要开新记录</td>
+<td><code>enqueueSegOp</code> 把工作项写到该槽</td>
+</tr>
+<tr class="even">
+<td><code>getP2pChunkSize::size: size_t</code></td>
+<td>逐点 Host 候选通道段字节数，按最小通道数均分、必要时增加通道，并按物理槽容量对齐</td>
+<td>分别成为 <code>sendChunkSize</code> 和 <code>recvChunkSize</code>，给 <code>sendOffset/recvOffset</code> 步距</td>
+</tr>
+<tr class="odd">
+<td><code>ncclProxyComputeP2p::stepSize: int</code></td>
+<td>逐点原语上限的初值，<code>buffSizes[SIMPLE]/8/4</code>，单位字节</td>
+<td>结合连接和本段长度变为 <code>info.chunkSize</code>，详细决策见第 8 节</td>
 </tr>
 </tbody>
 </table>
-</div><p><a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/init.cc#L1053-L1147">协议缓冲默认值</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L1348-L1367">每轮计划</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L1547-L1657">Host 大小计算</a></p>
+</div><p><a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L1547-L1659">Host 计算和缩块分支</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L1348-L1367">每轮计划</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L2999-L3069">集合入队</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/group.cc#L510-L526">逐点通道段</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L1233-L1344">逐点微块和代理</a></p>
+<p><a name="field-algorithm-offset"></a></p>
 <h3 id="42-gpu-怎样算用户数组地址">4.2 GPU 怎样算用户数组地址</h3>
 <div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
 <thead>
 <tr class="header">
-<th>名字</th>
-<th>身份、类型和单位</th>
-<th>从哪里得到，以及读它的位置</th>
+<th>Ring AllReduce 的变量和类型</th>
+<th>来源与单位</th>
+<th>谁使用</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td><code>args</code></td>
-<td>GPU 算法入口的 <code>ncclWorkElem*</code> 参数</td>
-<td><code>RunWork</code> 从 <code>ncclWork</code> 中取本项地址传入。设备的逐点入口则收 <code>ncclWorkElemP2p*</code></td>
+<td><code>args: ncclWorkElem*</code></td>
+<td><code>RunWork</code> 把本实际通道当前工作记录中的一个设备项传入</td>
+<td>读用户地址、逻辑通道、元素数、线程数和标量。逐点设备函数使用另一种 <code>ncclWorkElemP2p*</code></td>
 </tr>
 <tr class="even">
-<td><code>tid</code>、<code>nthreads</code></td>
-<td>GPU 局部 <code>int</code>，线程编号和线程数</td>
-<td>Ring AllReduce 用 <code>threadIdx.x</code>、<code>args-&gt;header.nWarps × 32</code>。通信原语内部也有对应的线程角色属性</td>
+<td><code>tid: const int</code></td>
+<td><code>threadIdx.x</code>，GPU 线程块内编号</td>
+<td>创建原语时作为线程索引，决定同步和搬运角色</td>
 </tr>
 <tr class="odd">
-<td><code>bid</code>、<code>nChannels</code></td>
-<td>Ring 等算法的局部 <code>int</code>，通道逻辑编号与总数</td>
-<td>来源是 <code>args-&gt;bid</code>、<code>args-&gt;nChannels</code>。<code>ncclKernel</code> 还有局部同名 <code>bid = blockIdx.x</code>，那个变量用来选实际通道</td>
+<td><code>nthreads: const int</code></td>
+<td><code>args-&gt;header.nWarps*WARP_SIZE</code></td>
+<td>参与线程数，Ring Simple 用它计算对齐粒度</td>
 </tr>
 <tr class="even">
-<td><code>nranks</code>、<code>ringIx</code></td>
-<td>GPU 局部 <code>int</code>，rank 数与本 rank 的环位置</td>
-<td>来自 <code>ncclShmem.comm.nRanks</code>、<code>ring-&gt;index</code>，参与轮跨度和首发块编号</td>
+<td><code>bid: const int</code></td>
+<td><code>args-&gt;bid</code>，当前任务的逻辑通道序号</td>
+<td><code>calcOffset</code> 用它排用户数组。<code>ncclKernel::bid=blockIdx.x</code> 是另一个实际通道索引</td>
 </tr>
 <tr class="odd">
-<td><code>size</code></td>
-<td>GPU 的 <code>ssize_t</code> 局部量，按类型 <code>T</code> 计的元素数</td>
-<td>来自 <code>args-&gt;count</code>，作为循环与边界裁剪条件</td>
+<td><code>nChannels: const int</code></td>
+<td><code>args-&gt;nChannels</code>，本操作参与逻辑通道数</td>
+<td>用于 <code>loopSize</code>、尾轮均分和 LL 系列的排址</td>
 </tr>
 <tr class="even">
-<td><code>runRing::chunkSize</code></td>
-<td><code>const ssize_t</code> 局部变量，基准块元素数</td>
-<td><code>Proto::calcBytePerStep()/sizeof(T)</code>，Simple 再乘每块的连接步数。Ring AllReduce 在设备自己计算</td>
+<td><code>ring: ncclRing*</code></td>
+<td>指向 <code>ncclShmem.channel.ring</code></td>
+<td>从 <code>prev</code>、<code>next</code> 构建原语，从 <code>index</code> 得到环上角色</td>
 </tr>
 <tr class="odd">
-<td><code>runRing::loopSize</code></td>
-<td><code>const ssize_t</code> 局部变量，一轮基准覆盖元素数</td>
-<td>Ring AllReduce 取 <code>nChannels × nranks × chunkSize</code>。用于 <code>gridOffset += loopSize</code></td>
+<td><code>ringIx: int</code></td>
+<td><code>ring-&gt;index</code>，本 rank 的环上位置</td>
+<td>决定首发块、归约完成块和最后接收块</td>
 </tr>
 <tr class="even">
-<td><code>gridOffset</code></td>
-<td><code>ssize_t</code> 循环局部变量，距用户数组起点的元素偏移</td>
-<td>从 0 开始，按基准轮跨度累加。第二轮起点等于第一轮覆盖的元素数</td>
+<td><code>nranks: const int</code></td>
+<td><code>ncclShmem.comm.nRanks</code></td>
+<td>决定每轮每通道地址块数，以及两阶段循环次数</td>
 </tr>
 <tr class="odd">
-<td><code>minChunkSize</code>、<code>realChunkSize</code></td>
-<td>Ring AllReduce 的局部量，分别是对齐粒度（<code>int</code>）、用于本轮地址排列的块步长（<code>ssize_t</code>）</td>
-<td>LL、LL128 分支显式算 <code>minChunkSize</code>。Simple 分支在取平均并限到基准块长后，按含有 <code>nthreads-WARP_SIZE</code> 的表达式对齐。实际元素数还要看 <code>nelem</code></td>
+<td><code>size: const ssize_t</code></td>
+<td><code>args-&gt;count</code>，按设备 <code>T</code> 的元素数</td>
+<td>循环总边界，局部读取长度用 <code>size-offset</code> 裁尾</td>
 </tr>
 <tr class="even">
-<td><code>chunk</code>、<code>j</code></td>
-<td>Ring AllReduce 局部 <code>int</code>，环内块编号和算法内部阶段循环计数</td>
-<td><code>chunk</code> 由 <code>ringIx</code>、<code>nranks</code> 和 <code>j</code> 算出。首发 <code>chunk = modRanks(ringIx + nranks - 1)</code>，同一轮里随收发阶段改变</td>
+<td><code>runRing::chunkSize: const ssize_t</code></td>
+<td>基准块<strong>有效元素数</strong>。先把 <code>Proto::calcBytePerStep()</code> 除 <code>sizeof(T)</code>，Simple 再乘 <code>ALLREDUCE_CHUNKSTEPS</code></td>
+<td>用于基准轮跨度和本轮块步距上限。示例为 524,288 个 <code>float</code></td>
 </tr>
 <tr class="odd">
-<td><code>offset</code>、<code>nelem</code></td>
-<td>Ring AllReduce 的局部量，<code>ssize_t</code> 元素起点、<code>int</code> 实际元素数候选</td>
-<td><code>offset</code> 由 <code>gridOffset</code>、<code>bid</code>、<code>chunk</code> 和 <code>realChunkSize</code> 得到。<code>nelem=min(realChunkSize,size-offset)</code>。槽起点越界时结果可能为负，Simple 原语入口随后钳为 0</td>
+<td><code>loopSize: const ssize_t</code></td>
+<td><code>nChannels*nranks*chunkSize</code>，一轮基准覆盖的用户元素数</td>
+<td>轮末给 <code>gridOffset</code> 加它；示例第二轮从 4,194,304 开始</td>
 </tr>
 <tr class="even">
-<td><code>chunkOffset</code>、<code>rankDest</code></td>
-<td>AllGather 和 ReduceScatter 的局部变量，段内元素偏移以及用户 rank 号</td>
-<td><code>chunkOffset</code> 用 <code>gridOffset+bid*realChunkSize</code>。<code>rankDest*size</code> 用来选整段输入或输出，具体方向见第 8 节</td>
+<td><code>gridOffset: ssize_t</code></td>
+<td>循环局部变量，从用户数组起点算，每轮加 <code>loopSize</code></td>
+<td>作为本轮所有通道和地址块的共同基址</td>
+</tr>
+<tr class="odd">
+<td><code>minChunkSize: int</code></td>
+<td>Ring LL、LL128 用线程数乘协议粒度，LL128 另除以 2；单位为有效元素数</td>
+<td>对尾轮均分结果取整到协议粒度</td>
+</tr>
+<tr class="even">
+<td><code>realChunkSize: ssize_t</code></td>
+<td>当轮排址步距。Simple 限定候选后向上对齐，用 <code>(nthreads-WARP_SIZE)*sizeof(uint64_t)/sizeof(T)</code> 定粒度；LL 系列做对应的对齐与上限处理</td>
+<td><code>calcOffset</code> 用它当各块之间的间距，示例尾轮为 512 元素，末块可能只剩 428</td>
+</tr>
+<tr class="odd">
+<td><code>chunk: int</code></td>
+<td>环内地址块编号。首发为 <code>modRanks(ringIx+nranks-1)</code>，随算法阶段改变</td>
+<td>交给 <code>calcOffset(chunk)</code>，决定本轮从哪个块发或收</td>
+</tr>
+<tr class="even">
+<td><code>j: int</code></td>
+<td>两个环内部阶段各自的循环索引</td>
+<td>与 <code>ringIx+nranks-j</code> 计算当前阶段要处理的块号</td>
+</tr>
+<tr class="odd">
+<td><code>offset: ssize_t</code></td>
+<td><code>calcOffset</code> 返回的<strong>相对用户起点的元素下标</strong>。Simple 用 <code>gridOffset+(bid*nranks+chunk)*realChunkSize</code>，LL/LL128 用 <code>gridOffset+(chunk*nChannels+bid)*realChunkSize</code></td>
+<td>作为本轮某次原语的用户基准索引</td>
+</tr>
+<tr class="even">
+<td><code>nelem: int</code></td>
+<td><code>min(realChunkSize,size-offset)</code>。尾轮的计划块如果越界，可能为负</td>
+<td>设备原语入口按对应路径处理空长度。Simple <code>genericOp</code> 将负数钳为 0，并保留协议进度</td>
+</tr>
+<tr class="odd">
+<td><code>prims</code></td>
+<td><code>Primitives&lt;T, RedOp, FanSymmetric&lt;1&gt;, 1, Proto, 0&gt;</code>，从用户地址和环邻居构造</td>
+<td><code>send</code>、接收归约、接收复制等调用用同一组连接和进度处理当前块</td>
 </tr>
 </tbody>
 </table>
-</div><p><a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_reduce.h#L142-L332">Ring GPU 算法</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_gather.h#L179-L256">AllGather 地址</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/reduce_scatter.h#L162-L231">ReduceScatter 地址</a></p>
-<h3 id="43-原语小片协议槽和网络请求">4.3 原语小片、协议槽和网络请求</h3>
+</div><div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
+<thead>
+<tr class="header">
+<th>其他 GPU 算法变量</th>
+<th>来源、单位和用途</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>runTreeUpDown / runTreeSplit::tree</code></td>
+<td>当前实际通道的 <code>ncclTree*</code>。<code>up</code>、<code>down[]</code> 决定上行与下行分别访问哪些 peer</td>
+</tr>
+<tr class="even">
+<td><code>Tree::chunkSize</code></td>
+<td>基准元素数。Simple、LL128 在对应路径读 <code>args-&gt;lastChunkSize</code>，LL 从协议有效容量换算。消息小于基准轮跨度时按粒度重新算设备块长</td>
+</tr>
+<tr class="odd">
+<td><code>Tree::minChunkSize</code></td>
+<td>以元素计的对齐粒度，按协议和线程预算计算</td>
+</tr>
+<tr class="even">
+<td><code>Tree::loopSize</code></td>
+<td>先按 <code>nChannels*chunkSize</code> 计算的基准轮跨度，供循环每轮增加 <code>gridOffset</code></td>
+</tr>
+<tr class="odd">
+<td><code>Tree::nthreadsSplit</code></td>
+<td>非根的上行和下行线程分界。比较 <code>tid</code> 后挑相应原语组</td>
+</tr>
+<tr class="even">
+<td><code>Tree::offset</code></td>
+<td><code>gridOffset+bid*chunkSize</code>，每通道每轮一个地址块，上下行按同一位置做归约和分发</td>
+</tr>
+<tr class="odd">
+<td><code>CollNet::tree</code></td>
+<td>指向当前通道的 <code>collTree</code>，实际类型 <code>ncclDirect*</code></td>
+</tr>
+<tr class="even">
+<td><code>CollNet::chunkSize</code></td>
+<td><code>args-&gt;lastChunkSize</code>，一个 head 的设备块元素数</td>
+</tr>
+<tr class="odd">
+<td><code>CollNet::loopSize</code></td>
+<td><code>nChannels*nHeads*chunkSize</code>，一轮同时覆盖所有通道、所有 head 的元素数</td>
+</tr>
+<tr class="even">
+<td><code>CollNet::hasUp</code></td>
+<td>由 <code>tree-&gt;up[0]&gt;=0</code> 得到，控制是否需要机内发往其他 head 或收集</td>
+</tr>
+<tr class="odd">
+<td><code>CollNet::hasDn</code></td>
+<td>由 <code>tree-&gt;down[0]&gt;=0</code> 得到，控制该 head 是否组织下方 rank 的归约或广播</td>
+</tr>
+<tr class="even">
+<td><code>nThreadsScatter</code></td>
+<td>设备线程块内负责向机内 head 分发片段的线程数</td>
+</tr>
+<tr class="odd">
+<td><code>nThreadsGather</code></td>
+<td>处理机内结果收集的线程数</td>
+</tr>
+<tr class="even">
+<td><code>nThreadsBcast</code></td>
+<td>将本 head 得到的结果广播到关联 rank 的线程数</td>
+</tr>
+<tr class="odd">
+<td><code>nThreadsReduce</code></td>
+<td>总线程预算减掉前三组后用于归约的线程数</td>
+</tr>
+<tr class="even">
+<td><code>tidStartBcast</code></td>
+<td>等于 <code>nThreadsGather</code>，划定广播组起点</td>
+</tr>
+<tr class="odd">
+<td><code>tidStartScatter</code></td>
+<td>等于广播组起点加广播线程数</td>
+</tr>
+<tr class="even">
+<td><code>tidStartReduce</code></td>
+<td>等于分发组起点加分发线程数</td>
+</tr>
+<tr class="odd">
+<td><code>CollNet::offset</code></td>
+<td>head 单块起点为 <code>gridOffset+(bid*nHeads+headRank)*chunkSize</code>；机内分发/收集从 <code>gridOffset+bid*nHeads*chunkSize</code> 的整组位置开始</td>
+</tr>
+<tr class="even">
+<td><code>chunkOffset: ssize_t</code></td>
+<td>AllGather/ReduceScatter 的段内元素起点，由本轮和 <code>bid</code> 算</td>
+</tr>
+<tr class="odd">
+<td><code>rankDest: int</code></td>
+<td>AllGather/ReduceScatter 由环序表取得用户 rank 编号，按 <code>rankDest*size</code> 定输入或输出的整段基址</td>
+</tr>
+<tr class="even">
+<td><code>runSend/runRecv::offset: ssize_t</code></td>
+<td>当前逐点通道段内的循环偏移。由 0 逐次增加实际 <code>nelem</code>，本版逐点设备实例的 <code>T=int8_t</code>，所以是字节</td>
+</tr>
+</tbody>
+</table>
+</div><p><a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_reduce.h#L142-L332">Ring 局部变量和阶段</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_reduce.h#L696-L907">Tree 局部变量</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_reduce.h#L1080-L1360">CollNet 线程和地址</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_gather.h#L179-L256">AllGather 段偏移</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/reduce_scatter.h#L162-L231">ReduceScatter 段偏移</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/sendrecv.h#L59-L189">逐点 GPU 循环</a></p>
+<p><a name="43-%E5%8E%9F%E8%AF%AD%E5%B0%8F%E7%89%87%E5%8D%8F%E8%AE%AE%E6%A7%BD%E5%92%8C%E7%BD%91%E7%BB%9C%E8%AF%B7%E6%B1%82"></a></p>
+<h3 id="43-simple-的块片和缓冲槽">4.3 Simple 的块、片和缓冲槽</h3>
 <div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
 <thead>
 <tr class="header">
-<th>名字</th>
-<th>在哪一层，单位是什么</th>
-<th>它从哪里开始算</th>
+<th>名字及类型</th>
+<th>从哪里得到、单位</th>
+<th>实际意义</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td><code>SlicePerChunk</code>、<code>StepPerSlice</code></td>
-<td><code>ProtoSimple</code> 的编译期成员，片数、步数</td>
-<td>Ring AllReduce 的特化用 <code>ProtoSimple&lt;2,2&gt;</code>。一次原语处理一个块，安排两片，每片推进 2 step</td>
+<td><code>SlicePerChunk</code></td>
+<td><code>ProtoSimple</code> 编译期常量，一次原语对一个块安排几片。Ring AllReduce Simple 为 2，逐点为 1</td>
+<td><code>genericOp</code> 的片循环边界，尾部也会推进协议规定的片数</td>
 </tr>
 <tr class="even">
-<td><code>stepSize</code></td>
-<td>Simple 原语的 <code>const int</code> 成员，元素数</td>
-<td><code>buffSizes[SIMPLE]/8/sizeof(T)</code>。普通 NET 代理也有同名局部变量，单位为字节。LL 原语用 <code>stepLines</code> 计行，LL128 原语按 <code>uint64_t</code> 字计 <code>stepSize</code></td>
+<td><code>StepPerSlice</code></td>
+<td><code>ProtoSimple</code> 编译期常量，一片占用几步。Ring AllReduce Simple 为 2，逐点为 1</td>
+<td><code>waitPeer</code>、<code>postPeer</code> 以此为进度步宽</td>
 </tr>
 <tr class="odd">
-<td><code>genericOp::srcIx</code>、<code>dstIx</code>、<code>remoteIx</code></td>
-<td><code>intptr_t</code> 形参，元素偏移</td>
-<td>从各原语接口传入，分别是本地源、目标、需要直接访问时的远端索引。是否使用取决于该次原语的参数和连接能力</td>
+<td><code>srcIx: intptr_t</code></td>
+<td>原语调用给出的本地输入元素索引</td>
+<td>局部用户起点加 <code>srcIx+片内offset</code>，得到本片读地址</td>
 </tr>
 <tr class="even">
-<td><code>genericOp::slice</code>、<code>offset</code>、<code>sliceSize</code></td>
-<td>局部 <code>int</code>，片编号、块内元素偏移、该片元素数</td>
-<td><code>offset</code> 从本次调用的块起点算。每做一片累计其实际元素数。用户源读 <code>userBuff + srcIx + offset</code>，目标地址也按同样方式加偏移</td>
+<td><code>dstIx: intptr_t</code></td>
+<td>原语调用给出的本地输出元素索引</td>
+<td>写 <code>userBuff+dstIx+片内offset</code>，直接写接收也以本地目标索引找已写入的片</td>
 </tr>
 <tr class="odd">
-<td><code>step</code>、<code>buffSlot</code></td>
-<td><code>step</code> 是连接绝对进度。<code>buffSlot</code> 是实际 0～7 槽下标</td>
-<td>GPU 用 <code>step % 8</code>，Proxy 用 <code>(base+相对进度)%8</code>。槽号决定读哪项长度或共享偏移以及哪段物理槽</td>
+<td><code>remoteIx: intptr_t</code></td>
+<td>直接收发接口传来的远端用户元素索引</td>
+<td>直接路径把它与 <code>directBuff</code> 和片内偏移相加</td>
 </tr>
 <tr class="even">
-<td><code>sizesFifo[buffSlot]</code>、<code>offsFifo[buffSlot]</code></td>
-<td>两者都是字节单位</td>
-<td>前者表示当前片实际发送多少字节，后者表示共享协议缓冲的相对地址。专用缓冲地址为 <code>buffer + buffSlot × 物理槽字节数</code></td>
+<td><code>genericOp::sliceSize: int</code></td>
+<td>元素数，初始由每片槽容量及实际 <code>nelem</code> 取合理步幅，循环用剩余元素再裁切</td>
+<td>传给复制或归约函数作为本片元素数</td>
 </tr>
 <tr class="odd">
-<td><code>sub-&gt;nbytes</code>、<code>size</code>、<code>sizes[]</code></td>
-<td>代理中的长度参数，字节</td>
-<td><code>sub-&gt;nbytes</code> 是该操作的计划量，普通 NET 接收用 <code>min(stepSize × sliceSteps, sub-&gt;nbytes)</code> 形成容量。发送局部 <code>size</code> 直接读 GPU 登记长度。接收局部 <code>sizes[]</code> 在提交时表示容量、在测试完成时表示实际收到的长度</td>
+<td><code>genericOp::slice: int</code></td>
+<td>当前块内第几片，从 0 开始</td>
+<td>控制片循环，在不足的情况下仍执行空片推进</td>
 </tr>
 <tr class="even">
-<td><code>maxDepth</code>、<code>subCount</code></td>
-<td>普通 NET 回调局部量，步数窗口和本次提交的接收地址个数</td>
-<td><code>maxDepth=min(8,16/nsubs)</code>，<code>subCount</code> 累加当前批中有效的接收项</td>
+<td><code>genericOp::offset: int</code></td>
+<td>当前块内已处理的元素偏移，由上次的 <code>sliceSize</code> 累加</td>
+<td>在块起点后找到下一片。与算法给出的用户全局 <code>offset</code> 层次不同</td>
 </tr>
 <tr class="odd">
-<td><code>req-&gt;send.offset</code>、<code>ncclIbMultiSend::chunkSize</code>、<code>length</code></td>
-<td>InfiniBand 后端中的字节进度、每个队列对的规划块长及本次实际长度</td>
-<td>以当前网络请求的 <code>send.data</code> 为起点。规划块长先除队列对数向上取整，再对齐到 128 B。实际长度受请求剩余字节数限制</td>
+<td><code>waitPeer::nelts: int</code></td>
+<td>本片有效元素数，来自裁切后的 <code>sliceSize</code></td>
+<td>发送若有长度队列，登记 <code>nelts*sizeof(T)</code></td>
+</tr>
+<tr class="even">
+<td><code>step: uint64_t</code></td>
+<td>线程角色维护的绝对连接进度</td>
+<td>与 <code>head/tail</code> 作等待比较，并对 8 取模选槽</td>
+</tr>
+<tr class="odd">
+<td><code>connStepCache</code></td>
+<td>等待角色看到的 <code>head</code> 或 <code>tail</code> 缓存</td>
+<td>进度未满足才再次读共享控制地址</td>
+</tr>
+<tr class="even">
+<td><code>sizesFifo[buffSlot]</code></td>
+<td>请求数据长度的字节数</td>
+<td>指定该片实际发送内容</td>
+</tr>
+<tr class="odd">
+<td><code>offsFifo[buffSlot]</code></td>
+<td>共享协议池的字节偏移</td>
+<td>指定片放在池中哪里，设备用 <code>/sizeof(T)</code> 变成元素下标</td>
 </tr>
 </tbody>
 </table>
-</div><p><a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L318-L388">Simple 地址换算</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L542-L698">块内分片</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L2411-L2710">网络发送与接收</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net_ib.cc#L2986-L3035">后端队列对分片</a></p>
+</div><p>例如逐点案例第二段在整条消息的 1,536 KiB 起，最后一块的原语索引是距段起点 768 KiB。把这次原语拆片时 <code>genericOp::offset</code> 还是从 0 起。对应绝对步若为 12，协议槽是 4。三个偏移分别回答<strong>段在消息哪里、块在段哪里、字节放进哪一个协议槽</strong>。<a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L318-L425">Simple 等槽和地址选择</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L542-L698">片循环及空片</a> · <a href="#p2p-worked-example">逐点尾块算例</a></p>
+<h3 id="44-两种低延迟协议的行标记和搬运成员">4.4 两种低延迟协议的行、标记和搬运成员</h3>
+<p>LL 使用 16 字节协议行。<code>ncclLLFifoLine.data1</code>、<code>data2</code> 是每行两个 32 位数据字，<code>flag1</code>、<code>flag2</code> 分别标记双方读取时所期待的进度，四个成员都有 <code>uint32_t</code> 类型。联合体的 <code>v[2]</code> 可把同一行看成两个 64 位字，<code>i4</code> 提供整个 16 字节读写的另一视图。LL128 使用 128 字节行，15 个 64 位数据字后接 1 个 64 位进度字。</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
+<thead>
+<tr class="header">
+<th>原语成员名或局部量</th>
+<th>类型、赋值与用途</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>redOp</code></td>
+<td>归约函数对象，设备模板选定</td>
+</tr>
+<tr class="even">
+<td><code>tid</code></td>
+<td>当前参与线程编号</td>
+</tr>
+<tr class="odd">
+<td><code>nthreads</code></td>
+<td>构造时传入的参与线程数；LL 按线程分布行，LL128 从中得到参与 warp 数</td>
+</tr>
+<tr class="even">
+<td><code>wid</code></td>
+<td>warp 内线程位置，用于协作读写与识别负责控制的线程</td>
+</tr>
+<tr class="odd">
+<td><code>warp</code>（LL128）</td>
+<td>当前 warp 在一组中的编号，用来把首个装填单元分给本 warp</td>
+</tr>
+<tr class="even">
+<td><code>group</code></td>
+<td>原语线程组编号，用于组内同步与共享区</td>
+</tr>
+<tr class="odd">
+<td><code>fan</code></td>
+<td>原语连接扇入、扇出数量，用于控制每次访问的邻居范围</td>
+</tr>
+<tr class="even">
+<td><code>userBufs[2]</code></td>
+<td><code>T*[]</code>，输入和输出角色各自的用户起始地址</td>
+</tr>
+<tr class="odd">
+<td><code>stepLines</code>（LL）</td>
+<td>每个协议槽容纳几条 <code>ncclLLFifoLine</code>，由 LL 物理缓冲字节数换算得到</td>
+</tr>
+<tr class="even">
+<td><code>stepSize</code>（LL128）</td>
+<td>每个 LL128 物理槽容纳几个 <code>uint64_t</code>，用于设备协议槽偏移</td>
+</tr>
+<tr class="odd">
+<td><code>recvConn</code></td>
+<td>本线程角色需要的接收连接指针，保存接收进度时使用</td>
+</tr>
+<tr class="even">
+<td><code>recvConnHeadPtr</code></td>
+<td>指向接收端应写的已消费进度</td>
+</tr>
+<tr class="odd">
+<td><code>recvConnHead</code></td>
+<td>当前接收消费的绝对步记录，发布时加 1</td>
+</tr>
+<tr class="even">
+<td><code>sendConn</code></td>
+<td>对应发送连接指针</td>
+</tr>
+<tr class="odd">
+<td><code>sendConnFifoPtr</code></td>
+<td>发送长度数组地址，<code>waitSend</code> 登记线上的请求字节数</td>
+</tr>
+<tr class="even">
+<td><code>sendConnHeadPtr</code></td>
+<td>指向发送端读取的可复用绝对进度</td>
+</tr>
+<tr class="odd">
+<td><code>sendConnHead</code></td>
+<td>当前本发送请求使用的绝对进度，<code>waitSend</code> 预算可用槽并推进</td>
+</tr>
+<tr class="even">
+<td><code>sendConnHeadCache</code></td>
+<td>上一次看到的发送空间进度，等待时从指针刷新</td>
+</tr>
+<tr class="odd">
+<td><code>sendConnTailPtr</code>（LL128）</td>
+<td>LL128 发布发送就绪时使用的控制地址</td>
+</tr>
+<tr class="even">
+<td><code>sendConnTail</code>（LL128）</td>
+<td>当前发送发布进度，完成原语之后可推进对端可见的发送范围</td>
+</tr>
+<tr class="odd">
+<td><code>recvStep[i]</code></td>
+<td>第 <code>i</code> 个接收邻居的绝对步，原语以它算行标记并增长</td>
+</tr>
+<tr class="even">
+<td><code>sendStep[i]</code></td>
+<td>第 <code>i</code> 个发送邻居的绝对步，写入相应标记。LL 每隔规定进度还用它判断清理余行</td>
+</tr>
+<tr class="odd">
+<td><code>recvBuff[i]</code></td>
+<td>第 <code>i</code> 个接收邻居的本协议基址，LL 为行指针，LL128 为 64 位字指针</td>
+</tr>
+<tr class="even">
+<td><code>sendBuff[i]</code></td>
+<td>第 <code>i</code> 个发送邻居的本协议基址，指针类型同上</td>
+</tr>
+<tr class="odd">
+<td><code>recvOffset(i)</code></td>
+<td>当前接收槽的协议内偏移，<code>recvStep[i]%8</code> 乘 LL 行数或 LL128 字数</td>
+</tr>
+<tr class="even">
+<td><code>sendOffset(i)</code></td>
+<td>对应发送槽按本方向进度计算的偏移</td>
+</tr>
+<tr class="odd">
+<td><code>sendFlag(i)</code> / <code>recvFlag(i)</code></td>
+<td>当前步写入或等待的标记。LL 用 <code>NCCL_LL_FLAG(step+1)</code>，LL128 直接用 <code>step+1</code></td>
+</tr>
+<tr class="even">
+<td><code>NCCL_LL_CLEAN_MASK</code></td>
+<td>LL 清理节奏掩码；命中时填充本槽其余行并可能按整个物理槽字节数登记</td>
+</tr>
+<tr class="odd">
+<td><code>flagThread</code>（LL128）</td>
+<td>当前线程是否负责协议行末的标记</td>
+</tr>
+<tr class="even">
+<td><code>WireWordPerSlice</code>（LL128）</td>
+<td>一个 warp 装填单元含 256 个 64 位物理字</td>
+</tr>
+<tr class="odd">
+<td><code>DataEltPerSlice</code>（LL128）</td>
+<td>上述单元扣标记后容纳的 <code>T</code> 元素数。对 <code>float</code> 为 480 个</td>
+</tr>
+<tr class="even">
+<td><code>wireOffset</code>（LL128）</td>
+<td>以 64 位字索引当前位置，受 warp 和 warp 内线程共同决定</td>
+</tr>
+<tr class="odd">
+<td><code>eltInSlice</code>（LL128）</td>
+<td>当前 warp 装填单元内的有效元素数，尾部小于基准时按实际余量</td>
+</tr>
+</tbody>
+</table>
+</div><p>以 LL128 的一个 warp 为例，480 个 <code>float</code> 的有效数据是 1,920 字节，协议单元包含标记共 2,048 字节；普通 NET 发送读取登记的数是后者。两种协议的标记携带连接步，设备可据此判断当前槽里的行是否属于这一步。<a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/devcomm.h#L137-L271">LL 线格式</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_ll.h#L32-L199">LL 成员和行步距</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_ll.h#L283-L381">LL 长度登记和清理</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_ll128.h#L32-L218">LL128 成员</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_ll128.h#L961-L1129">LL128 装填公式</a></p>
+<h3 id="45-proxy本地协议槽和后端再次切分">4.5 Proxy、本地协议槽和后端再次切分</h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="可横向滚动的表格"><table>
+<thead>
+<tr class="header">
+<th>局部变量</th>
+<th>作用和量纲</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>p: int</code></td>
+<td><code>args-&gt;protocol</code> 的局部副本，选缓冲位置、总容量和就绪规则</td>
+</tr>
+<tr class="even">
+<td><code>s: int</code></td>
+<td><code>args-&gt;subs[]</code> 子任务索引，表示在本代理执行组中第几条连接方向</td>
+</tr>
+<tr class="odd">
+<td><code>resources</code></td>
+<td>由当下 <code>sub-&gt;connection-&gt;transportResources</code> 转成该方向的类型，决定物理地址和网络对象</td>
+</tr>
+<tr class="even">
+<td><code>maxDepth: int</code></td>
+<td>普通 NET 窗口为 <code>min(8,16/nsubs)</code>，以相对协议进度限制在途片与共享槽使用</td>
+</tr>
+<tr class="odd">
+<td><code>buffSlot: int</code></td>
+<td>专用或共享两种情况下，本连接控制区的 0～7 槽号。普通 NET 对 <code>base+当前阶段进度</code> 取模</td>
+</tr>
+<tr class="even">
+<td><code>sharedBuffSlot: int</code></td>
+<td>相对片进度在共享区内循环的位置。普通 NET 以相对计数对 <code>maxDepth</code> 取模，再与组内子项位置组合</td>
+</tr>
+<tr class="odd">
+<td><code>slotSize: int</code></td>
+<td>普通 NET <code>sharedBuffersGet</code> 的共享槽步距，字节。默认 Simple 4 MiB 配置时为 128 KiB</td>
+</tr>
+<tr class="even">
+<td><code>globalSlot: int</code></td>
+<td>普通 NET 共享池编号，<code>channel*NCCL_SHARED_STEPS+slot</code></td>
+</tr>
+<tr class="odd">
+<td><code>sharedBuffersGet::offset</code></td>
+<td>上述槽号乘共享槽步距，得到共享池字节偏移，交给 <code>offsFifo</code></td>
+</tr>
+<tr class="even">
+<td><code>net.cc 回调的 stepSize</code></td>
+<td>专用槽的物理字节步距，<code>resources-&gt;buffSizes[p]/8</code>。不同于 <code>Primitives.stepSize</code> 的元素数单位</td>
+</tr>
+<tr class="odd">
+<td><code>localBuff: char*</code></td>
+<td>后端视图的当前协议基址。代理选出槽偏移后就能将位置传给后端</td>
+</tr>
+<tr class="even">
+<td><code>buff: char*</code></td>
+<td>本片网络发送的实际数据地址，专用为基址加物理槽步距，或共享基址加 <code>offsFifo[buffSlot]</code></td>
+</tr>
+<tr class="odd">
+<td><code>size: int</code>（普通 NET 发送）</td>
+<td>从 <code>sizesFifo[buffSlot]</code> 读出的实际发送字节数</td>
+</tr>
+<tr class="even">
+<td><code>subCount: int</code></td>
+<td>本次后端批接收提交项数，随加入的子项增加</td>
+</tr>
+<tr class="odd">
+<td><code>ptrs[]</code></td>
+<td>各接收项指向的槽地址，数组下标是当前批中的下标</td>
+</tr>
+<tr class="even">
+<td><code>sizes[]</code></td>
+<td>提交接收时为各目的容量，取 <code>min(stepSize*sliceSteps,sub-&gt;nbytes)</code>。完成时由后端回填，含义因后端而异</td>
+</tr>
+<tr class="odd">
+<td><code>tags[]</code></td>
+<td>批接收中各项的后端匹配标签，普通 NET 来源是资源中 <code>remoteRank</code></td>
+</tr>
+<tr class="even">
+<td><code>mhandles[]</code></td>
+<td>各地址对应的已注册句柄，后端用它读写对应区域</td>
+</tr>
+<tr class="odd">
+<td><code>requestPtr</code></td>
+<td>普通 NET 成组接收时在组首项的请求数组里选的位置，由该组阶段的相对进度取模</td>
+</tr>
+<tr class="even">
+<td><code>done</code>（<code>Test</code> 输出）</td>
+<td>本次后端检查完成与否。它使代理增量更新持久的 <code>sub-&gt;done</code> 或中间阶段计数</td>
+</tr>
+<tr class="odd">
+<td><code>totalSize</code>（NET 接收代理）</td>
+<td>汇总完成检查返回的值，主流程用大于 0 判断是否有数据需要进一步做可见性处理</td>
+</tr>
+<tr class="even">
+<td><code>CollNet::group</code></td>
+<td>代理子项打包组号，<code>s/COLLNET_GROUP_NSUBS</code></td>
+</tr>
+<tr class="odd">
+<td><code>CollNet::startChannel</code></td>
+<td>当前打包组的起始子项位置，<code>group*COLLNET_GROUP_NSUBS</code></td>
+</tr>
+<tr class="even">
+<td><code>CollNet::totalSize</code></td>
+<td>同组子项个数乘每项的固定打包字节量，除元素字节数后给插件计数</td>
+</tr>
+<tr class="odd">
+<td><code>ncclIbMultiSend::slot</code></td>
+<td>后端控制匹配记录的行号。该槽与 GPU 协议槽有各自的进度及数组深度</td>
+</tr>
+<tr class="even">
+<td><code>ncclIbMultiSend::q</code></td>
+<td>当前发送队列对下标，遍历 <code>comm-&gt;nqps</code></td>
+</tr>
+<tr class="odd">
+<td><code>ncclIbMultiSend::r</code></td>
+<td>当前匹配批的请求项下标</td>
+</tr>
+<tr class="even">
+<td><code>ncclIbMultiSend::align</code></td>
+<td>编译路径用 128 字节对齐队列对分片</td>
+</tr>
+<tr class="odd">
+<td><code>ncclIbMultiSend::chunkSize</code></td>
+<td>同一请求按队列对划分的候选字节块，<code>roundUp(ceil(send.size/nqps),128)</code></td>
+</tr>
+<tr class="even">
+<td><code>ncclIbMultiSend::length</code></td>
+<td>本队列对实际需要读取的字节数，从剩余请求数据与候选块取小值</td>
+</tr>
+<tr class="odd">
+<td><code>ncclIbMultiSend::wr_id</code></td>
+<td>拼入各发送请求在请求池中的索引，完成队列用它找到须减少 <code>events</code> 的请求</td>
+</tr>
+<tr class="even">
+<td><code>ncclIbMultiSend::immData</code></td>
+<td>单项发送时携带完整字节数，多项发送时每项标记是否有数据</td>
+</tr>
+<tr class="odd">
+<td><code>req-&gt;send.offset</code></td>
+<td>当前后端请求内部的字节进度，下一队列对从原首地址加它开始</td>
+</tr>
+</tbody>
+</table>
+</div><p><a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L2411-L2710">普通 NET 槽和请求</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L1184-L1198">共享池位置</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L2976-L3513">组接收与发布</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/coll_net.cc#L1980-L2049">CollNet 组请求</a> · <a href="https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net_ib.cc#L2887-L3040">InfiniBand 队列对分片</a></p>
 <p><a name="1-%E4%BB%8E%E6%95%B4%E6%AE%B5%E8%BE%93%E5%85%A5%E7%9C%8B%E5%88%B0%E6%AF%8F%E5%9D%97%E6%AF%8F%E7%89%87"></a></p>
 <a id="proxy-1"></a><h2 id="5-手算一遍-ring-allreduce-和-simple-协议">5. 手算一遍 Ring AllReduce 和 Simple 协议</h2>
 <p>取四个 rank、两个通道，每个 rank 输入 <strong>4,197,804 个 <code>float</code>，即 16,791,216 字节</strong>。环顺序取 rank 0、1、2、3、再回到 0。假设本次 GPU 工作项用 288 个线程（<code>header.nWarps=9</code>），主机使用默认 4 MiB Simple 缓冲，并跟踪一条专用普通网络连接，连接从 step 0 起步。</p>
@@ -1091,7 +3957,7 @@ figcaption{text-align:center}
 <tr class="even">
 <td><code>sub-&gt;received</code></td>
 <td>此回调使用 <code>posted/transmitted/done</code> 推进</td>
-<td><code>Test</code> 确认网络接收完成。Simple、GPU 直达且实际接收正字节时可发起可见性处理</td>
+<td><code>Test</code> 确认网络接收完成。Simple 且采用 GPU 直达时，若后端完成值表明本批有数据，可发起可见性处理</td>
 </tr>
 <tr class="odd">
 <td><code>sub-&gt;transmitted</code></td>
