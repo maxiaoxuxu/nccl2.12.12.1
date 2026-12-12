@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1440" viewBox="0 0 1200 1440" role="img" aria-labelledby="title desc">
+<title id="title">CPU 和 GPU 分别怎样切分数据</title><desc id="desc">CPU 先规划集合通信或按逐点通道切地址，GPU 再选用户范围并按协议装填。Proxy 读实际长度并交给后端，接收 GPU 消费协议数据。</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 10 5 L 0 10 Z" fill="#234963"/></marker></defs>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
+<rect x="0" y="0" width="1200" height="1440" rx="0" fill="#edf4fa" stroke="none"/>
+<text x="32" y="52" font-size="35" font-weight="700" fill="#152e49" text-anchor="start">CPU 和 GPU 分别怎样切分数据</text>
+<text x="32" y="85" font-size="20" font-weight="400" fill="#465f79" text-anchor="start">NCCL 2.12.12 · 上半部看规划和装填，下半部看 Proxy 请求与后端字节拆分 · 协议三选一</text>
+<rect x="32" y="110" width="1136" height="39" rx="8" fill="#234963" stroke="none"/>
+<text x="47" y="136" font-size="21" font-weight="700" fill="#ffffff" text-anchor="start">① CPU Host · 从整条应用消息，算出每通道任务和步数</text>
+<rect x="32" y="163" width="548" height="165" rx="9" fill="#dcecff" stroke="#c5d7e7"/>
+<text x="47" y="192" font-size="20" font-weight="700" fill="#152e49" text-anchor="start">集合通信 · computeColl</text>
+<text x="47" y="219" font-size="17" font-weight="400" fill="#152e49" text-anchor="start">输入 4,197,804 个 float → info.nBytes = 16,791,216</text>
+<text x="47" y="243" font-size="17" font-weight="400" fill="#152e49" text-anchor="start">Ring Simple 预算 2 轮，每轮每方向 6 次块传递</text>
+<text x="47" y="267" font-size="17" font-weight="400" fill="#152e49" text-anchor="start">写 proxyOp.nsteps = 2 × 6 × 4 = 48</text>
+<text x="47" y="291" font-size="17" font-weight="400" fill="#152e49" text-anchor="start">工作项携带 count、bid 和 funcIndex，供 GPU 排块</text>
+<rect x="620" y="163" width="548" height="165" rx="9" fill="#dcecff" stroke="#c5d7e7"/>
+<text x="635" y="192" font-size="18" font-weight="700" fill="#152e49" text-anchor="start">逐点 Send/Recv · ncclGroupEnd + ncclProxyComputeP2p</text>
+<text x="635" y="219" font-size="17" font-weight="400" fill="#152e49" text-anchor="start">2,336 KiB 按用户地址划成 1,536 KiB 和 800 KiB</text>
+<text x="635" y="243" font-size="17" font-weight="400" fill="#152e49" text-anchor="start">通道 5 工作项 buff = 用户首地址 + 1,536 KiB</text>
+<text x="635" y="267" font-size="17" font-weight="400" fill="#152e49" text-anchor="start">chunkSize = 64 KiB，GPU 按段内 offset 循环</text>
+<text x="635" y="291" font-size="17" font-weight="400" fill="#152e49" text-anchor="start">Proxy 保存 nbytes = 800 KiB、nsteps = 13</text>
+<rect x="32" y="350" width="1136" height="39" rx="8" fill="#234963" stroke="none"/>
+<text x="47" y="376" font-size="21" font-weight="700" fill="#ffffff" text-anchor="start">② GPU 算法 · 用工作项选用户数组区间</text>
+<rect x="32" y="402" width="548" height="114" rx="9" fill="#d7f4ed" stroke="#c5d7e7"/>
+<text x="47" y="431" font-size="20" font-weight="700" fill="#152e49" text-anchor="start">Ring AllReduce · runRing 算轮和块</text>
+<text x="47" y="458" font-size="17" font-weight="400" fill="#152e49" text-anchor="start">Ring Simple 尾轮：gridOffset = 4,194,304，bid = 1</text>
+<text x="47" y="482" font-size="17" font-weight="400" fill="#152e49" text-anchor="start">chunk = 2 → offset = 4,197,376，nelem = 428</text>
+<rect x="620" y="402" width="548" height="114" rx="9" fill="#d7f4ed" stroke="#c5d7e7"/>
+<text x="635" y="431" font-size="20" font-weight="700" fill="#152e49" text-anchor="start">逐点传输 · runSend / runRecv 算段内块</text>
+<text x="635" y="458" font-size="17" font-weight="400" fill="#152e49" text-anchor="start">通道 5 最后一块 offset = 12 × 64 KiB = 768 KiB</text>
+<text x="635" y="482" font-size="17" font-weight="400" fill="#152e49" text-anchor="start">nelem = min(64 KiB, 800 KiB − 768 KiB) = 32 KiB</text>
+<path d="M306 329 V346" fill="none" stroke="#234963" stroke-width="2.4" marker-end="url(#arrow)"/>
+<path d="M894 329 V346" fill="none" stroke="#234963" stroke-width="2.4" marker-end="url(#arrow)"/>
+<rect x="32" y="541" width="1136" height="39" rx="8" fill="#234963" stroke="none"/>
+<text x="47" y="567" font-size="21" font-weight="700" fill="#ffffff" text-anchor="start">③ GPU 原语 · 假定传入同样的 428 个 float，比较三种装填</text>
+<text x="47" y="603" font-size="18" font-weight="400" fill="#152e49" text-anchor="start">本行比较原语输入相同的三条可选路径。普通 ncclSend / ncclRecv 使用右上角算出的块，走 Simple。</text>
+<rect x="32" y="623" width="356" height="171" rx="9" fill="#d7f4ed" stroke="#c5d7e7"/>
+<text x="47" y="652" font-size="20" font-weight="700" fill="#152e49" text-anchor="start">Simple · 纯数据片</text>
+<text x="47" y="679" font-size="17" font-weight="400" fill="#152e49" text-anchor="start">Ring 一块两片，每片推进 2 step</text>
+<text x="47" y="703" font-size="17" font-weight="400" fill="#152e49" text-anchor="start">片 1 装 428 个 float；片 2 为空</text>
+<text x="47" y="727" font-size="17" font-weight="400" fill="#152e49" text-anchor="start">sizesFifo 分别登记 1,712 B 和 0 B</text>
+<text x="47" y="751" font-size="17" font-weight="400" fill="#152e49" text-anchor="start">写完后发布本端 tail</text>
+<text x="47" y="775" font-size="16" font-weight="400" fill="#152e49" text-anchor="start">逐点通道 5 尾块：32 KiB 一片，占 1 step</text>
+<rect x="422" y="623" width="356" height="171" rx="9" fill="#d7f4ed" stroke="#c5d7e7"/>
+<text x="437" y="652" font-size="20" font-weight="700" fill="#152e49" text-anchor="start">LL · 16 B 协议行</text>
+<text x="437" y="679" font-size="17" font-weight="400" fill="#152e49" text-anchor="start">每行 8 B 数据 + 两个 4 B 标记</text>
+<text x="437" y="703" font-size="17" font-weight="400" fill="#152e49" text-anchor="start">428 个 float 排成 214 行</text>
+<text x="437" y="727" font-size="17" font-weight="400" fill="#152e49" text-anchor="start">非清理步登记 214 × 16 = 3,424 B</text>
+<text x="437" y="751" font-size="17" font-weight="400" fill="#152e49" text-anchor="start">原语推进 1 step</text>
+<rect x="812" y="623" width="356" height="171" rx="9" fill="#d7f4ed" stroke="#c5d7e7"/>
+<text x="827" y="652" font-size="20" font-weight="700" fill="#152e49" text-anchor="start">LL128 · 128 B 协议行</text>
+<text x="827" y="679" font-size="16.5" font-weight="400" fill="#152e49" text-anchor="start">每行 120 B 数据 + 8 B 标记</text>
+<text x="827" y="703" font-size="16.5" font-weight="400" fill="#152e49" text-anchor="start">一个 warp 装填组 16 行，装 480 个 float</text>
+<text x="827" y="727" font-size="16.5" font-weight="400" fill="#152e49" text-anchor="start">428 个 float 占 1 组，登记 2,048 B</text>
+<text x="827" y="751" font-size="16.5" font-weight="400" fill="#152e49" text-anchor="start">原语推进 1 step</text>
+<path d="M306 517 V537" fill="none" stroke="#234963" stroke-width="2.4" marker-end="url(#arrow)"/>
+<path d="M894 517 V537" fill="none" stroke="#234963" stroke-width="2.4" marker-end="url(#arrow)"/>
+<rect x="32" y="820" width="1136" height="39" rx="8" fill="#234963" stroke="none"/>
+<text x="47" y="846" font-size="21" font-weight="700" fill="#ffffff" text-anchor="start">④ CPU Proxy · 从 GPU 写好的协议槽组织网络请求</text>
+<rect x="32" y="873" width="548" height="149" rx="9" fill="#eee5ff" stroke="#c5d7e7"/>
+<text x="47" y="902" font-size="20" font-weight="700" fill="#152e49" text-anchor="start">发送方向 · sendProxyProgress</text>
+<text x="47" y="929" font-size="17" font-weight="400" fill="#152e49" text-anchor="start">slot = (base + transmitted) % 8，读有效长度</text>
+<text x="47" y="952" font-size="17" font-weight="400" fill="#152e49" text-anchor="start">Simple 看 tail；LL 查两标记；LL128 看 tail</text>
+<text x="47" y="975" font-size="17" font-weight="400" fill="#152e49" text-anchor="start">LL128 主机缓冲路径再查每行的标记</text>
+<text x="47" y="998" font-size="17" font-weight="400" fill="#152e49" text-anchor="start">ncclNetIsend(本端槽地址, sizesFifo[slot], …)</text>
+<rect x="620" y="873" width="548" height="149" rx="9" fill="#eee5ff" stroke="#c5d7e7"/>
+<text x="635" y="902" font-size="20" font-weight="700" fill="#152e49" text-anchor="start">接收方向 · recvProxyProgress</text>
+<text x="635" y="929" font-size="16.5" font-weight="400" fill="#152e49" text-anchor="start">slot = (base + posted) % 8，可预先投递接收</text>
+<text x="635" y="952" font-size="16.5" font-weight="400" fill="#152e49" text-anchor="start">接收上限 = min(物理槽字节数 × sliceSteps, nbytes)</text>
+<text x="635" y="975" font-size="16.5" font-weight="400" fill="#152e49" text-anchor="start">专用模式乘固定步长；共享模式先写 offsFifo</text>
+<text x="635" y="998" font-size="16.5" font-weight="400" fill="#152e49" text-anchor="start">接收完成并满足可见性条件后发布本端 tail</text>
+<path d="M210 795 V815" fill="none" stroke="#234963" stroke-width="2.4" marker-end="url(#arrow)"/>
+<path d="M600 795 V815" fill="none" stroke="#234963" stroke-width="2.4" marker-end="url(#arrow)"/>
+<path d="M990 795 V815" fill="none" stroke="#234963" stroke-width="2.4" marker-end="url(#arrow)"/>
+<rect x="32" y="1048" width="1136" height="39" rx="8" fill="#234963" stroke="none"/>
+<text x="47" y="1074" font-size="21" font-weight="700" fill="#ffffff" text-anchor="start">⑤ 后端继续切请求字节，接收 GPU 再按原协议消费</text>
+<rect x="32" y="1101" width="548" height="149" rx="9" fill="#ffefc6" stroke="#c5d7e7"/>
+<text x="47" y="1130" font-size="20" font-weight="700" fill="#152e49" text-anchor="start">内置 InfiniBand · ncclIbMultiSend</text>
+<text x="47" y="1157" font-size="16.5" font-weight="400" fill="#152e49" text-anchor="start">输入是一次 NET 请求的大小，例如 Simple 的 1,712 B</text>
+<text x="47" y="1180" font-size="16.5" font-weight="400" fill="#152e49" text-anchor="start">4 队列对，ceil(1,712 / 4) 向上对齐到 128 B 的倍数</text>
+<text x="47" y="1203" font-size="16.5" font-weight="400" fill="#152e49" text-anchor="start">按请求内字节偏移发 512 + 512 + 512 + 176 B</text>
+<text x="47" y="1226" font-size="16.5" font-weight="400" fill="#152e49" text-anchor="start">接收地址仍在本端已注册的协议槽内</text>
+<rect x="620" y="1101" width="548" height="149" rx="9" fill="#d7f4ed" stroke="#c5d7e7"/>
+<text x="635" y="1130" font-size="20" font-weight="700" fill="#152e49" text-anchor="start">远端 GPU · 用工作项和协议消费</text>
+<text x="635" y="1157" font-size="17" font-weight="400" fill="#152e49" text-anchor="start">Simple 依赖接收进度，LL / LL128 核对协议标记</text>
+<text x="635" y="1180" font-size="17" font-weight="400" fill="#152e49" text-anchor="start">原语按 nelem 取有效元素，进行复制或归约</text>
+<text x="635" y="1203" font-size="17" font-weight="400" fill="#152e49" text-anchor="start">Ring 可能接收、归约并继续发给下一跳</text>
+<text x="635" y="1226" font-size="17" font-weight="400" fill="#152e49" text-anchor="start">最终值按用户数组的 offset 写回 recvbuff</text>
+<path d="M582 1170 H617" fill="none" stroke="#234963" stroke-width="2.4" marker-end="url(#arrow)"/>
+<rect x="32" y="1270" width="1136" height="135" rx="10" fill="#ffffff" stroke="#c5d7e7"/>
+<text x="50" y="1302" font-size="21" font-weight="700" fill="#152e49" text-anchor="start">沿同一片核对三种长度</text>
+<text x="50" y="1334" font-size="19" font-weight="400" fill="#152e49" text-anchor="start">CPU 的 nbytes 是接收预算（集合）或通道段长度（逐点）。GPU 登记实际协议字节。</text>
+<text x="50" y="1366" font-size="19" font-weight="400" fill="#152e49" text-anchor="start">后端子请求从本次发送地址按字节切分。网络包或链路帧由硬件和网络栈另行处理。</text>
+</g>
+</svg>

@@ -38,17 +38,17 @@
 <path d="M390 448 H809" fill="none" stroke="#274967" stroke-width="2.5" marker-end="url(#arrow)"/>
 <text x="621" y="431" text-anchor="middle" font-size="17" font-weight="400" fill="#435f78">传连接描述和指针</text>
 <rect x="32" y="535" width="1136" height="40" rx="7" fill="#274967" stroke="none"/>
-<text x="48" y="561" text-anchor="start" font-size="20" font-weight="700" fill="#fff">二  应用提交 AllReduce，准备两份工作描述</text>
+<text x="48" y="561" text-anchor="start" font-size="20" font-weight="700" fill="#fff">二  CPU 切分预算与提交，准备两份工作描述</text>
 <rect x="32" y="589" width="356" height="156" rx="10" fill="#e4efff" stroke="#c8d8e7"/>
 <text x="47" y="618" text-anchor="start" font-size="19" font-weight="700" fill="#142b44">4 · ncclAllReduce → ncclInfo</text>
 <text x="47" y="645" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">应用传两个 GPU 地址与 count</text>
-<text x="47" y="669" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">computeColl 填 ncclWorkElem</text>
-<text x="47" y="693" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">入队时写 bid，同时给 Proxy</text>
-<text x="47" y="717" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">写实际 channelId 与步数预算</text>
+<text x="47" y="669" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">computeColl 按通道和有效容量排轮</text>
+<text x="47" y="693" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">GPU 工作项写 bid，同时给 Proxy</text>
+<text x="47" y="717" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">写 channelId、chunkSteps 和 nsteps</text>
 <rect x="422" y="589" width="356" height="156" rx="10" fill="#ece6ff" stroke="#c8d8e7"/>
 <text x="437" y="618" text-anchor="start" font-size="19" font-weight="700" fill="#142b44">5A · ncclProxyStart 发布任务</text>
 <text x="437" y="645" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">ncclProxyOp → args / subs</text>
-<text x="437" y="669" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">该有代理连接方向预算 48 step</text>
+<text x="437" y="669" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">2 轮 × 6 次 × 4 step = 48 step</text>
 <text x="437" y="693" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">sliceSteps=2，接收可预先挂起</text>
 <text x="437" y="717" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">复用步骤 2 注册的缓冲</text>
 <rect x="812" y="589" width="356" height="156" rx="10" fill="#def5ee" stroke="#c8d8e7"/>
@@ -61,14 +61,14 @@
 <path d="M209 746 V769 H991 V747" fill="none" stroke="#274967" stroke-width="2.5" marker-end="url(#arrow)"/>
 <text x="608" y="793" text-anchor="middle" font-size="18" font-weight="400" fill="#435f78">Host 发布 Proxy 任务后启动 GPU kernel，两者依连接状态各自推进</text>
 <rect x="32" y="820" width="1136" height="40" rx="7" fill="#274967" stroke="none"/>
-<text x="48" y="846" text-anchor="start" font-size="20" font-weight="700" fill="#fff">三  运行期，从用户数组切到网络，再回到 GPU</text>
+<text x="48" y="846" text-anchor="start" font-size="20" font-weight="700" fill="#fff">三  GPU 切片和协议装填 → CPU Proxy 发请求 → GPU 消费</text>
 <rect x="32" y="877" width="356" height="132" rx="10" fill="#def5ee" stroke="#c8d8e7"/>
 <text x="47" y="906" text-anchor="start" font-size="19" font-weight="700" fill="#142b44">6 · rank 3 GPU 选尾块</text>
 <text x="47" y="933" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">gridOffset=4,194,304，bid=1</text>
 <text x="47" y="957" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">chunk=2，offset=4,197,376</text>
 <text x="47" y="981" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">原语得到 nelem=428 个 float</text>
 <rect x="422" y="877" width="356" height="132" rx="10" fill="#def5ee" stroke="#c8d8e7"/>
-<text x="437" y="906" text-anchor="start" font-size="19" font-weight="700" fill="#142b44">7 · GPU 将尾块拆成两片</text>
+<text x="437" y="906" text-anchor="start" font-size="19" font-weight="700" fill="#142b44">7 · Simple 将尾块拆成两片</text>
 <text x="437" y="933" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">step 24 → 26：片 1 写本地槽 0</text>
 <text x="437" y="957" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">sizesFifo[0]=1,712，tail=26</text>
 <text x="437" y="981" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">step 26 → 28：片 2 登记 0 B</text>
