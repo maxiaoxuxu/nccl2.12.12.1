@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="830" viewBox="0 0 1200 830" role="img" aria-labelledby="title desc">
+<title id="title">AllReduce｜算法和协议怎么改变同一轮的块布局</title>
+<desc id="desc">首轮从 gridOffset 等于零开始，选 bid 等于一。Ring 追踪 chunk 等于二，CollNet 追踪 headRank 等于零。</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#253f5c"/></marker></defs>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
+<rect x="0" y="0" width="1200" height="830" rx="0" fill="#f0f5fa" stroke="none"/>
+<text x="34" y="53" fill="#142841" font-size="35" font-weight="700" text-anchor="start">AllReduce｜算法和协议怎么改变同一轮的块布局</text>
+<text x="36" y="88" fill="#415973" font-size="21" font-weight="400" text-anchor="start">同一输入  ·  4 rank  ·  2 通道  ·  gridOffset = 0  ·  每格代表一个块，块宽随算法和协议变化</text>
+<rect x="32" y="114" width="1136" height="354" rx="15" fill="#fff" stroke="#c7d6e5"/>
+<text x="54" y="148" fill="#142841" font-size="24" font-weight="700" text-anchor="start">① Ring 布局同时取决于通道 bid 和逻辑块号 chunk</text>
+<text x="54" y="174" fill="#174886" font-size="21" font-weight="700" text-anchor="start">Simple   ·   位置号 = bid × nranks + chunk   ·   同一通道的块相邻</text>
+<rect x="54" y="190" width="132" height="61" rx="6" fill="#dcecff" stroke="#c7d6e5"/>
+<text x="120" y="214.95" fill="#142841" font-size="15" font-weight="700" text-anchor="middle">bid=0  chunk=0</text>
+<text x="120" y="235.95" fill="#142841" font-size="15" font-weight="400" text-anchor="middle">位置 0</text>
+<rect x="191" y="190" width="132" height="61" rx="6" fill="#dcecff" stroke="#c7d6e5"/>
+<text x="257" y="214.95" fill="#142841" font-size="15" font-weight="700" text-anchor="middle">bid=0  chunk=1</text>
+<text x="257" y="235.95" fill="#142841" font-size="15" font-weight="400" text-anchor="middle">位置 1</text>
+<rect x="328" y="190" width="132" height="61" rx="6" fill="#dcecff" stroke="#c7d6e5"/>
+<text x="394" y="214.95" fill="#142841" font-size="15" font-weight="700" text-anchor="middle">bid=0  chunk=2</text>
+<text x="394" y="235.95" fill="#142841" font-size="15" font-weight="400" text-anchor="middle">位置 2</text>
+<rect x="465" y="190" width="132" height="61" rx="6" fill="#dcecff" stroke="#c7d6e5"/>
+<text x="531" y="214.95" fill="#142841" font-size="15" font-weight="700" text-anchor="middle">bid=0  chunk=3</text>
+<text x="531" y="235.95" fill="#142841" font-size="15" font-weight="400" text-anchor="middle">位置 3</text>
+<rect x="602" y="190" width="132" height="61" rx="6" fill="#d8f3ee" stroke="#c7d6e5"/>
+<text x="668" y="214.95" fill="#142841" font-size="15" font-weight="700" text-anchor="middle">bid=1  chunk=0</text>
+<text x="668" y="235.95" fill="#142841" font-size="15" font-weight="400" text-anchor="middle">位置 4</text>
+<rect x="739" y="190" width="132" height="61" rx="6" fill="#d8f3ee" stroke="#c7d6e5"/>
+<text x="805" y="214.95" fill="#142841" font-size="15" font-weight="700" text-anchor="middle">bid=1  chunk=1</text>
+<text x="805" y="235.95" fill="#142841" font-size="15" font-weight="400" text-anchor="middle">位置 5</text>
+<rect x="876" y="190" width="132" height="61" rx="6" fill="#fff0c9" stroke="#c7d6e5"/>
+<text x="942" y="214.95" fill="#142841" font-size="15" font-weight="700" text-anchor="middle">bid=1  chunk=2</text>
+<text x="942" y="235.95" fill="#142841" font-size="15" font-weight="400" text-anchor="middle">位置 6</text>
+<rect x="1013" y="190" width="132" height="61" rx="6" fill="#d8f3ee" stroke="#c7d6e5"/>
+<text x="1079" y="214.95" fill="#142841" font-size="15" font-weight="700" text-anchor="middle">bid=1  chunk=3</text>
+<text x="1079" y="235.95" fill="#142841" font-size="15" font-weight="400" text-anchor="middle">位置 7</text>
+<text x="54" y="280" fill="#142841" font-size="20" font-weight="400" text-anchor="start">位置 6 × 524,288 = offset 3,145,728 元素，第一轮覆盖 4,194,304 元素。</text>
+<text x="54" y="325" fill="#0b5850" font-size="20" font-weight="700" text-anchor="start">LL / LL128   ·   位置号 = chunk × nChannels + bid   ·   同一逻辑块号下两通道相邻</text>
+<rect x="54" y="341" width="132" height="61" rx="6" fill="#dcecff" stroke="#c7d6e5"/>
+<text x="120" y="365.95" fill="#142841" font-size="15" font-weight="700" text-anchor="middle">bid=0  chunk=0</text>
+<text x="120" y="386.95" fill="#142841" font-size="15" font-weight="400" text-anchor="middle">位置 0</text>
+<rect x="191" y="341" width="132" height="61" rx="6" fill="#d8f3ee" stroke="#c7d6e5"/>
+<text x="257" y="365.95" fill="#142841" font-size="15" font-weight="700" text-anchor="middle">bid=1  chunk=0</text>
+<text x="257" y="386.95" fill="#142841" font-size="15" font-weight="400" text-anchor="middle">位置 1</text>
+<rect x="328" y="341" width="132" height="61" rx="6" fill="#dcecff" stroke="#c7d6e5"/>
+<text x="394" y="365.95" fill="#142841" font-size="15" font-weight="700" text-anchor="middle">bid=0  chunk=1</text>
+<text x="394" y="386.95" fill="#142841" font-size="15" font-weight="400" text-anchor="middle">位置 2</text>
+<rect x="465" y="341" width="132" height="61" rx="6" fill="#d8f3ee" stroke="#c7d6e5"/>
+<text x="531" y="365.95" fill="#142841" font-size="15" font-weight="700" text-anchor="middle">bid=1  chunk=1</text>
+<text x="531" y="386.95" fill="#142841" font-size="15" font-weight="400" text-anchor="middle">位置 3</text>
+<rect x="602" y="341" width="132" height="61" rx="6" fill="#dcecff" stroke="#c7d6e5"/>
+<text x="668" y="365.95" fill="#142841" font-size="15" font-weight="700" text-anchor="middle">bid=0  chunk=2</text>
+<text x="668" y="386.95" fill="#142841" font-size="15" font-weight="400" text-anchor="middle">位置 4</text>
+<rect x="739" y="341" width="132" height="61" rx="6" fill="#fff0c9" stroke="#c7d6e5"/>
+<text x="805" y="365.95" fill="#142841" font-size="15" font-weight="700" text-anchor="middle">bid=1  chunk=2</text>
+<text x="805" y="386.95" fill="#142841" font-size="15" font-weight="400" text-anchor="middle">位置 5</text>
+<rect x="876" y="341" width="132" height="61" rx="6" fill="#dcecff" stroke="#c7d6e5"/>
+<text x="942" y="365.95" fill="#142841" font-size="15" font-weight="700" text-anchor="middle">bid=0  chunk=3</text>
+<text x="942" y="386.95" fill="#142841" font-size="15" font-weight="400" text-anchor="middle">位置 6</text>
+<rect x="1013" y="341" width="132" height="61" rx="6" fill="#d8f3ee" stroke="#c7d6e5"/>
+<text x="1079" y="365.95" fill="#142841" font-size="15" font-weight="700" text-anchor="middle">bid=1  chunk=3</text>
+<text x="1079" y="386.95" fill="#142841" font-size="15" font-weight="400" text-anchor="middle">位置 7</text>
+<text x="54" y="432" fill="#142841" font-size="20" font-weight="400" text-anchor="start">LL 位置 5 × 8,192 = offset 40,960。LL128 位置 5 × 144,000 = offset 720,000。</text>
+<rect x="32" y="487" width="1136" height="305" rx="15" fill="#fff" stroke="#c7d6e5"/>
+<text x="54" y="521" fill="#142841" font-size="24" font-weight="700" text-anchor="start">② Tree 每通道一块，CollNet 每通道还按 headRank 分块</text>
+<rect x="54" y="539" width="526" height="224" rx="10" fill="#dcecff" stroke="#c7d6e5"/>
+<text x="69" y="567" fill="#142841" font-size="21" font-weight="700" text-anchor="start">Tree · 位置号 = bid</text>
+<text x="69" y="593" fill="#142841" font-size="18" font-weight="400" text-anchor="start">Simple 每块 131,072 元素</text>
+<text x="69" y="617" fill="#142841" font-size="18" font-weight="400" text-anchor="start">bid = 1 给出 offset 131,072</text>
+<text x="69" y="641" fill="#142841" font-size="18" font-weight="400" text-anchor="start">LL 每块 8,192 元素</text>
+<text x="69" y="665" fill="#142841" font-size="18" font-weight="400" text-anchor="start">LL128 每块 18,000 元素</text>
+<rect x="606" y="539" width="540" height="224" rx="10" fill="#d8f3ee" stroke="#c7d6e5"/>
+<text x="621" y="567" fill="#142841" font-size="17" font-weight="700" text-anchor="start">CollNet Simple · 位置号 = bid × nHeads + headRank</text>
+<text x="621" y="593" fill="#142841" font-size="18" font-weight="400" text-anchor="start">每块 32,768 元素，nHeads = 2</text>
+<text x="621" y="617" fill="#142841" font-size="18" font-weight="400" text-anchor="start">bid = 1，headRank = 0 → offset 65,536</text>
+<text x="621" y="641" fill="#142841" font-size="18" font-weight="400" text-anchor="start">bid = 1，headRank = 1 → offset 98,304</text>
+<rect x="69" y="697" width="239" height="47" rx="6" fill="#fff" stroke="#c7d6e5"/>
+<text x="188.5" y="725.78" fill="#142841" font-size="16" font-weight="700" text-anchor="middle">bid=0 · 位置 0</text>
+<rect x="317" y="697" width="239" height="47" rx="6" fill="#fff0c9" stroke="#c7d6e5"/>
+<text x="436.5" y="725.78" fill="#142841" font-size="16" font-weight="700" text-anchor="middle">bid=1 · 位置 1</text>
+<rect x="621" y="697" width="119" height="47" rx="6" fill="#fff" stroke="#c7d6e5"/>
+<text x="680.5" y="724.79" fill="#142841" font-size="13" font-weight="700" text-anchor="middle">bid=0 · head=0</text>
+<rect x="748" y="697" width="119" height="47" rx="6" fill="#fff" stroke="#c7d6e5"/>
+<text x="807.5" y="724.79" fill="#142841" font-size="13" font-weight="700" text-anchor="middle">bid=0 · head=1</text>
+<rect x="875" y="697" width="119" height="47" rx="6" fill="#fff0c9" stroke="#c7d6e5"/>
+<text x="934.5" y="724.79" fill="#142841" font-size="13" font-weight="700" text-anchor="middle">bid=1 · head=0</text>
+<rect x="1002" y="697" width="119" height="47" rx="6" fill="#fff" stroke="#c7d6e5"/>
+<text x="1061.5" y="724.79" fill="#142841" font-size="13" font-weight="700" text-anchor="middle">bid=1 · head=1</text>
+</g>
+</svg>

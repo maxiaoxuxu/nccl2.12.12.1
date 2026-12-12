@@ -14,6 +14,13 @@
 8. [其他集合通信与逐点发送接收](#8-其他集合通信与逐点发送接收)
 9. [源码阅读入口和变量查找顺序](#9-源码阅读入口和变量查找顺序)
 
+切分图可按问题直接查看。
+
+- [第 5.2 节 · 尾轮从哪个用户元素开始](#diagram-ring-tail-address)
+- [第 6.2 节 · 尾片何时能发送和接收](#diagram-ring-tail-net)
+- [第 7.2 节 · 换算法或协议为什么会换地址](#diagram-allreduce-layout)
+- [第 8.2.4 节 · 逐点发送如何拆通道和尾片](#diagram-p2p-slices)
+
 ## 1. 先认清数据、通道和两张任务单
 
 假设应用在每张 GPU 上有一段浮点数组，要执行 `ncclAllReduce`，也就是把各张卡相同位置的数据归约，再把完整结果交给每张卡。应用交给 NCCL 的是两个缓冲地址和元素数。一次 AllReduce 的 Host 规划会为 GPU 准备 `ncclWorkElem`，也会为需要 CPU 代理推进的连接准备 `ncclProxyOp`。
@@ -1355,6 +1362,12 @@ sliceSize = max(ceil(nelem / (16 × SlicePerChunk)) × 16,
 
 ![GPU 从用户缓冲读取两个分片，再写到协议缓冲的槽 0 和槽 2](proxy-data-diagrams/device-slices-to-fifo.svg)
 
+<a name="diagram-ring-tail-address"></a>
+
+![Ring Simple 尾轮计算图，显示两轮、尾轮八块和被选中的 428 元素](proxy-data-diagrams/ring-tail-address-map.svg)
+
+**图解 · 尾轮从哪个用户元素开始**。依次读 `ncclWorkElem`、两轮覆盖范围、尾轮八个位置。`loopSize` 决定 `gridOffset` 增量，`bid` 与 `chunk` 选出候选块，`count` 再把最后一个有效块裁到 428 个元素。底部同时标出元素区间和字节区间。
+
 ### 5.3 为何 Host 算出 48，而 GPU 数组只走两轮
 
 Host 的一轮容量为 `2 × 4 × (524,288 × 4) = 16,777,216` 字节。输入为 `16,791,216` 字节，`nLoops=2`。四 rank 的 Ring AllReduce 每轮在同一方向传六次块，前三次属于沿环归约，后三次属于沿环分发。连接的发送方向有自己的六次，接收方向也有自己的六次。一次块传递四步，所以 **每条需要 Proxy 的连接方向推进 `2 × 6 × 4 = 48` step**。`loopSize` 计用户元素，`nLoops` 计轮，`nsteps` 计连接协议进度。
@@ -1447,6 +1460,12 @@ sequenceDiagram
 
 <a name="5-proxy-怎样拿到发送长度并发给网络"></a>
 
+<a name="diagram-ring-tail-net"></a>
+
+![Ring Simple 的 1,712 字节尾片从发送 GPU 经两个代理到达接收 GPU，标出槽号和发布条件](proxy-data-diagrams/ring-tail-net-handoff.svg)
+
+**图解 · 尾片何时能发送和接收**。沿用上图的 428 个元素。第一个 `slice` 发送 1,712 B，第二个 `slice` 是空片。把 `step` 写在时间进度上，把 `slot` 写在缓冲位置上，再看 `sizesFifo`、`tail` 和 `head` 由哪一端写以及另一端何时可读。
+
 ### 6.3 传输方式决定协议槽放在哪里
 
 | 传输方式 | 本章数据如何通过 |
@@ -1537,6 +1556,12 @@ LL 一次原语在该方向进 1 step，`EltPerLine` 表示一个有效数据行
 | CollNet + Simple | 32,768 | 131,072 | 33 | 33 |
 
 本版调优代码只给 AllReduce 考虑 Tree 和 CollNet，CollNet 只使用 Simple。Ring、Tree 是算法，Simple、LL、LL128 是协议，普通 NET、GPU 同机直接互访、共享内存是连接的传输方式。一张 Ring 可以同时跨过由不同传输方式实现的边。[支持组合](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/graph/tuning.cc#L546-L591) · [代理选边](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L1109-L1163)
+
+<a name="diagram-allreduce-layout"></a>
+
+![同一输入下的 Ring Simple、Ring LL 和 LL128、Tree 及 CollNet 的全局块位置与示例元素偏移](proxy-data-diagrams/allreduce-chunk-layout.svg)
+
+**图解 · 换算法或协议为什么会换地址**。固定首轮和 `bid=1`。在两条 Ring 布局里跟着高亮的 `chunk=2` 看位置号从 6 变到 5，再乘各协议的一块有效元素数。Tree 直接由 `bid` 选块，CollNet 再用 `headRank` 选通道内的块。图中每格宽度为示意。
 
 #### Ring 的两种低延迟协议
 
@@ -1765,6 +1790,12 @@ flowchart TD
 假设通道 5 的发送连接从绝对 `base=0` 开始。`ProtoSimple<1,1>` 一次原语是一片、推进一步，所以第 2 次用槽 `1 % 8=1`，最后一次用槽 `12 % 8=4`。GPU 分别写 `sizesFifo[1]=65536` 与 `sizesFifo[4]=32768`。专用缓冲按 `buf+slot*512 KiB` 寻址，槽 4 的基址是 `buf+2048 KiB`；这片用户数据来自 `2304 KiB`。同一槽在上一圈使用过，发送端等可复用进度允许后才使用它。
 
 若这条连接走 NET 共享缓冲，空间地址从 `offsFifo` 取。单个子任务的例子中，`maxDepth=8`，末片的 `sharedBuffSlot=12%8=4`。假设发送 Proxy 此次只有 `nsubs=1`、子项序号 `s=0`，`sharedBuffersGet` 里的 `slot` 为 4，`globalSlot=5*16+4=84`，共享池偏移为 `84*128 KiB=10752 KiB`。三个坐标分别是**用户段内 768 KiB、协议槽号 4、共享池内 10,752 KiB**。发送 Proxy 在收到就绪进度后用长度登记调用 `ncclNetIsend`。接收 Proxy 的 `Irecv` 为本槽准备的容量取 `min(物理槽字节数*sliceSteps, sub->nbytes)`，实际发送仍只有 32 KiB。两端地址相对于各自的用户缓冲和协议缓冲独立计算。[GPU 循环](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/sendrecv.h#L59-L189) · [共享池偏移](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L1184-L1198) · [GPU 选槽并登记长度](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L318-L388) · [Proxy 读取地址与送出长度](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L2495-L2577) · [接收容量](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L3133-L3170)
+
+<a name="diagram-p2p-slices"></a>
+
+![2,336 KiB 逐点消息分配给通道 1 和 5，图示两次切分及通道 5 最后一片在专用和共享缓冲中的地址](proxy-data-diagrams/p2p-channel-slice-map.svg)
+
+**图解 · 逐点发送如何拆通道和尾片**。从顶部的原消息区间，向下跟到通道段、原语片和槽。`ncclWorkElemP2p.buff` 先保存通道段起点，`runSend` 再加段内 `offset`。专用缓冲用 `slot` 算固定地址，共享缓冲用 Proxy 写入的 `offsFifo` 取地址。
 
 <a name="p2p-gpu-path"></a>
 

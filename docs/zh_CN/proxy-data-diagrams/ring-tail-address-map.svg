@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="840" viewBox="0 0 1200 840" role="img" aria-labelledby="title desc">
+<title id="title">Ring Simple｜从整轮切分到尾块地址</title>
+<desc id="desc">沿用第 5 节的 4 rank、2 通道算例。图中取 rank 3 的通道逻辑编号 1，追踪它在尾轮首先发送的第 2 块。</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#253f5c"/></marker></defs>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
+<rect x="0" y="0" width="1200" height="840" rx="0" fill="#f0f5fa" stroke="none"/>
+<text x="34" y="53" fill="#142841" font-size="35" font-weight="700" text-anchor="start">Ring Simple｜从整轮切分到尾块地址</text>
+<text x="36" y="88" fill="#415973" font-size="21" font-weight="400" text-anchor="start">count = 4,197,804 个 float（每个 4 B）  ·  nChannels = 2  ·  nranks = 4  ·  nthreads = 288</text>
+<rect x="32" y="114" width="1136" height="185" rx="15" fill="#fff" stroke="#c7d6e5"/>
+<text x="54" y="148" fill="#142841" font-size="24" font-weight="700" text-anchor="start">① GPU 从工作描述读出范围，再决定下一轮从哪里开始</text>
+<rect x="54" y="164" width="348" height="105" rx="10" fill="#dcecff" stroke="#c7d6e5"/>
+<text x="69" y="192" fill="#142841" font-size="21" font-weight="700" text-anchor="start">ncclWorkElem 的成员</text>
+<text x="69" y="218" fill="#142841" font-size="18" font-weight="400" text-anchor="start">count = 4,197,804</text>
+<text x="69" y="243" fill="#142841" font-size="18" font-weight="400" text-anchor="start">nChannels = 2，bid = 1</text>
+<rect x="426" y="164" width="348" height="105" rx="10" fill="#d8f3ee" stroke="#c7d6e5"/>
+<text x="441" y="192" fill="#142841" font-size="21" font-weight="700" text-anchor="start">runRing 的局部变量</text>
+<text x="441" y="218" fill="#142841" font-size="18" font-weight="400" text-anchor="start">stepSize = 131,072 元素</text>
+<text x="441" y="243" fill="#142841" font-size="18" font-weight="400" text-anchor="start">chunkSize = 4 × stepSize</text>
+<rect x="798" y="164" width="348" height="105" rx="10" fill="#d8f3ee" stroke="#c7d6e5"/>
+<text x="813" y="192" fill="#142841" font-size="21" font-weight="700" text-anchor="start">一轮在用户数组中覆盖的跨度</text>
+<text x="813" y="218" fill="#142841" font-size="18" font-weight="400" text-anchor="start">loopSize = 2 × 4 × 524,288</text>
+<text x="813" y="243" fill="#142841" font-size="18" font-weight="400" text-anchor="start">gridOffset 每轮增加 4,194,304</text>
+<line x1="403" y1="217" x2="424" y2="217" stroke="#253f5c" stroke-width="2" marker-end="url(#arrow)" />
+<line x1="775" y1="217" x2="796" y2="217" stroke="#253f5c" stroke-width="2" marker-end="url(#arrow)" />
+<rect x="32" y="317" width="1136" height="176" rx="15" fill="#fff" stroke="#c7d6e5"/>
+<text x="54" y="351" fill="#142841" font-size="24" font-weight="700" text-anchor="start">② 取出尾轮并重新计算本轮每块的名义长度</text>
+<rect x="54" y="367" width="620" height="44" rx="6" fill="#dcecff" stroke="#c7d6e5"/>
+<text x="364" y="395.27" fill="#142841" font-size="19" font-weight="700" text-anchor="middle">第一轮 [0, 4,194,304) · 8 块 × 524,288 元素</text>
+<rect x="680" y="367" width="466" height="44" rx="6" fill="#fff0c9" stroke="#c7d6e5"/>
+<text x="913" y="395.27" fill="#142841" font-size="19" font-weight="700" text-anchor="middle">尾轮 [4,194,304, 4,197,804) · 3,500 元素</text>
+<text x="55" y="445" fill="#142841" font-size="21" font-weight="400" text-anchor="start">gridOffset = 4,194,304，ceil(3,500 / 8) = 438，按 512 元素对齐得到 realChunkSize = 512</text>
+<text x="55" y="472" fill="#415973" font-size="18" font-weight="400" text-anchor="start">区间用元素下标表示，左闭右开。上面两段的宽度为示意。</text>
+<rect x="32" y="511" width="1136" height="299" rx="15" fill="#fff" stroke="#c7d6e5"/>
+<text x="54" y="545" fill="#142841" font-size="24" font-weight="700" text-anchor="start">③ 按 bid 和 chunk 找尾块，用 count 裁掉越界部分</text>
+<rect x="54" y="569" width="132" height="91" rx="6" fill="#dcecff" stroke="#c7d6e5"/>
+<text x="120" y="595.78" fill="#142841" font-size="16" font-weight="700" text-anchor="middle">bid=0  chunk=0</text>
+<text x="120" y="619.78" fill="#142841" font-size="16" font-weight="400" text-anchor="middle">4,194,304</text>
+<text x="120" y="643.78" fill="#142841" font-size="16" font-weight="400" text-anchor="middle">512 元素</text>
+<rect x="191" y="569" width="132" height="91" rx="6" fill="#dcecff" stroke="#c7d6e5"/>
+<text x="257" y="595.78" fill="#142841" font-size="16" font-weight="700" text-anchor="middle">bid=0  chunk=1</text>
+<text x="257" y="619.78" fill="#142841" font-size="16" font-weight="400" text-anchor="middle">4,194,816</text>
+<text x="257" y="643.78" fill="#142841" font-size="16" font-weight="400" text-anchor="middle">512 元素</text>
+<rect x="328" y="569" width="132" height="91" rx="6" fill="#dcecff" stroke="#c7d6e5"/>
+<text x="394" y="595.78" fill="#142841" font-size="16" font-weight="700" text-anchor="middle">bid=0  chunk=2</text>
+<text x="394" y="619.78" fill="#142841" font-size="16" font-weight="400" text-anchor="middle">4,195,328</text>
+<text x="394" y="643.78" fill="#142841" font-size="16" font-weight="400" text-anchor="middle">512 元素</text>
+<rect x="465" y="569" width="132" height="91" rx="6" fill="#dcecff" stroke="#c7d6e5"/>
+<text x="531" y="595.78" fill="#142841" font-size="16" font-weight="700" text-anchor="middle">bid=0  chunk=3</text>
+<text x="531" y="619.78" fill="#142841" font-size="16" font-weight="400" text-anchor="middle">4,195,840</text>
+<text x="531" y="643.78" fill="#142841" font-size="16" font-weight="400" text-anchor="middle">512 元素</text>
+<rect x="602" y="569" width="132" height="91" rx="6" fill="#d8f3ee" stroke="#c7d6e5"/>
+<text x="668" y="595.78" fill="#142841" font-size="16" font-weight="700" text-anchor="middle">bid=1  chunk=0</text>
+<text x="668" y="619.78" fill="#142841" font-size="16" font-weight="400" text-anchor="middle">4,196,352</text>
+<text x="668" y="643.78" fill="#142841" font-size="16" font-weight="400" text-anchor="middle">512 元素</text>
+<rect x="739" y="569" width="132" height="91" rx="6" fill="#d8f3ee" stroke="#c7d6e5"/>
+<text x="805" y="595.78" fill="#142841" font-size="16" font-weight="700" text-anchor="middle">bid=1  chunk=1</text>
+<text x="805" y="619.78" fill="#142841" font-size="16" font-weight="400" text-anchor="middle">4,196,864</text>
+<text x="805" y="643.78" fill="#142841" font-size="16" font-weight="400" text-anchor="middle">512 元素</text>
+<rect x="876" y="569" width="132" height="91" rx="6" fill="#fff0c9" stroke="#c7d6e5"/>
+<text x="942" y="595.78" fill="#142841" font-size="16" font-weight="700" text-anchor="middle">bid=1  chunk=2</text>
+<text x="942" y="619.78" fill="#142841" font-size="16" font-weight="400" text-anchor="middle">4,197,376</text>
+<text x="942" y="643.78" fill="#142841" font-size="16" font-weight="400" text-anchor="middle">428 元素</text>
+<rect x="1013" y="569" width="132" height="91" rx="6" fill="#e8edf3" stroke="#c7d6e5"/>
+<text x="1079" y="595.78" fill="#142841" font-size="16" font-weight="700" text-anchor="middle">bid=1  chunk=3</text>
+<text x="1079" y="619.78" fill="#142841" font-size="16" font-weight="400" text-anchor="middle">4,197,888</text>
+<text x="1079" y="643.78" fill="#142841" font-size="16" font-weight="400" text-anchor="middle">0 元素</text>
+<line x1="942" y1="663" x2="942" y2="684" stroke="#253f5c" stroke-width="2" marker-end="url(#arrow)" />
+<text x="55" y="708" fill="#142841" font-size="21" font-weight="400" text-anchor="start">rank 3 首次 send 取 chunk = (3 + 4 − 1) % 4 = 2，位置号 = bid × nranks + chunk = 6</text>
+<text x="55" y="741" fill="#142841" font-size="21" font-weight="400" text-anchor="start">offset = gridOffset + 6 × realChunkSize = 4,197,376，nelem = min(512, count − offset) = 428</text>
+<text x="55" y="774" fill="#714704" font-size="20" font-weight="700" text-anchor="start">sendbuff 元素区间 [4,197,376, 4,197,804) 对应字节范围 [16,789,504, 16,791,216)，共 1,712 B。</text>
+</g>
+</svg>

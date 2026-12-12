@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1096" viewBox="0 0 1200 1096" role="img" aria-labelledby="title desc">
+<title id="title">Send/Recv｜从一次发送算到某个通道的最后一片</title>
+<desc id="desc">沿用第 8 节跨节点发送算例。通道 1 和 5 分到不同长度，通道 5 的第 13 片有 32 KiB 有效数据。</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#253f5c"/></marker></defs>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
+<rect x="0" y="0" width="1200" height="1096" rx="0" fill="#f0f5fa" stroke="none"/>
+<text x="34" y="53" fill="#142841" font-size="35" font-weight="700" text-anchor="start">Send/Recv｜从一次发送算到某个通道的最后一片</text>
+<text x="36" y="88" fill="#415973" font-size="21" font-weight="400" text-anchor="start">rank 1 → rank 6  ·  总消息 2,336 KiB  ·  以下区间按 sendbuff 的字节地址表示</text>
+<rect x="32" y="114" width="1136" height="229" rx="15" fill="#fff" stroke="#c7d6e5"/>
+<text x="54" y="148" fill="#142841" font-size="24" font-weight="700" text-anchor="start">① Host 先选通道，再切出给每个通道的连续区间</text>
+<text x="54" y="171" fill="#142841" font-size="20" font-weight="400" text-anchor="start">按 1 个通道试分时，每通道 2,336 KiB，超过 2,048 KiB 门槛，继续试 2 个通道。</text>
+<text x="54" y="201" fill="#142841" font-size="20" font-weight="400" text-anchor="start">2,336 ÷ 2 = 1,168 KiB，按 512 KiB 对齐到 1,536 KiB。通道候选按 1、5、3、7 取前两个。</text>
+<rect x="54" y="223" width="710" height="75" rx="6" fill="#dcecff" stroke="#c7d6e5"/>
+<text x="409" y="254.44" fill="#142841" font-size="18" font-weight="700" text-anchor="middle">通道 1 · [0, 1,536 KiB)</text>
+<text x="409" y="278.44" fill="#142841" font-size="18" font-weight="400" text-anchor="middle">buff = sendbuff，count = 1,536 KiB</text>
+<rect x="770" y="223" width="376" height="75" rx="6" fill="#d8f3ee" stroke="#c7d6e5"/>
+<text x="958" y="254.44" fill="#142841" font-size="18" font-weight="700" text-anchor="middle">通道 5 · [1,536, 2,336 KiB)</text>
+<text x="958" y="278.44" fill="#142841" font-size="18" font-weight="400" text-anchor="middle">buff = sendbuff + 1,536 KiB</text>
+<text x="54" y="323" fill="#415973" font-size="18" font-weight="400" text-anchor="start">Host 按通道分得的字节数设置 ncclWorkElemP2p.count，同时给 Proxy 生成对应的 nbytes。</text>
+<rect x="32" y="361" width="1136" height="272" rx="15" fill="#fff" stroke="#c7d6e5"/>
+<text x="54" y="395" fill="#142841" font-size="24" font-weight="700" text-anchor="start">② ncclProxyComputeP2p 按通道段长度选每次搬运的上限</text>
+<text x="54" y="422" fill="#174886" font-size="21" font-weight="700" text-anchor="start">通道 1 · chunkSize = 128 KiB · 12 片 × 128 KiB → nsteps = 12</text>
+<rect x="54" y="438" width="80" height="49" rx="6" fill="#dcecff" stroke="#c7d6e5"/>
+<text x="94" y="467.78" fill="#142841" font-size="16" font-weight="700" text-anchor="middle">片 1</text>
+<rect x="138" y="438" width="80" height="49" rx="6" fill="#dcecff" stroke="#c7d6e5"/>
+<text x="178" y="467.78" fill="#142841" font-size="16" font-weight="700" text-anchor="middle">片 2</text>
+<rect x="222" y="438" width="80" height="49" rx="6" fill="#dcecff" stroke="#c7d6e5"/>
+<text x="262" y="467.78" fill="#142841" font-size="16" font-weight="700" text-anchor="middle">片 3</text>
+<rect x="306" y="438" width="80" height="49" rx="6" fill="#dcecff" stroke="#c7d6e5"/>
+<text x="346" y="467.78" fill="#142841" font-size="16" font-weight="700" text-anchor="middle">片 4</text>
+<rect x="390" y="438" width="80" height="49" rx="6" fill="#dcecff" stroke="#c7d6e5"/>
+<text x="430" y="467.78" fill="#142841" font-size="16" font-weight="700" text-anchor="middle">片 5</text>
+<rect x="474" y="438" width="80" height="49" rx="6" fill="#dcecff" stroke="#c7d6e5"/>
+<text x="514" y="467.78" fill="#142841" font-size="16" font-weight="700" text-anchor="middle">片 6</text>
+<rect x="558" y="438" width="80" height="49" rx="6" fill="#dcecff" stroke="#c7d6e5"/>
+<text x="598" y="467.78" fill="#142841" font-size="16" font-weight="700" text-anchor="middle">片 7</text>
+<rect x="642" y="438" width="80" height="49" rx="6" fill="#dcecff" stroke="#c7d6e5"/>
+<text x="682" y="467.78" fill="#142841" font-size="16" font-weight="700" text-anchor="middle">片 8</text>
+<rect x="726" y="438" width="80" height="49" rx="6" fill="#dcecff" stroke="#c7d6e5"/>
+<text x="766" y="467.78" fill="#142841" font-size="16" font-weight="700" text-anchor="middle">片 9</text>
+<rect x="810" y="438" width="80" height="49" rx="6" fill="#dcecff" stroke="#c7d6e5"/>
+<text x="850" y="467.78" fill="#142841" font-size="16" font-weight="700" text-anchor="middle">片 10</text>
+<rect x="894" y="438" width="80" height="49" rx="6" fill="#dcecff" stroke="#c7d6e5"/>
+<text x="934" y="467.78" fill="#142841" font-size="16" font-weight="700" text-anchor="middle">片 11</text>
+<rect x="978" y="438" width="80" height="49" rx="6" fill="#dcecff" stroke="#c7d6e5"/>
+<text x="1018" y="467.78" fill="#142841" font-size="16" font-weight="700" text-anchor="middle">片 12</text>
+<text x="54" y="525" fill="#0b5850" font-size="21" font-weight="700" text-anchor="start">通道 5 · chunkSize = 64 KiB · 12 片 × 64 KiB + 32 KiB → nsteps = 13</text>
+<rect x="54" y="541" width="80" height="49" rx="6" fill="#d8f3ee" stroke="#c7d6e5"/>
+<text x="94" y="570.78" fill="#142841" font-size="16" font-weight="700" text-anchor="middle">片 1</text>
+<rect x="138" y="541" width="80" height="49" rx="6" fill="#d8f3ee" stroke="#c7d6e5"/>
+<text x="178" y="570.78" fill="#142841" font-size="16" font-weight="700" text-anchor="middle">片 2</text>
+<rect x="222" y="541" width="80" height="49" rx="6" fill="#d8f3ee" stroke="#c7d6e5"/>
+<text x="262" y="570.78" fill="#142841" font-size="16" font-weight="700" text-anchor="middle">片 3</text>
+<rect x="306" y="541" width="80" height="49" rx="6" fill="#d8f3ee" stroke="#c7d6e5"/>
+<text x="346" y="570.78" fill="#142841" font-size="16" font-weight="700" text-anchor="middle">片 4</text>
+<rect x="390" y="541" width="80" height="49" rx="6" fill="#d8f3ee" stroke="#c7d6e5"/>
+<text x="430" y="570.78" fill="#142841" font-size="16" font-weight="700" text-anchor="middle">片 5</text>
+<rect x="474" y="541" width="80" height="49" rx="6" fill="#d8f3ee" stroke="#c7d6e5"/>
+<text x="514" y="570.78" fill="#142841" font-size="16" font-weight="700" text-anchor="middle">片 6</text>
+<rect x="558" y="541" width="80" height="49" rx="6" fill="#d8f3ee" stroke="#c7d6e5"/>
+<text x="598" y="570.78" fill="#142841" font-size="16" font-weight="700" text-anchor="middle">片 7</text>
+<rect x="642" y="541" width="80" height="49" rx="6" fill="#d8f3ee" stroke="#c7d6e5"/>
+<text x="682" y="570.78" fill="#142841" font-size="16" font-weight="700" text-anchor="middle">片 8</text>
+<rect x="726" y="541" width="80" height="49" rx="6" fill="#d8f3ee" stroke="#c7d6e5"/>
+<text x="766" y="570.78" fill="#142841" font-size="16" font-weight="700" text-anchor="middle">片 9</text>
+<rect x="810" y="541" width="80" height="49" rx="6" fill="#d8f3ee" stroke="#c7d6e5"/>
+<text x="850" y="570.78" fill="#142841" font-size="16" font-weight="700" text-anchor="middle">片 10</text>
+<rect x="894" y="541" width="80" height="49" rx="6" fill="#d8f3ee" stroke="#c7d6e5"/>
+<text x="934" y="570.78" fill="#142841" font-size="16" font-weight="700" text-anchor="middle">片 11</text>
+<rect x="978" y="541" width="80" height="49" rx="6" fill="#d8f3ee" stroke="#c7d6e5"/>
+<text x="1018" y="570.78" fill="#142841" font-size="16" font-weight="700" text-anchor="middle">片 12</text>
+<rect x="1062" y="541" width="40" height="49" rx="6" fill="#fff0c9" stroke="#c7d6e5"/>
+<text x="1082" y="570.78" fill="#142841" font-size="16" font-weight="700" text-anchor="middle">13</text>
+<text x="54" y="614" fill="#415973" font-size="18" font-weight="400" text-anchor="start">每行内部按字节比例画片长。通道 5 第 13 片只有 32 KiB，仍占一次 step。</text>
+<rect x="32" y="651" width="1136" height="413" rx="15" fill="#fff" stroke="#c7d6e5"/>
+<text x="54" y="685" fill="#142841" font-size="24" font-weight="700" text-anchor="start">③ 追踪通道 5 的第 13 片，从用户地址落到协议槽</text>
+<rect x="54" y="704" width="526" height="131" rx="10" fill="#d8f3ee" stroke="#c7d6e5"/>
+<text x="69" y="732" fill="#142841" font-size="21" font-weight="700" text-anchor="start">GPU · ncclWorkElemP2p</text>
+<text x="69" y="758" fill="#142841" font-size="17" font-weight="400" text-anchor="start">GPU block 对应 channel 5，chunkSize = 64 KiB</text>
+<text x="69" y="782" fill="#142841" font-size="17" font-weight="400" text-anchor="start">offset = 12 × 64 KiB = 768 KiB（相对本通道）</text>
+<text x="69" y="806" fill="#142841" font-size="17" font-weight="400" text-anchor="start">[2,304, 2,336 KiB) → nelem = 32 KiB</text>
+<rect x="606" y="704" width="540" height="131" rx="10" fill="#eee5ff" stroke="#c7d6e5"/>
+<text x="621" y="732" fill="#142841" font-size="21" font-weight="700" text-anchor="start">Proxy · ncclProxyOp</text>
+<text x="621" y="758" fill="#142841" font-size="17" font-weight="400" text-anchor="start">channelId = 5，nbytes = 800 KiB</text>
+<text x="621" y="782" fill="#142841" font-size="17" font-weight="400" text-anchor="start">chunkSize = 64 KiB，nsteps = 13</text>
+<text x="621" y="806" fill="#142841" font-size="17" font-weight="400" text-anchor="start">取 base = 0，当前 step = 12，slot = 4</text>
+<rect x="54" y="862" width="526" height="148" rx="10" fill="#dcecff" stroke="#c7d6e5"/>
+<text x="69" y="890" fill="#142841" font-size="21" font-weight="700" text-anchor="start">专用缓冲 · 固定地址</text>
+<text x="69" y="916" fill="#142841" font-size="18" font-weight="400" text-anchor="start">slot = 12 % 8 = 4</text>
+<text x="69" y="942" fill="#142841" font-size="18" font-weight="400" text-anchor="start">槽基址 = localBuff + 4 × 512 KiB</text>
+<text x="69" y="968" fill="#142841" font-size="18" font-weight="400" text-anchor="start">sizesFifo[4] = 32,768 B</text>
+<rect x="606" y="862" width="540" height="148" rx="10" fill="#fff0c9" stroke="#c7d6e5"/>
+<text x="621" y="890" fill="#142841" font-size="21" font-weight="700" text-anchor="start">共享缓冲 · Proxy 写 offsFifo</text>
+<text x="621" y="916" fill="#142841" font-size="18" font-weight="400" text-anchor="start">单个子操作时，sharedBuffSlot = 4</text>
+<text x="621" y="942" fill="#142841" font-size="18" font-weight="400" text-anchor="start">globalSlot = 5 × 16 + 4 = 84</text>
+<text x="621" y="968" fill="#142841" font-size="18" font-weight="400" text-anchor="start">offsFifo[4] = 84 × 128 KiB = 10,752 KiB</text>
+<line x1="600" y1="840" x2="600" y2="850" stroke="#253f5c" stroke-width="2" />
+<line x1="314" y1="850" x2="884" y2="850" stroke="#253f5c" stroke-width="2" />
+<line x1="314" y1="850" x2="314" y2="860" stroke="#253f5c" stroke-width="2" marker-end="url(#arrow)" />
+<line x1="884" y1="850" x2="884" y2="860" stroke="#253f5c" stroke-width="2" marker-end="url(#arrow)" />
+<text x="55" y="1040" fill="#415973" font-size="19" font-weight="400" text-anchor="start">两条缓冲路径中，GPU 都在第 13 片写大小并推进 tail = 13，Proxy 看到尾片实际只有 32 KiB。</text>
+</g>
+</svg>

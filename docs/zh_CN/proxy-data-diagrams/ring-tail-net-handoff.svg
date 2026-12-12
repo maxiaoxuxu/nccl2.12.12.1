@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1102" viewBox="0 0 1200 1102" role="img" aria-labelledby="title desc">
+<title id="title">Ring Simple｜尾片怎样穿过两个网络代理</title>
+<desc id="desc">例子从 rank 3 的逻辑通道 1 的 chunk 2取 428 个元素，经专用 Simple 网络缓冲到 rank 0。</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#253f5c"/></marker></defs>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
+<rect x="0" y="0" width="1200" height="1102" rx="0" fill="#f0f5fa" stroke="none"/>
+<text x="34" y="53" fill="#142841" font-size="35" font-weight="700" text-anchor="start">Ring Simple｜尾片怎样穿过两个网络代理</text>
+<text x="36" y="88" fill="#415973" font-size="21" font-weight="400" text-anchor="start">沿用第 5 节尾块  ·  双方各取 base = 0、当前相对进度 24  ·  专用缓冲、未启用 GPU Direct RDMA</text>
+<rect x="32" y="114" width="1136" height="206" rx="15" fill="#fff" stroke="#c7d6e5"/>
+<text x="54" y="148" fill="#142841" font-size="24" font-weight="700" text-anchor="start">① 在发送 GPU 上，同一块展开成两次 slice 循环</text>
+<rect x="54" y="166" width="526" height="104" rx="10" fill="#d8f3ee" stroke="#c7d6e5"/>
+<text x="69" y="194" fill="#142841" font-size="21" font-weight="700" text-anchor="start">第一片 · step = 24 · slot = 24 % 8 = 0</text>
+<text x="69" y="220" fill="#142841" font-size="18" font-weight="400" text-anchor="start">nelem = 428 元素，slice 实际 1,712 B</text>
+<text x="69" y="245" fill="#142841" font-size="18" font-weight="400" text-anchor="start">sizesFifo[0] = 1,712，复制完成后 tail = 26</text>
+<rect x="606" y="166" width="540" height="104" rx="10" fill="#e8edf3" stroke="#c7d6e5"/>
+<text x="621" y="194" fill="#142841" font-size="21" font-weight="700" text-anchor="start">第二片 · step = 26 · slot = 26 % 8 = 2</text>
+<text x="621" y="220" fill="#142841" font-size="18" font-weight="400" text-anchor="start">剩余 0 元素，sizesFifo[2] = 0</text>
+<text x="621" y="245" fill="#142841" font-size="18" font-weight="400" text-anchor="start">空片继续发布 tail = 28，保持两个切片的步进</text>
+<text x="55" y="298" fill="#415973" font-size="20" font-weight="400" text-anchor="start">每个切片消费 sliceSteps = 2 个步进位置。第一片槽内有 1,712 B 有效数据。</text>
+<rect x="32" y="338" width="1136" height="216" rx="15" fill="#fff" stroke="#c7d6e5"/>
+<text x="54" y="372" fill="#142841" font-size="24" font-weight="700" text-anchor="start">② 槽可复用，下标由 step 回绕，窗口由 head / tail 推进</text>
+<rect x="54" y="390" width="132" height="73" rx="6" fill="#fff0c9" stroke="#c7d6e5"/>
+<text x="120" y="419.61" fill="#142841" font-size="17" font-weight="700" text-anchor="middle">slot 0</text>
+<text x="120" y="444.61" fill="#142841" font-size="17" font-weight="400" text-anchor="middle">第一片起点</text>
+<rect x="191" y="390" width="132" height="73" rx="6" fill="#dcecff" stroke="#c7d6e5"/>
+<text x="257" y="419.61" fill="#142841" font-size="17" font-weight="700" text-anchor="middle">slot 1</text>
+<text x="257" y="444.61" fill="#142841" font-size="17" font-weight="400" text-anchor="middle">512 KiB</text>
+<rect x="328" y="390" width="132" height="73" rx="6" fill="#e8edf3" stroke="#c7d6e5"/>
+<text x="394" y="419.61" fill="#142841" font-size="17" font-weight="700" text-anchor="middle">slot 2</text>
+<text x="394" y="444.61" fill="#142841" font-size="17" font-weight="400" text-anchor="middle">空片起点</text>
+<rect x="465" y="390" width="132" height="73" rx="6" fill="#dcecff" stroke="#c7d6e5"/>
+<text x="531" y="419.61" fill="#142841" font-size="17" font-weight="700" text-anchor="middle">slot 3</text>
+<text x="531" y="444.61" fill="#142841" font-size="17" font-weight="400" text-anchor="middle">512 KiB</text>
+<rect x="602" y="390" width="132" height="73" rx="6" fill="#dcecff" stroke="#c7d6e5"/>
+<text x="668" y="419.61" fill="#142841" font-size="17" font-weight="700" text-anchor="middle">slot 4</text>
+<text x="668" y="444.61" fill="#142841" font-size="17" font-weight="400" text-anchor="middle">512 KiB</text>
+<rect x="739" y="390" width="132" height="73" rx="6" fill="#dcecff" stroke="#c7d6e5"/>
+<text x="805" y="419.61" fill="#142841" font-size="17" font-weight="700" text-anchor="middle">slot 5</text>
+<text x="805" y="444.61" fill="#142841" font-size="17" font-weight="400" text-anchor="middle">512 KiB</text>
+<rect x="876" y="390" width="132" height="73" rx="6" fill="#dcecff" stroke="#c7d6e5"/>
+<text x="942" y="419.61" fill="#142841" font-size="17" font-weight="700" text-anchor="middle">slot 6</text>
+<text x="942" y="444.61" fill="#142841" font-size="17" font-weight="400" text-anchor="middle">512 KiB</text>
+<rect x="1013" y="390" width="132" height="73" rx="6" fill="#dcecff" stroke="#c7d6e5"/>
+<text x="1079" y="419.61" fill="#142841" font-size="17" font-weight="700" text-anchor="middle">slot 7</text>
+<text x="1079" y="444.61" fill="#142841" font-size="17" font-weight="400" text-anchor="middle">512 KiB</text>
+<text x="55" y="500" fill="#142841" font-size="21" font-weight="400" text-anchor="start">发送 GPU 等 head + 8 ≥ 24 + 2 才能占用第一片位置，发布 tail = 26 后 Proxy 才能读。</text>
+<text x="55" y="530" fill="#415973" font-size="20" font-weight="400" text-anchor="start">专用缓冲的第一片地址是 localBuff + 0 × 524,288 B。槽号与用户数组 offset 分别计算。</text>
+<rect x="32" y="572" width="1136" height="381" rx="15" fill="#fff" stroke="#c7d6e5"/>
+<text x="54" y="606" fill="#142841" font-size="24" font-weight="700" text-anchor="start">③ 第一片的 1,712 B 经过网络，再交给接收 GPU</text>
+<rect x="54" y="629" width="260" height="135" rx="10" fill="#d8f3ee" stroke="#c7d6e5"/>
+<text x="69" y="657" fill="#142841" font-size="21" font-weight="700" text-anchor="start">rank 3 · GPU</text>
+<text x="69" y="683" fill="#142841" font-size="17" font-weight="400" text-anchor="start">写 sizesFifo[0] = 1,712</text>
+<text x="69" y="709" fill="#142841" font-size="17" font-weight="400" text-anchor="start">从用户数组复制到槽 0</text>
+<text x="69" y="735" fill="#142841" font-size="17" font-weight="400" text-anchor="start">写 tail = 26</text>
+<rect x="331" y="629" width="260" height="135" rx="10" fill="#eee5ff" stroke="#c7d6e5"/>
+<text x="346" y="657" fill="#142841" font-size="21" font-weight="700" text-anchor="start">rank 3 · 发送 Proxy</text>
+<text x="346" y="683" fill="#142841" font-size="17" font-weight="400" text-anchor="start">读 sizesFifo[0] 和 tail</text>
+<text x="346" y="709" fill="#142841" font-size="17" font-weight="400" text-anchor="start">ncclNetIsend 提交 1,712 B</text>
+<text x="346" y="735" fill="#142841" font-size="17" font-weight="400" text-anchor="start">传输完成后归还 head</text>
+<rect x="608" y="629" width="260" height="135" rx="10" fill="#eee5ff" stroke="#c7d6e5"/>
+<text x="623" y="657" fill="#142841" font-size="21" font-weight="700" text-anchor="start">rank 0 · 接收 Proxy</text>
+<text x="623" y="683" fill="#142841" font-size="17" font-weight="400" text-anchor="start">ncclNetIrecv 挂接收请求</text>
+<text x="623" y="709" fill="#142841" font-size="17" font-weight="400" text-anchor="start">完成后缓冲有 1,712 B</text>
+<text x="623" y="735" fill="#142841" font-size="17" font-weight="400" text-anchor="start">推进 tail = 26</text>
+<rect x="885" y="629" width="260" height="135" rx="10" fill="#d8f3ee" stroke="#c7d6e5"/>
+<text x="900" y="657" fill="#142841" font-size="21" font-weight="700" text-anchor="start">rank 0 · GPU</text>
+<text x="900" y="683" fill="#142841" font-size="17" font-weight="400" text-anchor="start">等到 tail ≥ 26</text>
+<text x="900" y="709" fill="#142841" font-size="17" font-weight="400" text-anchor="start">本地对应原语读取槽 0</text>
+<text x="900" y="735" fill="#142841" font-size="17" font-weight="400" text-anchor="start">消费后写 head = 26</text>
+<line x1="315" y1="698" x2="329" y2="698" stroke="#253f5c" stroke-width="2" marker-end="url(#arrow)" />
+<line x1="592" y1="698" x2="606" y2="698" stroke="#253f5c" stroke-width="2" marker-end="url(#arrow)" />
+<line x1="869" y1="698" x2="883" y2="698" stroke="#253f5c" stroke-width="2" marker-end="url(#arrow)" />
+<text x="55" y="802" fill="#142841" font-size="21" font-weight="400" text-anchor="start">发送 Proxy 在 ncclNetIsend 拿到请求后把 sizesFifo[0] 清回 −1，并推进 transmitted。</text>
+<text x="55" y="834" fill="#142841" font-size="21" font-weight="400" text-anchor="start">发送请求完成后推进 done，专用缓冲的 head = base + done，GPU 才能再次使用同一槽。</text>
+<text x="55" y="866" fill="#142841" font-size="21" font-weight="400" text-anchor="start">接收 Proxy 可以先挂 ncclNetIrecv。容量上限可达 1 MiB，本片实际到达 1,712 B。</text>
+<text x="55" y="898" fill="#142841" font-size="21" font-weight="400" text-anchor="start">接收侧 GPU 依据自己的原语计算有效长度。图中展示第一片，空片随后也要完成步进。</text>
+<text x="55" y="930" fill="#415973" font-size="20" font-weight="400" text-anchor="start">箭头表示数据与就绪条件。发送完成与接收完成由各自的 Proxy 轮询推进。</text>
+<rect x="32" y="975" width="1136" height="96" rx="15" fill="#fff" stroke="#c7d6e5"/>
+<text x="54" y="1009" fill="#142841" font-size="24" font-weight="700" text-anchor="start">计数口径</text>
+<text x="55" y="1046" fill="#142841" font-size="20" font-weight="400" text-anchor="start">本原语两片共走 4 step。整条连接的 ncclProxyOp.nsteps = 48，本例尾轮开始前已走 24 step。</text>
+</g>
+</svg>
