@@ -154,15 +154,21 @@ flowchart TD
 
 ### 5.0 连续推导与逐层放大 · 从输入到协议槽和 Proxy 请求
 
+先用用户数组确定这一片的数据范围和长度，再用连接进度确定这一片对应的步和槽。图和正文都按这个依赖顺序展开。
+
+| 读图顺序 | 跟踪什么 | 这一段交给下一段 |
+| --- | --- | --- |
+| [5.1 用户数组怎么切](#51-先从物理缓冲换算到用户数组) · 图 1–3 | 从输入算每轮跨度，定位满块和尾块，再按有效元素切片 | 例如尾轮第 0 片读用户元素 `[4197376,4197804)`，共有 428 个 `float` |
+| [5.2 连接怎么推进](#diagram-connection-step-zoom) · 图 4–5 | 固定一条发送边，数每轮发送多少个块，再算每块和整次操作的步数 | 同一尾轮第 0 片从绝对 `step=24` 开始，发端总预算为 48 步 |
+| [5.3 GPU 和 Proxy 怎样在槽上交接](#diagram-simple-device-slices) · 图 6 | 用 `step` 取模选物理槽，把片长交给 Proxy | `24%8=0`，所以用槽 0，GPU 登记 `428*4=1712 B`，Proxy 读取这一长度 |
+
 ![Ring Simple 层级放大图，沿虚线从用户数组放大一轮、同一块的首轮和尾轮、每块两片、每片两个槽及槽内 float，同时标出 48 步的来源](proxy-data-diagrams/data-slicing-hierarchy.svg)
 
-读图顺序是**输入和容量 → 轮和块 → 一轮的环动作 → 连接总预算 → 满块和尾块 → 协议槽和网络请求**。`48` 在图的第 4 层才出现，它是前面算出的 `nLoops=2`、`nstepsPerLoop=6` 和 `chunkSteps=4` 的乘积。`sliceSteps=2` 出现在下一层，用来把每次块级动作展开成两片。
-
-**图里的放大关系看两条虚线边。** 先从整个用户数组框出一轮，展开成八格。再分别在首轮和尾轮框出第七格 `bid=1, chunk=2`，把同一个位置放大为整块。整块按连接步宽切两片，每片再展开为两个 512 KiB 槽。最后从尾轮圈出的槽 0 继续放大，只展开槽首实际写入的 1,712 B，看到 428 个 `float` 怎么排。尾轮在总数组里的宽度及槽首有效区宽度作示意；两片等宽表示各推进两步。
+**虚线标的是被放大的同一段数据。** 在图 1–3，从用户数组框出一轮，在八格里选中 `bid=1, chunk=2`，分别看到首轮和尾轮的两片。图 4–5 给这两片所在的发送连接定步号。图 6 再沿虚线放大尾轮的槽 0，看到整槽开头实际写入的 428 个 `float`。尾轮在总数组里的宽度和槽首有效区的宽度作示意。“片等宽”表示连接步数相同。
 
 <a name="51-先从物理缓冲换算到用户数组"></a>
 
-### 5.1 先区分算例输入、源码常量和计算结果
+### 5.1 用户数组怎么切 · 输入、轮、块、片
 
 #### 5.1.1 这次调用给了什么
 
@@ -189,12 +195,49 @@ flowchart TD
 
 [AllReduce 步宽宏](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/collectives.h#L225-L234) · [Host 容量和轮数](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L1547-L1657) · [GPU 原语模板](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_reduce.h#L920-L930) · [设备端每槽的元素数](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L1235-L1253)
 
+<a name="531-offset41943046512-的三个输入"></a>
+
+#### 5.1.3 选同一块，看首轮和尾轮各从哪读
+
+本例在 `bid=1` 上跟踪 rank 3 的首发。`runRing` 取 `ringIx=3`，执行 `modRanks(ringIx+nranks-1)=modRanks(3+4-1)=2`，所以两轮首发都选 `chunk=2`。下面用三个量算这个块在用户数组中的起点。
+
+| 式子里的量 | 计算过程 | 本例结果 |
+| --- | --- | --- |
+| `gridOffset` | `runRing` 外层循环从 0 开始，每轮增加 `loopSize` | 首轮 0，尾轮 4,194,304。 |
+| 位置号 `bid*nranks+chunk` | Simple 每通道前面有 `bid` 组、每组 `nranks` 块，再加当前块号。`bid=1`，`nranks=4`，首发 `chunk=2` 来自上面的 `modRanks` | `1*4+2=6`，从零编号的第七格。这里的 6 是用户数组里的位置号。第 5.2 节的 6 则数连接一轮发送几次。 |
+| `realChunkSize` | 候选取 `min(chunkSize, ceil((size-gridOffset)/(nChannels*nranks)))`，再按 `(nthreads-WARP_SIZE)*sizeof(uint64_t)/sizeof(T)` 向上对齐。`size=args->count`；8 个位置来自两通道各四块。 | 首轮候选和对齐结果都是 524,288。尾轮候选 `ceil(3500/8)=438`。对齐粒度是 `(288-32)*8/4=512` 个元素，32 是一个 warp 的线程数，8 和 4 是两个类型的字节数。尾轮的块距因此是 512。 |
+| `offset`、`nelem` | 先用 `gridOffset + 位置号*realChunkSize` 求用户起点。再用 `min(realChunkSize,size-offset)` 按输入终点裁有效元素数；负值进入 Simple 原语后钳为 0 | 首轮 `offset=3,145,728`、`nelem=524,288`。尾轮 `offset=4,194,304+6*512=4,197,376`，`nelem=min(512,4,197,804-4,197,376)=428`。 |
+
+[GPU 的 `loopSize`、对齐与地址公式](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_reduce.h#L142-L283) · [Simple 对负的元素数钳位](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L562-L578)
+
+<a name="532-候选片长怎样变成实际写入长度"></a>
+
+#### 5.1.4 将满块和尾块各展开成两片
+
+`runRing::offset` 通过 `prims.send(offset, nelem)` 变成用户块的起点 `srcIx`。原语内部还有一个从 0 起的片内 `offset`，用已经处理的元素数找到下一片。用户读地址按 `sendbuff+srcIx+片内offset` 计算。原语选片宽时先算候选，再以 `nelem-片内offset` 裁出实际这一片的元素量。
+
+```text
+候选 sliceSize = max(ceil(nelem / (16 * SlicePerChunk)) * 16,
+                    (stepSize * StepPerSlice) / 32)
+```
+
+| 算式里的量 | 具体来源与本例 |
+| --- | --- |
+| `SlicePerChunk=2`、`StepPerSlice=2` | 两者是 `ProtoSimple<2,2>` 的模板参数。前者数一个块的片数，后者数一片消耗的连接步数。 |
+| `nelem`、`16` | `nelem` 是刚裁出的块内有效元素。源码的 16 元素粒度用于把均分候选向上对齐。首轮 `ceil(524288/(16*2))*16=262144`，尾轮 `ceil(428/(16*2))*16=224`。 |
+| `stepSize=131072`、`32` | 原语的 `stepSize` 是一槽容纳的 `float` 元素数。第二项用一片的槽容量 `131072*2` 除以源码里的常量 32，作候选下限，结果是 8,192 个元素。 |
+| 实际片长及长度登记 | 首轮候选取最大值 262,144，两片都写满。尾轮候选取 8,192，第 0 片遇到用户数组终点，只剩 428 个，第 1 片余量为 0。因此在用户数组这一侧，首轮两片各有 262,144 个元素，尾轮两片有 428 和 0 个元素。第 5.3 节再确定各片在哪个槽登记长度。 |
+
+[Simple 候选、真实片长与片循环](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L566-L698) · [连接等槽、长度登记](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L318-L387)
+
 <a name="diagram-connection-step-zoom"></a>
 <a name="53-为何-host-算出-48而-gpu-数组只走两轮"></a>
 
-### 5.2 把图上的 `2×(4−1)=6` 按源码拆开
+### 5.2 连接怎么推进 · 先数一轮的发送，再算总步数
 
-Host 的 `getPatternInfo` 看 `info->coll` 和 `info->algorithm`。本例经过 Ring AllReduce 的分支，写 `info->pattern=ncclPatternRingTwice`。随后 `getLoopInfo` 在对应的 `case` 里写 `info->nstepsPerLoop=2*(info->comm->nRanks-1)`。这条公式的输入如下。
+上一节已经得到两轮，以及每块的两片。现在固定 `bid=1` 上 rank 3 → rank 0 的发送连接，算 `step` 怎样沿这条边增长。Host 计算这个连接的方向预算，GPU 按环上的原语依次执行。
+
+Host 的 `getPatternInfo` 看 `info->coll` 和 `info->algorithm`。本例经过 Ring AllReduce 的分支，写 `info->pattern=ncclPatternRingTwice`。随后 `getLoopInfo` 在对应的 `case` 里写 `info->nstepsPerLoop=2*(info->comm->nRanks-1)`。这个值回答一轮在该发送方向要执行几次块级发送。
 
 | 算式里的量 | 来自哪里 | 放到本例里数什么 |
 | --- | --- | --- |
@@ -220,38 +263,11 @@ Host 的 `getPatternInfo` 看 `info->coll` 和 `info->algorithm`。本例经过 
 <a name="52-跟踪两次实际的原语调用"></a>
 <a name="diagram-simple-device-slices"></a>
 
-### 5.3 把同一个块从用户数组找到物理槽
+<a name="533-片首步物理槽和-gpu--proxy-的交接"></a>
 
-#### 5.3.1 `offset=4,194,304+6*512` 的三个输入
+### 5.3 GPU 和 Proxy 怎样在同一个协议槽交接
 
-| 式子里的量 | 计算过程 | 本例结果 |
-| --- | --- | --- |
-| `gridOffset` | `runRing` 外层循环从 0 开始，每轮增加 `loopSize` | 首轮 0，尾轮 4,194,304。 |
-| 位置号 `bid*nranks+chunk` | Simple 每通道前面有 `bid` 组、每组 `nranks` 块，再加当前块号。`bid=1`，`nranks=4`，首发 `chunk=2` 已由上一节的 `modRanks` 得到 | `1*4+2=6`，从零编号的第七格。这里的 6 是用户数组里的位置号。上一节的 6 数连接一轮发送几次。 |
-| `realChunkSize` | 候选取 `min(chunkSize, ceil((size-gridOffset)/(nChannels*nranks)))`，再按 `(nthreads-WARP_SIZE)*sizeof(uint64_t)/sizeof(T)` 向上对齐。`size=args->count`；8 个位置来自两通道各四块。 | 首轮候选和对齐结果都是 524,288。尾轮候选 `ceil(3500/8)=438`。对齐粒度是 `(288-32)*8/4=512` 个元素，32 是一个 warp 的线程数，8 和 4 是两个类型的字节数。尾轮的块距因此是 512。 |
-| `offset`、`nelem` | 先用 `gridOffset + 位置号*realChunkSize` 求用户起点。再用 `min(realChunkSize,size-offset)` 按输入终点裁有效元素数；负值进入 Simple 原语后钳为 0 | 首轮 `offset=3,145,728`、`nelem=524,288`。尾轮 `offset=4,194,304+6*512=4,197,376`，`nelem=min(512,4,197,804-4,197,376)=428`。 |
-
-[GPU 的 `loopSize`、对齐与地址公式](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_reduce.h#L142-L283) · [Simple 对负的元素数钳位](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L562-L578)
-
-#### 5.3.2 候选片长怎样变成实际写入长度
-
-`runRing::offset` 通过 `prims.send(offset, nelem)` 变成用户块的起点 `srcIx`。原语内部还有一个从 0 起的片内 `offset`，用已经处理的元素数找到下一片。用户读地址按 `sendbuff+srcIx+片内offset` 计算。原语选片宽时先算候选，再以 `nelem-片内offset` 裁出实际这一片的元素量。
-
-```text
-候选 sliceSize = max(ceil(nelem / (16 * SlicePerChunk)) * 16,
-                    (stepSize * StepPerSlice) / 32)
-```
-
-| 算式里的量 | 具体来源与本例 |
-| --- | --- |
-| `SlicePerChunk=2`、`StepPerSlice=2` | 两者是 `ProtoSimple<2,2>` 的模板参数。前者数一个块的片数，后者数一片消耗的连接步数。 |
-| `nelem`、`16` | `nelem` 是刚裁出的块内有效元素。源码的 16 元素粒度用于把均分候选向上对齐。首轮 `ceil(524288/(16*2))*16=262144`，尾轮 `ceil(428/(16*2))*16=224`。 |
-| `stepSize=131072`、`32` | 原语的 `stepSize` 是一槽容纳的 `float` 元素数。第二项用一片的槽容量 `131072*2` 除以源码里的常量 32，作候选下限，结果是 8,192 个元素。 |
-| 实际片长及长度登记 | 首轮候选取最大值 262,144，两片都写满。尾轮候选取 8,192，第 0 片遇到用户数组终点，只剩 428 个，第 1 片余量为 0。发送原语向 `sizesFifo[buffSlot]` 写 **本片实际元素数乘 `sizeof(T)`**。 |
-
-[Simple 候选、真实片长与片循环](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L566-L698) · [连接等槽、长度登记](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L318-L387)
-
-#### 5.3.3 片首步、物理槽和 GPU / Proxy 的交接
+把前两节的结果并起来。第 5.1 节知道尾轮第 0 片要读 428 个 `float`，第 5.2 节知道它是尾轮第一次 `send` 的第一片，从 `step=24` 开始。GPU 用前者确定它要搬多少字节，用后者确定搬到哪个槽。Proxy 从同一条连接得到这一片的槽号，再读取 GPU 登记的实际长度。
 
 | 同一位置的原语调用 | GPU 用户读区间，单位为元素 | 片首 `step → slot` | `sizesFifo[slot]` | 发布后的 `tail` |
 | --- | --- | --- | --- | --- |
