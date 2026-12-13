@@ -21,7 +21,7 @@
 
 先看 [10 端到端总图](#chapter14-end-to-end)，再看第 5.1、5.2 和 6.2 节的局部图。三处沿用同一尾块，从用户地址算到协议槽和网络请求。
 
-- [5.0 数据切分总图 · 对齐轮、块、片和连接步](#diagram-slicing-hierarchy)
+- [5.0 数据切分总图 · 从用户数组逐层放大到一个 stepSize](#diagram-slicing-hierarchy)
 - [5.1 先切用户数组，再算尾轮块起点](#diagram-ring-tail-address)
 - [5.2 满块、尾块和空片如何写协议槽](#diagram-simple-device-slices)
 - [6.2 同一尾片如何交给网络 Proxy](#diagram-ring-tail-net)
@@ -1316,11 +1316,13 @@ Tree 的 `loopSize` 还有一个细节：`runTreeSplit` 先保存 `nChannels*chu
 
 <a name="diagram-slicing-hierarchy"></a>
 
-### 5.0 数据切分总图 · 对齐轮、块、片和连接步
+### 5.0 数据切分总图 · 从用户数组逐层放大到一个 stepSize
 
-这张图跟踪 **同一个 `bid=1` 的 rank 3 发送方向**。两轮都以 `chunk=2` 首发。沿图可以先从协议槽算到用户数组的 `loopSize`，再从 `gridOffset` 和实际块宽算出两轮的 `offset`，最后把两轮实际切出的片映射回同一条连接的 `step`、`slot` 和发送长度。
+按图中虚线依次放大同一段数据。先从整个 `sendbuff` 框出首轮，再展开为 8 个等宽 `chunk`。选中 rank 3 在 `bid=1` 上首发的 `chunk=2`，展开为两片、四步，最后放大第一个物理槽，看 `stepSize` 对应的 524,288 字节如何按 `float` 连续存放。主图选满轮，底图用同一发送连接的尾轮展示实际数据量缩短后槽容量和步宽怎样保留。
 
-![Ring Simple 数据切分总图，从物理 stepSize 推到 chunkSize 和 loopSize，首轮尾轮排块、片内地址与连接时间轴](proxy-data-diagrams/data-slicing-hierarchy.svg)
+![Ring Simple 数据逐层放大图，从整段输入框出首轮，展开为八个块，选择一个块展开两片四步，再展开单槽内的数据元素](proxy-data-diagrams/data-slicing-hierarchy.svg)
+
+图中首轮的八个块等宽，所选满块的两片也等宽。第一行尾轮、槽内元素小格采用示意宽度。满块的每片数据跨两个槽，Proxy 的长度登记只在片起始槽写一次。
 
 `loop` 在图中表示一次循环迭代。`runRing` 以 `gridOffset` 作为循环变量，从 0 开始按 `loopSize` 递增。`nLoops` 是 Host 计算的总轮数。下面表格给出每一层的起点、单位和它驱动的下一步。
 
@@ -1997,7 +1999,7 @@ CPU 侧和 GPU 侧都参与切分。CPU 提交线程先算每个通道处理多�
 
 ### 10.5 CPU 侧先切哪部分，GPU 随后从哪里接手
 
-切分总图先把 `stepSize`、`chunkSize`、`loopSize`、`realChunkSize`、`sliceSize`、绝对 `step` 与物理 `slot` 放在同一算例中。回到第 5 节可查每个量的公式、变化位置和使用者。 [5.0 数据切分总图 · 对齐轮、块、片和连接步](#diagram-slicing-hierarchy)
+切分总图先把 `stepSize`、`chunkSize`、`loopSize`、`realChunkSize`、`sliceSize`、绝对 `step` 与物理 `slot` 放在同一算例中。回到第 5 节可查每个量的公式、变化位置和使用者。 [5.0 数据切分总图 · 从用户数组逐层放大到一个 stepSize](#diagram-slicing-hierarchy)
 
 切分要从应用的 `count × sizeof(T)` 看起。集合通信先规划轮、通道和连接步数；逐点收发还会在 CPU 上切出每通道的用户地址段。下图同时跟踪这两条入口，在 GPU 装填、Proxy 取槽和网络后端三个位置标明新的切分单位。
 
