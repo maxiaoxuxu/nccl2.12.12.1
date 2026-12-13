@@ -46,11 +46,11 @@
 <text x="47" y="693" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">GPU 工作项写 bid，同时给 Proxy</text>
 <text x="47" y="717" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">写 channelId、chunkSteps 和 nsteps</text>
 <rect x="422" y="589" width="356" height="156" rx="10" fill="#ece6ff" stroke="#c8d8e7"/>
-<text x="437" y="618" text-anchor="start" font-size="19" font-weight="700" fill="#142b44">5A · ncclProxyStart 发布任务</text>
-<text x="437" y="645" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">ncclProxyOp → args / subs</text>
+<text x="437" y="618" text-anchor="start" font-size="19" font-weight="700" fill="#142b44">5A · Host 发布，Progress 消费</text>
+<text x="437" y="645" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">ncclProxyStart 发布剩余计划</text>
 <text x="437" y="669" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">2 轮 × 6 次 × 4 step = 48 step</text>
 <text x="437" y="693" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">sliceSteps=2，接收可预先挂起</text>
-<text x="437" y="717" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">复用步骤 2 注册的缓冲</text>
+<text x="437" y="717" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">Progress 取计划形成 args / subs</text>
 <rect x="812" y="589" width="356" height="156" rx="10" fill="#def5ee" stroke="#c8d8e7"/>
 <text x="827" y="618" text-anchor="start" font-size="19" font-weight="700" fill="#142b44">5B · kernel 取任务和连接</text>
 <text x="827" y="645" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">funcIndex 分派到 runRing</text>
@@ -59,7 +59,7 @@
 <text x="827" y="717" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">两份信息在 GPU 原语处汇合</text>
 <path d="M390 663 H419" fill="none" stroke="#274967" stroke-width="2.5" marker-end="url(#arrow)"/>
 <path d="M209 746 V769 H991 V747" fill="none" stroke="#274967" stroke-width="2.5" marker-end="url(#arrow)"/>
-<text x="608" y="793" text-anchor="middle" font-size="18" font-weight="400" fill="#435f78">Host 发布 Proxy 任务后启动 GPU kernel，两者依连接状态各自推进</text>
+<text x="608" y="793" text-anchor="middle" font-size="18" font-weight="400" fill="#435f78">暂存链触顶可提前发布。普通路径发布剩余任务后启动 GPU kernel</text>
 <rect x="32" y="820" width="1136" height="40" rx="7" fill="#274967" stroke="none"/>
 <text x="48" y="846" text-anchor="start" font-size="20" font-weight="700" fill="#fff">三  GPU 切片和协议装填 → CPU Proxy 发请求 → GPU 消费</text>
 <rect x="32" y="877" width="356" height="132" rx="10" fill="#def5ee" stroke="#c8d8e7"/>
@@ -117,6 +117,6 @@
 <text x="41" y="1524" fill="#172d46" font-size="18">连接准备提供物理槽距 524,288 B。Host 用字节预算：chunkSize=2,097,152 B，每轮 16,777,216 B。</text>
 <text x="41" y="1555" fill="#172d46" font-size="18">GPU 用元素：stepSize=131,072，chunkSize=524,288，loopSize=4,194,304；尾轮改用 realChunkSize=512。</text>
 <text x="41" y="1586" fill="#172d46" font-size="18">rank 3 的尾轮首发块从元素 4,197,376 开始，原语写第 1 片 1,712 B，第 2 片 0 B。</text>
-<text x="41" y="1617" fill="#172d46" font-size="18">协议步按 24 → 26 → 28 推进，槽号回绕为 0 和 2。第 5 节层级图展开完整推导。</text>
+<text x="41" y="1617" fill="#172d46" font-size="18">协议步按 24 → 26 → 28 推进，槽号回绕为 0 和 2。第 6.1.1 节说明何时唤醒 Progress。</text>
 </g>
 </svg>

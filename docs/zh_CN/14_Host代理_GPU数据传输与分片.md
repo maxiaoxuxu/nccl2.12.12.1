@@ -19,11 +19,12 @@
 9. [源码阅读入口和变量查找顺序](#9-源码阅读入口和变量查找顺序)
 10. [端到端小结 · 从连接缓冲申请到用户数据写回](#chapter14-end-to-end)
 
-先看 [10 端到端总图](#chapter14-end-to-end)，再看第 5.1、5.2 和 6.2 节的局部图。三处沿用同一尾块，从用户地址算到协议槽和网络请求。
+先看 [10 端到端总图](#chapter14-end-to-end)，再看第 5.1、5.2 和 6.2 节的局部图。三处沿用同一尾块，从用户地址算到协议槽和网络请求。Proxy 任务何时发布、网络请求何时投递见 [6.1.1](#proxy-publication-and-progress)。
 
 - [5.0 数据切分总图 · 从用户数组逐层放大到一个 stepSize](#diagram-slicing-hierarchy)
 - [5.1 Simple · 一块两片、四步和物理槽](#diagram-ring-tail-address)
 - [5.2 满块、尾块和空片如何写协议槽](#diagram-simple-device-slices)
+- [6.1.1 Proxy 满多少会发布，哪个线程实际提交](#proxy-publication-and-progress)
 - [6.2 同一尾片如何交给网络 Proxy](#diagram-ring-tail-net)
 - [7.2 更换算法和协议后，块如何排列](#diagram-allreduce-layout)
 - [7.2 LL · 一槽、214 行和每行四字](#diagram-ring-ll-zoom)
@@ -640,7 +641,7 @@ Proxy 先通过 Setup / Connect 建立方向资源、映射和后端句柄。等
 | `ncclProxyConnection.proxyAppendPtr: ncclProxyArgs**` | 追加位置的地址，可指向私有末项或传输设置的共享末项 |
 | `ncclProxyConnection.transportResources: void*` | 代理侧 setup 得到发送或接收资源。运行时按传输类型转换，比如 NET `sendResources` |
 | `ncclProxyOps.pool: ncclProxyOpsPool*` | Host 对该代理计划池的映射 |
-| `ncclProxyOps.count: int` | Host 本地积累的待发布项数，发布后重置 |
+| `ncclProxyOps.count: int` | Host 给一个目标代理暂存的计划条数。提前发布时减掉已发前缀，正常 `ncclProxyStart` 发布余下链后清零 |
 | `ncclProxyOps.freeOp: int` | Host 可取的空闲计划槽索引 |
 | `ncclProxyOps.nextOps: int` | Host 尚待发布链的首槽索引 |
 | `ncclProxyOps.nextOpsEnd: int` | Host 尚待发布链的末槽索引 |
@@ -649,7 +650,7 @@ Proxy 先通过 Setup / Connect 建立方向资源、映射和后端句柄。等
 | `ncclProxyOpsPool.nextOpsEnd: volatile int` | 共享已发布链末项，追加时更新 |
 | `ncclProxyOpsPool.freeOps[]: volatile int[]` | 按本机提交者 rank 分配的空闲槽链头 |
 | `ncclProxyOpsPool.mutex: pthread_mutex_t` | 同步发布与等待队列 |
-| `ncclProxyOpsPool.cond: pthread_cond_t` | 通知等待中的代理有新计划 |
+| `ncclProxyOpsPool.cond: pthread_cond_t` | 已发布链从空变为非空时 `ncclProxyPost` 发信号；进度线程可在这里等待 |
 | `ncclProxyState.thread: pthread_t` | `ncclProxyCreate` 启动的服务线程句柄。处理 Setup、Connect 等控制消息 |
 | `ncclProxyState.listenSock: ncclSocket*` | 服务线程接收其他本机 rank 控制连接的监听对象 |
 | `ncclProxyState.stop: int` | 停止服务线程的标志，服务处理循环检查 |
@@ -660,7 +661,7 @@ Proxy 先通过 Setup / Connect 建立方向资源、映射和后端句柄。等
 | `ncclProxyState.progressState: ncclProxyProgressState` | 运行的数据推进状态。服务线程准备资源，数据线程用活动链推进任务 |
 | `ncclProxyProgressState.opsPool: ncclProxyOpsPool*` | 数据推进线程消费的已发布共享计划池 |
 | `ncclProxyProgressState.opsPoolShmSuffix[6]: char[]` | 本机进程映射代理计划池所用的共享内存名后缀，提交者据此打开同一份计划队列。数据槽在连接资源自己的映射里 |
-| `ncclProxyProgressState.thread: pthread_t` | 数据推进线程的句柄，回收代理时用它同步结束 |
+| `ncclProxyProgressState.thread: pthread_t` | 建连检查到 `proxyProgress` 后按需创建的数据推进线程，回收代理时用它同步结束 |
 | `ncclProxyProgressState.stop: bool` | 结束数据推进的标志 |
 | `ncclProxyProgressState.localPeers: ncclProxyPeer**` | 按本机 rank 索引的共享资源指针数组，每项保存两方向的共享数据区 |
 | `ncclProxyProgressState.netComms[]: ncclSharedNetComms*[]` | 首层下标为网络设备，再按对端/代理和实际通道找可共享的方向对象 |
@@ -687,7 +688,7 @@ Proxy 先通过 Setup / Connect 建立方向资源、映射和后端句柄。等
 | `ncclProxySharedCollNet.proxyAppend[]: ncclProxyArgs*[]` | 按网络设备及方向选队列追加位置 |
 | `ncclProxySharedCollNet.resources: void*` | 集合网络的私有共享连接资源，传输中解释为 `sharedResources` |
 
-一条普通 NET 发送任务从 `ncclLocalOpAppend` 进入对应池的 `ops[opIndex]`，依次经 `ncclProxyStart`、`ncclProxyPost` 发布，再由数据推进线程取计划，形成 `args->subs[]`。任务池索引、工作记录槽、协议槽分别用于计划、GPU 工作描述、实际协议数据。[代理池定义](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/proxy.h#L330-L621) · [Host 写计划](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L884-L991) · [发布](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L1954-L1979) · [共享池分配](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L1102-L1198)
+一条普通 NET 发送任务由 `ncclLocalOpAppend` 暂存于对应池的 `ops[opIndex]`。暂存链触及 `MAX_OPS_PER_PEER` 可以提前发布完整前缀，`ncclProxyStart` 在正常提交点发布余下链。两路均调用 `ncclProxyPost`，由已创建的数据推进线程取计划、形成 `args->subs[]`。 [发布和唤醒流程](#proxy-publication-and-progress)任务池索引、工作记录槽、协议槽分别用于计划、GPU 工作描述、实际协议数据。[代理池定义](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/proxy.h#L330-L621) · [Host 写计划](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L884-L991) · [发布](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L1954-L1979) · [共享池分配](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L1102-L1198)
 
 #### 代理收到的控制消息和数据推进有何关系
 
@@ -1442,7 +1443,7 @@ Host 的一轮容量为 `2 × 4 × (524,288 × 4) = 16,777,216` 字节。输入�
 
 1. `ncclAllReduce` 构造 `ncclInfo`，`ncclEnqueueCheck` 做参数检查。`ncclSetupCollKernel` 从 `comm->enqueueInfo->elemList` 取 Host 暂存项，`computeColl` 选择或沿用算法、协议、通道数与线程数，填 `eqElem->work.elems[0]` 和 `eqElem->proxyOp`。单 rank 配合内建归约操作时可以提前走本地设备内存复制。
 2. `ncclEnqueueHostSetup` 调 `ncclEnqueueCollKernel`。`getNextChannel` 选实际 `channelId`，普通模式按 `lastChannel` 轮转，聚合时可选较短队列。该通道先用 `channelId` 和 `pattern` 调 `ncclProxySaveColl` 保存需要推进的连接方向，再填 `elem->bid`，把设备工作项写到 `workFifo`。Host 按 `workFifoTail % NCCL_MAX_OPS` 等到空闲槽；聚合时也可把函数编号和 warp 数匹配的项合并。
-3. 各通道入队后，`setupLaunch` 标记末条记录，按需同步 GDRCopy 工作记录镜像。随后 `ncclLaunchProxy` 调 `ncclProxyStart`，代理线程从已发布的任务取出 `ncclProxyOp`，填充运行结构并推进。Ring 的连接方向来自 `prev/next`，Tree 与 CollNet 取各自的拓扑边。
+3. 各通道入队后，`setupLaunch` 标记末条记录，按需同步 GDRCopy 工作记录镜像。随后 `ncclLaunchProxy` 调 `ncclProxyStart`，发布余下的非空暂存链。入队期间暂存链满时也可提前发布完整前缀，实际推进由建连时创建的 `ncclProxyProgress` 线程执行。Ring 的连接方向来自 `prev/next`，Tree 与 CollNet 取各自的拓扑边。
 4. 普通即时路径经 `ncclLaunchBarrier` 后调用 `ncclLaunchKernel`。设备的 `ncclKernel` 用 `blockIdx.x` 选实际通道，先载入通信器和通道，再从 `workFifoDev` 取工作项。满足内联条件时通道 0 可用 kernel 参数 `first`。通过中止检查后，已取走的 FIFO 记录可标 `Unused`，`index` 随之推进。
 5. `RunWork` 由 `funcIndex` 分派到具体设备算法，在允许的 warp 范围内读 `&work->elems[e]`。算出用户区间后，GPU 原语另从已经准备的 `devPeers` 取 `conn`；传输再按 `conn->step`、`head`、`tail` 与 Proxy 协作。
 
@@ -1456,6 +1457,58 @@ Host 的一轮容量为 `2 × 4 × (524,288 × 4) = 16,777,216` 字节。输入�
 ![从 Host 算计划、GPU 算地址到 Proxy 读协议状态的实际执行流程](proxy-data-diagrams/split-levels.svg)
 
 </details>
+
+<a name="proxy-publication-and-progress"></a>
+
+#### 6.1.1 Proxy 满多少会发布，哪个线程实际提交
+
+把这里的“提交”拆成连续的三个时刻。Host 先把 `ncclProxyOp` 发布给数据推进线程；进度线程拿到任务后按槽检查数据和空间；后端真正把网络工作请求交给网卡。`MAX_OPS_PER_PEER`、`NCCL_STEPS` 和内置网络后端的组条件分别在这三个位置起作用。
+
+![Proxy 发布和网络提交逻辑图，显示 1024 条提前发布分支、数据推进线程唤醒、槽就绪及 InfiniBand 接收组匹配](proxy-data-diagrams/proxy-publication-and-progress.svg)
+
+先沿左、右分支看 Host 怎样发布任务，再看 Progress 线程怎样取任务，最后看槽就绪和后端匹配。
+
+**Host 暂存链上有两条发布路径**
+
+`SaveProxy` 先查选中连接的 `transportComm->proxyProgress`。需要数据推进的方向才交给 `ncclLocalOpAppend`。提交者用 `proxyConn->localRank` 找本机目标代理的 `ncclProxyOps`，拷贝计划进映射的 `pool->ops[opIndex]`，接到自己的 `nextOps/nextOpsEnd`，同时增加 `count`。计划的 `count` 计任务条目：一次 AllReduce 的一个通道方向可以是一个 `ncclProxyOp`，里面再带该方向的 `nsteps`。
+
+提前发布的条件是 `++proxyOps->count == MAX_OPS_PER_PEER`。本版宏为 `2 × MAXCHANNELS × NCCL_MAX_WORK_ELEMENTS_P2P`。常见 64 位布局下 `MAXCHANNELS=32`，`NCCL_WORK_SIZE=512 B`，`sizeof(ncclWorkElemP2p)=32 B`，所以 `NCCL_MAX_WORK_ELEMENTS_P2P=16`、门槛为 **1,024 条计划**。它对应同一提交者在同一个目标代理池里的一条暂存链。
+
+触顶后，`ncclLocalOpAppend` 取链尾的 `opCount`，扫描到最后一个不同的编号作为切点。例如前 1,020 条已完整，最后 4 条是同一新 `opCount`，就提前发布前 1,020 条，把 4 条留在暂存链，便于同一操作的后续子任务聚合。若整条链都找不到切点，源码报 `Unable to post incomplete proxy op chain` 并返回内部错误。
+
+正常提交时，`ncclEnqueueHostSetup` 按 `setupLaunch → ncclLaunchProxy → ncclProxyStart` 发布每个代理剩下的非空暂存链。普通非 CUDA Graph 路径随后执行 `ncclLaunchBarrier` 和 `ncclLaunchKernel`。CUDA Graph 路径将 `ncclEnqueueHostSetup<1>` 放进图中的 Host 节点，图运行时进入同一发布逻辑。少量任务也能在正常提交点发布。
+
+GPU 的 `workFifo` 还有独立的 `NCCL_MAX_OPS=2048`。`getNextOp` 发现当前聚合在一个通道已填到该上限时返回 `ncclInvalidUsage`；目标环形队列槽仍在使用时等待它变为 `ncclWorkTypeUnused`。Proxy 计划池的提前发布由自己的 `MAX_OPS_PER_PEER` 检查负责。 [GPU 工作记录上限](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/devcomm.h#L115-L124) · [取工作队列槽](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L364-L391)
+
+[保存与提前发布](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L884-L1053) · [池条目上限](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/proxy.h#L310-L381) · [GPU 工作项大小](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/devcomm.h#L737-L811) · [正常发布](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L1954-L1979) · [普通 Host 调用径](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L3120-L3167) · [普通 kernel 启动](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L3812-L3826) · [CUDA Graph Host 节点](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L3433-L3478)
+
+**Progress 线程何时创建、何时醒来、何时取任务**
+
+| 运行者 | 条件与动作 | 继续推进的对象 |
+| --- | --- | --- |
+| `ncclProxyService`，Host 侧服务线程 | `ncclProxyCreate` 启动服务线程。建连时 `proxyConnInit` 读出方向回调；存在 `proxyProgress` 时，`proxyProgressInit` 创建共享任务池与跨进程 `mutex/cond`，再经 `ncclProxyProgressCreate` 创建线程。服务线程也处理 Setup / Connect 控制消息。 | 创建后的数据线程入口是 `ncclProxyProgress`，线程名为 `NCCL Progress` 加设备编号。 |
+| Host 生产者调用 `ncclProxyPost` | 加 `pool->mutex`，将计划链接到共享已发布链。此前 `pool->nextOps==-1` 时设置链头并 `pthread_cond_signal(&pool->cond)`，否则接到共享链尾。 | 条件变量只通知已存在的进度线程。发布过的任务留在 `pool->nextOps` 链，直到线程取走。 |
+| `ncclProxyProgress` 和 `ncclProxyGetPostedOps` | 每轮先跑现有 `active`。`progressOps` 用 `*idle &= op->idle` 汇总，整轮未推进才去取新任务。已有运行项时取锁失败或队列为空就继续轮询；无运行项且发布链为空时进入 `pthread_cond_wait`。 | 取到链后转入 `state->nextOps`，`ProxyAppend` 建 `ncclProxyArgs` 或合并 `subs[]`。共享末项同 `opCount` 且符合聚合约束时才能追加子项，否则按该连接的顺序排队。计划描述复制进运行态后，原池槽即可还给 `freeOps`。 |
+
+[共享链发布与唤醒](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L795-L805) · [运行项聚合](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L611-L750) · [轮询与 idle 汇总](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L1481-L1507) · [取链、等待和归还计划槽](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L1609-L1740) · [进度线程入口](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L1840-L1911) · [建连时创建](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L2538-L2606) · [方向回调检查](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L2711-L2744) · [创建服务线程](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L3328-L3332)
+
+**槽未满也能发，后端还有自己的条件**
+
+下面的逻辑发生在数据推进线程执行运行项时。以普通 NET 为例，`posted`、`transmitted` 和 `done` 是相对连接进度，槽号还要加当前运行项的 `base`。`8` 是物理槽数。`maxDepth=min(NCCL_STEPS, NCCL_SHARED_STEPS/nsubs)=min(8,16/nsubs)` 限制按步计的在途窗口。`done` 推进后才有新的空间可用。
+
+| 在哪一层 | 达到什么条件就继续 | 谁做下一步 |
+| --- | --- | --- |
+| 普通 NET 预留和接收投递 | 还需更多步（`posted < nsteps`）且有窗口（`posted < done + maxDepth`）。发送侧共享路径先填写 `offsFifo` 并发布相应空间；接收侧提交由同一 `netRecvComm` 和 `maxRecvs` 形成的组内可用地址，有窗口不足的成员时本轮推迟该组。 | 进度线程调用 `ncclNetIrecv`，取得非空请求后推进 `posted`。单连接可提前挂接收，接收容量是上限。 |
+| 普通 NET 发送投递 | `transmitted < posted && transmitted < done + NCCL_STEPS`，当前 `sizesFifo[buffSlot] != -1`，再查协议要求的 `tail` 与标记。Simple 用 `tail > base + transmitted`；LL 检查行里的两个步标记；LL128 还因缓冲位置决定是否逐行扫描。 | 同一进度线程调用 `ncclNetIsend`。拿到非空请求后，清长度登记并推进 `transmitted`。发送 `ncclNetTest` 完成才推进发送 `done`；接收在完成及可见后发布 `tail`，再等 GPU 消费的 `head` 推进接收 `done`。 |
+| 内置 InfiniBand 实际发出 | `ncclIbIsend` 等对端 FIFO 的当前 `idx`，用 `tag` 匹配接收描述。多接收组以对端发布的 `nreqs` 为准，全部 `reqs[r]` 都已匹配时才调 `ncclIbMultiSend`。 | 该后端在进度线程调用栈内执行 `wrap_ibv_post_send`。单接收 `nreqs=1` 时匹配这一项即可。组内先配上的成员可以先返回本地请求句柄，直至整组齐备才真正向网卡投递。 |
+| 内置 Socket 的辅助线程 | 若配置了数据套接字，`ncclSocketGetTask` 第一次使用该辅助队列时创建 `persistentSocketThread`。每次向空闲槽填入一个子任务后就 `pthread_cond_signal`。 | 辅助线程推进套接字字节流；无子任务时等待条件变量。`MIN_CHUNKSIZE=64 KiB` 只用于计算子任务大小，尾片可以更短。 |
+| CollNet 的组边界 | `LAST_OF_GROUP` 取每 8 项的组尾或当前任务的最后一项，尾组可以少于 8。发送还需该组到达相应进度，且 `reqFifo[group][slot].recvBuff` 已就绪。 | 进度线程调用集合网络插件 `collNetIallreduce`；这是另一种按子项组织请求的规则。 |
+
+拿第 5 节的 Ring Simple 尾块举例。单方向任务有 `nsteps=48`，单子项 `maxDepth=8`，每片推进 2 步，因此在途窗口最多覆盖 4 片。当前片从 `step=24` 开始且窗口内有空间时，GPU 发布 `tail=26` 和 `sizesFifo[0]=1712`，Progress 可尝试提交这片。后续空片从 `step=26` 开始，仍登记长度 0 并把 `tail` 推到 28。数据不足一槽时依实际长度提交，槽窗口满时等待回收。
+
+[发送窗口、就绪与请求返回](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L2429-L2699) · [接收组和窗口](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L2994-L3214) · [接收可见与 GPU 消费确认](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L3259-L3502) · [IB 组匹配](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net_ib.cc#L3165-L3249) · [IB 投递与立即数](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net_ib.cc#L2967-L3021) · [Socket 辅助队列](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net_socket.cc#L1420-L1472) · [Socket 子任务切分](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net_socket.cc#L1619-L1638) · [CollNet 组尾](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/coll_net.cc#L1713-L1714) · [CollNet 插件提交](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/coll_net.cc#L2008-L2050)
+
+如果观察到内置 InfiniBand 的 `NCCL_IB_AR_THRESHOLD`，本版默认 8,192 B。`ncclIbMultiSend` 对超过该值的单请求改用单独的带立即数通知工作请求。它改变的是同一次提交的工作请求组合。 [阈值和后端分支](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net_ib.cc#L263-L265) · [工作请求的组合](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net_ib.cc#L2967-L2977)
 
 <a name="3-gpu-怎样把用户分片写进协议缓冲"></a>
 
@@ -1492,7 +1545,7 @@ sequenceDiagram
 | --- | --- | --- |
 | 发送 GPU 等空间 | `RoleWaitSend` 读本端 `head` | 等到 `head+8 >= step+StepPerSlice`。定位槽，写 `sizesFifo[slot] = 本片元素数 × sizeof(T)` |
 | 发送 GPU 生产 | 搬运线程写协议缓冲，`RolePostSend` 写本端 `tail` | 写数据后同步并执行必要的系统内存栅栏，再发布新的绝对进度。`tail` 与长度登记配合区分“知道长度”和“可以使用数据” |
-| 发送 Proxy 发请求 | 读 `sizesFifo[buffSlot]` 和 `tail` | Simple 等到 `size != -1 && tail > base+transmitted`。调用 `ncclNetIsend`，收到非空请求时将长度槽清为 -1，并增加 `sub->transmitted` |
+| 发送 Proxy 发请求 | 读 `sizesFifo[buffSlot]` 和 `tail` | 先检查 `transmitted < posted` 且 `transmitted < done+NCCL_STEPS`。Simple 再检查 `size != -1 && tail > base+transmitted`。`ncclNetIsend` 返回非空请求时清长度槽为 -1，并增加 `sub->transmitted` |
 | 发送 Proxy 回收 | 检查 `ncclNetTest`，更新发送端 `head` | 确认发送完成后增加 `sub->done`。专用缓冲此时释放对应空间 |
 | 接收 Proxy 发布 | `ncclNetIrecv`、`ncclNetTest`，随后写接收端 `tail` | 先提交接收地址，接收完成后需要时做 GPU 可见性处理。待可见性条件满足，按 `base+transmitted` 发布供 GPU 等待的进度 |
 | 接收 GPU 消费 | `RoleWaitRecv` 读本端 `tail`，`RolePostRecv` 写本端 `head` | Simple 等到 `tail >= step+StepPerSlice`，读对应槽，复制或归约完成后发布消费进度 |
@@ -1963,7 +2016,7 @@ CPU 侧和 GPU 侧都参与切分。CPU 提交线程先算每个通道处理多�
 
 连接就绪后，应用提交 `ncclAllReduce`。GPU 工作项携带 `sendbuff/recvbuff/count/nChannels/header.nWarps/funcIndex/bid`，按实际通道入 `workFifo` 或走内联路径。Proxy 任务携带真实 `channelId`、`protocol=SIMPLE`、`chunkSteps=4`、`sliceSteps=2` 和 `nsteps=48`，并由 `ncclProxySaveColl` 绑定有推进回调的方向。这里 `ncclProxyOp.nbytes=1,048,576` 是该集合的每片接收容量预算；实际发送长度稍后由 GPU 登记。
 
-普通非 CUDA Graph 提交中，`ncclEnqueueHostSetup` 先入队并调用 `setupLaunch`，然后 `ncclLaunchProxy` 调 `ncclProxyStart` 发布已保存任务。Host 随后启动 GPU kernel。Proxy 可先挂接收，GPU 也可先执行本地准备；传输能否继续由连接的 `head`、`tail` 和长度登记决定。GPU 通过 kernel 取得工作项，通过 `devPeers` 取得已建好的连接，两个来源在 `Primitives` 中汇合。
+普通非 CUDA Graph 提交中，`ncclEnqueueHostSetup` 先入队并调用 `setupLaunch`，然后 `ncclLaunchProxy` 调 `ncclProxyStart` 发布非空暂存链。入队触及上限时可提前发布完整前缀，建连时创建的 Progress 线程消费两种来源的已发布任务。Host 随后启动 GPU kernel。 [两条发布路径](#proxy-publication-and-progress)Proxy 可先挂接收，GPU 也可先执行本地准备；传输能否继续由连接的 `head`、`tail` 和长度登记决定。GPU 通过 kernel 取得工作项，通过 `devPeers` 取得已建好的连接，两个来源在 `Primitives` 中汇合。
 
 [Host 入队和发布顺序](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L3120-L3167) · [普通路径启动设备](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L3812-L3826) · [GPU 取工作记录](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/common.h#L550-L626)
 
@@ -2042,7 +2095,7 @@ GPU 发送登记的是协议缓冲里供后端读取的字节数。对应端在�
 
 ### 10.7 CPU Proxy 如何按协议槽切请求，网络后端又切哪一段
 
-建连阶段已经分配协议缓冲并注册。运行时 `sendProxyProgress` 与 `recvProxyProgress` 先用 `base=roundUp(resources->step, args->chunkSteps)` 衔接历史进度，再按 `args->sliceSteps` 移动 `posted`、`transmitted`、`done` 等计数。这里每一次提交的单位是对应通道方向上的协议片，物理槽在 8 个下标中循环。
+建连阶段已经分配协议缓冲并注册。先由 Host 发布计划，进度线程领取任务，下面这些条件才用于投递当前协议片。 [发布、唤醒和取任务](#proxy-publication-and-progress) 运行时 `sendProxyProgress` 与 `recvProxyProgress` 先用 `base=roundUp(resources->step, args->chunkSteps)` 衔接历史进度，再按 `args->sliceSteps` 移动 `posted`、`transmitted`、`done` 等计数。这里每一次提交的单位是对应通道方向上的协议片，物理槽在 8 个下标中循环。
 
 | 运行节点 | 源码怎样按片组织地址和长度 | 输出给谁 |
 | --- | --- | --- |

@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1457" viewBox="0 0 1200 1457" role="img" aria-labelledby="title desc">
+<title id="title">Proxy 任务什么时候发布，网络什么时候真正提交</title><desc id="desc">区分主机线程发布计划、进度线程消费计划、协议槽就绪与网络后端匹配；图示 NCCL 2.12.12 分支。</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#244b69"/></marker></defs>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
+<rect x="0" y="0" width="1200" height="1457" rx="0" fill="#edf4fa" stroke="none"/>
+<text x="34" y="51" font-size="34" font-weight="700" fill="#142c46" text-anchor="start">Proxy 任务什么时候发布，网络什么时候真正提交</text>
+<text x="34" y="86" font-size="20" font-weight="400" fill="#47637d" text-anchor="start">NCCL 2.12.12 · 1,024 条任务、8 个物理槽、IB 接收组匹配，分别是三个判断</text>
+<rect x="32" y="114" width="1136" height="39" rx="7" fill="#244b69" stroke="none"/>
+<text x="48" y="140" font-size="21" font-weight="700" fill="#fff" text-anchor="start">① Host 提交线程 · 将暂存计划交给共享任务池</text>
+<rect x="272" y="171" width="656" height="95" rx="9" fill="#dcecff" stroke="#bcd0e2"/>
+<text x="287" y="199" font-size="20" font-weight="700" fill="#142c46" text-anchor="start">SaveProxy → ncclLocalOpAppend</text>
+<text x="287" y="228" font-size="18" font-weight="400" fill="#142c46" text-anchor="start">需要代理的方向：暂存 ncclProxyOp，并增加 count</text>
+<path d="M600 267V286" stroke="#244b69" stroke-width="2.3" fill="none" marker-end="url(#a)"/>
+<path d="M600 288 L794 335 L600 382 L406 335 Z" stroke="#244b69" stroke-width="2.3" fill="#ffefc4"/>
+<text x="600" y="332" font-size="18" font-weight="700" fill="#142c46" text-anchor="middle">count == MAX_OPS_PER_PEER？</text>
+<text x="600" y="355" font-size="16" font-weight="400" fill="#142c46" text-anchor="middle">该 64 位布局下为 1,024 条计划</text>
+<path d="M406 335H298V417" stroke="#244b69" stroke-width="2.3" fill="none" marker-end="url(#a)"/>
+<path d="M794 335H902V417" stroke="#244b69" stroke-width="2.3" fill="none" marker-end="url(#a)"/>
+<text x="309" y="326" font-size="18" font-weight="700" fill="#142c46" text-anchor="start">是</text>
+<text x="875" y="326" font-size="18" font-weight="700" fill="#142c46" text-anchor="start">否</text>
+<rect x="32" y="419" width="532" height="113" rx="9" fill="#ffefc4" stroke="#bcd0e2"/>
+<text x="47" y="447" font-size="20" font-weight="700" fill="#142c46" text-anchor="start">容量触顶 · 提前发布完整前缀</text>
+<text x="47" y="476" font-size="18" font-weight="400" fill="#142c46" text-anchor="start">留下链尾相同 opCount 的连续任务</text>
+<text x="47" y="500" font-size="18" font-weight="400" fill="#142c46" text-anchor="start">找不到不同 opCount 的切点时返回内部错误</text>
+<rect x="636" y="419" width="532" height="113" rx="9" fill="#dcecff" stroke="#bcd0e2"/>
+<text x="651" y="447" font-size="20" font-weight="700" fill="#142c46" text-anchor="start">暂存 · 等正常提交点</text>
+<text x="651" y="476" font-size="16" font-weight="400" fill="#142c46" text-anchor="start">ncclEnqueueHostSetup → setupLaunch → ncclLaunchProxy</text>
+<text x="651" y="500" font-size="16" font-weight="400" fill="#142c46" text-anchor="start">ncclProxyStart 发布该代理非空的剩余链，重置 count</text>
+<path d="M298 533V551H393V570" stroke="#244b69" stroke-width="2.3" fill="none" marker-end="url(#a)"/>
+<path d="M902 533V551H807V570" stroke="#244b69" stroke-width="2.3" fill="none" marker-end="url(#a)"/>
+<rect x="272" y="571" width="656" height="117" rx="9" fill="#ede5ff" stroke="#bcd0e2"/>
+<text x="287" y="599" font-size="20" font-weight="700" fill="#142c46" text-anchor="start">共同出口 · ncclProxyPost</text>
+<text x="287" y="628" font-size="18" font-weight="400" fill="#142c46" text-anchor="start">加 pool-&gt;mutex，挂到 pool-&gt;nextOps 已发布链</text>
+<text x="287" y="652" font-size="18" font-weight="400" fill="#142c46" text-anchor="start">原来为空时 pthread_cond_signal；原来非空则接在链尾</text>
+<rect x="32" y="716" width="1136" height="39" rx="7" fill="#244b69" stroke="none"/>
+<text x="48" y="742" font-size="21" font-weight="700" fill="#fff" text-anchor="start">② 数据推进线程 · 接任务并调用传输回调</text>
+<rect x="32" y="777" width="354" height="153" rx="9" fill="#e8eff6" stroke="#bcd0e2"/>
+<text x="47" y="805" font-size="18" font-weight="700" fill="#142c46" text-anchor="start">建连时创建 Progress 线程</text>
+<text x="47" y="834" font-size="17" font-weight="400" fill="#142c46" text-anchor="start">Service 收本地控制消息</text>
+<text x="47" y="858" font-size="17" font-weight="400" fill="#142c46" text-anchor="start">proxyConnInit 发现推进回调</text>
+<text x="47" y="882" font-size="17" font-weight="400" fill="#142c46" text-anchor="start">先初始化共享任务池</text>
+<text x="47" y="906" font-size="17" font-weight="400" fill="#142c46" text-anchor="start">再 pthread_create → Progress</text>
+<rect x="423" y="777" width="354" height="153" rx="9" fill="#ede5ff" stroke="#bcd0e2"/>
+<text x="438" y="805" font-size="18" font-weight="700" fill="#142c46" text-anchor="start">Progress 每轮推进 active</text>
+<text x="438" y="834" font-size="17" font-weight="400" fill="#142c46" text-anchor="start">执行已有 op-&gt;progress</text>
+<text x="438" y="858" font-size="17" font-weight="400" fill="#142c46" text-anchor="start">本轮没有任何推进才取新任务</text>
+<text x="438" y="882" font-size="17" font-weight="400" fill="#142c46" text-anchor="start">无 active 且已发布链为空时</text>
+<text x="438" y="906" font-size="17" font-weight="400" fill="#142c46" text-anchor="start">在 pool-&gt;cond 上睡眠</text>
+<rect x="814" y="777" width="354" height="153" rx="9" fill="#ede5ff" stroke="#bcd0e2"/>
+<text x="829" y="805" font-size="18" font-weight="700" fill="#142c46" text-anchor="start">从已发布链形成运行任务</text>
+<text x="829" y="834" font-size="17" font-weight="400" fill="#142c46" text-anchor="start">ncclProxyGetPostedOps 拉取</text>
+<text x="829" y="858" font-size="17" font-weight="400" fill="#142c46" text-anchor="start">ProxyAppend → args / subs</text>
+<text x="829" y="882" font-size="17" font-weight="400" fill="#142c46" text-anchor="start">原计划槽归还 freeOps</text>
+<text x="829" y="906" font-size="17" font-weight="400" fill="#142c46" text-anchor="start">后续轮次推进网络回调</text>
+<path d="M387 853H420" stroke="#244b69" stroke-width="2.3" fill="none" marker-end="url(#a)"/>
+<path d="M778 853H811" stroke="#244b69" stroke-width="2.3" fill="none" marker-end="url(#a)"/>
+<text x="34" y="963" font-size="18" font-weight="400" fill="#47637d" text-anchor="start">线程在建连时已准备。普通即时路径里 Host 发布任务后启动 GPU kernel，随后 GPU 和 Proxy 各自推进。</text>
+<rect x="32" y="990" width="1136" height="39" rx="7" fill="#244b69" stroke="none"/>
+<text x="48" y="1016" font-size="21" font-weight="700" fill="#fff" text-anchor="start">③ 已经接手任务后才检查协议槽，最后交给网络后端</text>
+<rect x="32" y="1050" width="549" height="156" rx="9" fill="#d7f3ec" stroke="#bcd0e2"/>
+<text x="47" y="1078" font-size="20" font-weight="700" fill="#142c46" text-anchor="start">接收回调 · recvProxyProgress</text>
+<text x="47" y="1107" font-size="18" font-weight="400" fill="#142c46" text-anchor="start">有剩余且 posted &lt; done + maxDepth</text>
+<text x="47" y="1131" font-size="18" font-weight="400" fill="#142c46" text-anchor="start">按 (base + posted) % 8 选接收槽</text>
+<text x="47" y="1155" font-size="18" font-weight="400" fill="#142c46" text-anchor="start">可预投 ncclNetIrecv，容量取该片上限</text>
+<text x="47" y="1179" font-size="18" font-weight="400" fill="#142c46" text-anchor="start">接收到并满足可见性后，发布本端 tail</text>
+<rect x="619" y="1050" width="549" height="156" rx="9" fill="#d7f3ec" stroke="#bcd0e2"/>
+<text x="634" y="1078" font-size="20" font-weight="700" fill="#142c46" text-anchor="start">发送回调 · sendProxyProgress</text>
+<text x="634" y="1107" font-size="18" font-weight="400" fill="#142c46" text-anchor="start">有已预留步且仍处在发送窗口</text>
+<text x="634" y="1131" font-size="18" font-weight="400" fill="#142c46" text-anchor="start">sizesFifo 有效，再核对 tail 或协议标记</text>
+<text x="634" y="1155" font-size="18" font-weight="400" fill="#142c46" text-anchor="start">用本端槽地址与实际字节数调 ncclNetIsend</text>
+<text x="634" y="1179" font-size="18" font-weight="400" fill="#142c46" text-anchor="start">仅后端返回请求句柄时推进 transmitted</text>
+<path d="M893 1207V1230" stroke="#244b69" stroke-width="2.3" fill="none" marker-end="url(#a)"/>
+<rect x="272" y="1234" width="656" height="116" rx="9" fill="#ffefc4" stroke="#bcd0e2"/>
+<text x="287" y="1262" font-size="19" font-weight="700" fill="#142c46" text-anchor="start">内置 InfiniBand · 还要匹配对端已发布的一组接收</text>
+<text x="287" y="1291" font-size="16" font-weight="400" fill="#142c46" text-anchor="start">收到期望 FIFO 序号，按 tag 匹配；组内 reqs[] 全有请求后才 ncclIbMultiSend</text>
+<text x="287" y="1315" font-size="16" font-weight="400" fill="#142c46" text-anchor="start">单接收一项即可。Ring Simple 的 1,712 B 与 0 B 各走自己的片步骤</text>
+<text x="33" y="1391" font-size="18" font-weight="400" fill="#47637d" text-anchor="start">maxDepth = min(8, 16 ÷ nsubs)，控制在途步数。它和 Host 暂存链的 1,024 条计划分别计数。</text>
+</g>
+</svg>

@@ -12,7 +12,7 @@
 <rect x="39" y="213" width="962" height="89" rx="10" fill="#f3f6fa" stroke="#b5c2d2"/>
 <text x="520.0" y="237.5" font-size="19" fill="#435a72" font-weight="700" text-anchor="middle">Host · ncclEnqueueHostSetup → ncclEnqueueCollKernel</text>
 <text x="520.0" y="263.5" font-size="17" fill="#122740" font-weight="500" text-anchor="middle">选择真实 channelId，给 GPU 工作项写本次逻辑编号 bid，并为需 Proxy 的连接保存代理任务。</text>
-<text x="520.0" y="289.5" font-size="17" fill="#122740" font-weight="500" text-anchor="middle">Host 先发布代理任务，随后 ncclLaunchKernel 启动 GPU 工作。</text>
+<text x="520.0" y="289.5" font-size="17" fill="#122740" font-weight="500" text-anchor="middle">Host 正常发布剩余计划，随后 ncclLaunchKernel。暂存链触顶时可提前发布。</text>
 <path d="M520 303 L520 322 L267 322 L267 343" fill="none" stroke="#145c9e" stroke-width="2.3" marker-end="url(#arrow-145c9e)"/>
 <path d="M520 303 L520 322 L774 322 L774 343" fill="none" stroke="#087562" stroke-width="2.3" marker-end="url(#arrow-087562)"/>
 <rect x="39" y="345" width="455" height="95" rx="10" fill="#eaf3ff" stroke="#95bce4"/>
@@ -20,7 +20,7 @@
 <text x="266.5" y="398.5" font-size="17" fill="#122740" font-weight="500" text-anchor="middle">读取 args-&gt;count、args-&gt;nChannels、args-&gt;bid。</text>
 <text x="266.5" y="424.5" font-size="17" fill="#122740" font-weight="500" text-anchor="middle">算法算每轮起点、块起点 offset、有效数 nelem。</text>
 <rect x="546" y="345" width="455" height="95" rx="10" fill="#e8f7f1" stroke="#83beaf"/>
-<text x="773.5" y="372.5" font-size="19" fill="#087562" font-weight="700" text-anchor="middle">Proxy · ncclProxyProgress 取任务</text>
+<text x="773.5" y="372.5" font-size="19" fill="#087562" font-weight="700" text-anchor="middle">Progress 线程 · 取已发布计划</text>
 <text x="773.5" y="398.5" font-size="17" fill="#122740" font-weight="500" text-anchor="middle">读取每条连接的 nsteps、chunkSteps、sliceSteps。</text>
 <text x="773.5" y="424.5" font-size="17" fill="#122740" font-weight="500" text-anchor="middle">建立子项进度，从连接历史得到起点 base。</text>
 <path d="M267 441 L267 478" fill="none" stroke="#145c9e" stroke-width="2.3" marker-end="url(#arrow-145c9e)"/>
@@ -38,7 +38,7 @@
 <rect x="39" y="644" width="962" height="94" rx="10" fill="#f3f6fa" stroke="#b5c2d2"/>
 <text x="520.0" y="671.0" font-size="19" fill="#435a72" font-weight="700" text-anchor="middle">两份参数在 Host 上准备好，GPU 和 Proxy 分别推进</text>
 <text x="520.0" y="697.0" font-size="17" fill="#122740" font-weight="500" text-anchor="middle">用户张量的 offset、nelem 由 GPU 算。普通 NET 的 Proxy 从对应槽取得本次发送长度。</text>
-<text x="520.0" y="723.0" font-size="17" fill="#122740" font-weight="500" text-anchor="middle">本次进度预算早在 computeColl 写好，代理在处理请求时逐步累计完成进度。</text>
+<text x="520.0" y="723.0" font-size="17" fill="#122740" font-weight="500" text-anchor="middle">接手计划后再按当前槽检查就绪，进度线程调用网络后端并累计完成进度。</text>
 </g>
 <g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" aria-label="Host 与 GPU 从同一个协议缓冲容量导出两套数">
 <rect x="0" y="783" width="1040" height="187" fill="#edf4fa"/>
