@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1231" role="img" aria-labelledby="title summary">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1651" role="img" aria-labelledby="title summary">
 <title id="title">Host 提交任务字段，GPU 在哪里读到</title><desc id="summary">普通非 Group、非 CUDA Graph。以 Ring AllReduce + Simple 为例，应用提前准备 GPU 缓冲。</desc>
 <defs>
 <pattern id="out-of-range" patternUnits="userSpaceOnUse" width="8" height="8"><rect width="8" height="8" fill="#eef3f7"/><path d="M0 8L8 0" stroke="#a7b4c0" stroke-width="1.5"/></pattern>
@@ -98,5 +98,34 @@
 <text x="41" y="1116" fill="#172d46" font-size="18">实际通道由 blockIdx.x 选择；工作项中的 bid 是本次操作分工，配合 count/nChannels 决定用户排布。</text>
 <text x="41" y="1147" fill="#172d46" font-size="18">Ring Simple 中 GPU 计算 chunkSize 和 loopSize，再在每轮由 gridOffset 与 chunk 算 offset。</text>
 <text x="41" y="1178" fill="#172d46" font-size="18">设备连接描述 conn 提供缓冲基址和控制指针，Simple 原语用物理槽的 stepSize 定写入位置。</text>
+</g>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" aria-label="在设备端放大工作项划出的用户区域">
+<rect x="0" y="1231" width="1200" height="420" rx="0" fill="#edf4fa" stroke="none" stroke-width="1"/>
+<rect x="26" y="1244" width="1148" height="382" rx="12" fill="#fff" stroke="#bbcee2" stroke-width="1"/>
+<text x="51" y="1282" font-size="22" font-weight="700" fill="#132d46" text-anchor="start">在设备端放大工作项划出的用户区域</text>
+<path d="M600 1376H1149L1149 1468H51Z" stroke="none" stroke-width="2" fill="#e1eef9"/>
+<path d="M600 1376L51 1468 M1149 1376L1149 1468" stroke="#2c6595" stroke-width="2" fill="none" stroke-dasharray="7 5"/>
+<rect x="51" y="1308" width="549" height="68" rx="0" fill="#dfedff" stroke="#bbcee2" stroke-width="1"/>
+<text x="325.5" y="1335.6" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">bid 0 · 通道区间</text>
+<text x="325.5" y="1358.6" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">块 0 ～ 块 3</text>
+<rect x="600" y="1308" width="549" height="68" rx="0" fill="#ffe9a9" stroke="#9c5304" stroke-width="2.5"/>
+<text x="874.5" y="1335.6" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">bid 1 · 通道区间</text>
+<text x="874.5" y="1358.6" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">块 0 ～ 块 3</text>
+<rect x="340" y="1404" width="520" height="30" rx="14" fill="#fff" stroke="#bbcee2" stroke-width="1"/>
+<text x="600" y="1425" font-size="18" font-weight="700" fill="#214968" text-anchor="middle">沿虚线展开橙框，或对照同一片的两端视图</text>
+<rect x="51" y="1468" width="274.5" height="67" rx="0" fill="#dfedff" stroke="#bbcee2" stroke-width="1"/>
+<text x="188.25" y="1495.1" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">chunk 0</text>
+<text x="188.25" y="1518.1" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">2,097,152</text>
+<rect x="325.5" y="1468" width="274.5" height="67" rx="0" fill="#d8f4e9" stroke="#bbcee2" stroke-width="1"/>
+<text x="462.75" y="1495.1" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">chunk 1</text>
+<text x="462.75" y="1518.1" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">2,621,440</text>
+<rect x="600" y="1468" width="274.5" height="67" rx="0" fill="#dfedff" stroke="#bbcee2" stroke-width="1"/>
+<text x="737.25" y="1495.1" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">chunk 2</text>
+<text x="737.25" y="1518.1" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">3,145,728</text>
+<rect x="874.5" y="1468" width="274.5" height="67" rx="0" fill="#d8f4e9" stroke="#bbcee2" stroke-width="1"/>
+<text x="1011.75" y="1495.1" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">chunk 3</text>
+<text x="1011.75" y="1518.1" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">3,670,016</text>
+<text x="51" y="1571" font-size="17" font-weight="400" fill="#435f7a" text-anchor="start">每格是 524,288 个 float，标出用户数组起点。设备用 ncclWorkElem.bid=1 计算这些地址。</text>
+<text x="51" y="1601" font-size="17" font-weight="400" fill="#435f7a" text-anchor="start">Host 把指针、count 和 bid 交给 GPU。上图 workFifo 中的槽用于保存工作描述。</text>
 </g>
 </svg>

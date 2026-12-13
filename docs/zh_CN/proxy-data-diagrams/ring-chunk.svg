@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 577" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 997" role="img" aria-labelledby="title desc">
 <title id="title">沿环传递首轮第一块数据</title><desc id="desc">跟踪通道逻辑编号 bid=0、环内块号 chunk=0。每个 rank 都有自己的输入贡献。</desc>
 <defs><marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#145c9e"/></marker><marker id="t" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#087562"/></marker><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#8b4c09"/></marker><marker id="g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#435a72"/></marker></defs>
 <g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
@@ -45,5 +45,28 @@
 <text x="41" y="462" fill="#172d46" font-size="17">首轮 bid=0、chunk=0 的用户区间是 [0, 524,288)；该区间在图中依次用于归约和分发。</text>
 <text x="41" y="493" fill="#172d46" font-size="17">全局 loopSize=4,194,304。它跨轮推进 gridOffset；环上的 rank 跳转发生在同一轮中。</text>
 <text x="41" y="524" fill="#172d46" font-size="17">同一方向的满块传递占 4 step（两片各 2 step），图中箭头表示这一块访问下一个 rank。</text>
+</g>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" aria-label="每个环箭头传的是同一块，把这块放大看里面的片">
+<rect x="0" y="577" width="1040" height="420" rx="0" fill="#edf4fa" stroke="none" stroke-width="1"/>
+<rect x="26" y="590" width="988" height="382" rx="12" fill="#fff" stroke="#bbcee2" stroke-width="1"/>
+<text x="51" y="628" font-size="22" font-weight="700" fill="#132d46" text-anchor="start">每个环箭头传的是同一块，把这块放大看里面的片</text>
+<path d="M51 722H520L989 814H51Z" stroke="none" stroke-width="2" fill="#e1eef9"/>
+<path d="M51 722L51 814 M520 722L989 814" stroke="#2c6595" stroke-width="2" fill="none" stroke-dasharray="7 5"/>
+<rect x="51" y="654" width="469" height="68" rx="0" fill="#ffe9a9" stroke="#9c5304" stroke-width="2.5"/>
+<text x="285.5" y="681.6" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">slice 0</text>
+<text x="285.5" y="704.6" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">262,144 个 float</text>
+<rect x="520" y="654" width="469" height="68" rx="0" fill="#d8f4e9" stroke="#bbcee2" stroke-width="1"/>
+<text x="754.5" y="681.6" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">slice 1</text>
+<text x="754.5" y="704.6" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">262,144 个 float</text>
+<rect x="260" y="750" width="520" height="30" rx="14" fill="#fff" stroke="#bbcee2" stroke-width="1"/>
+<text x="520" y="771" font-size="18" font-weight="700" fill="#214968" text-anchor="middle">沿虚线展开橙框，或对照同一片的两端视图</text>
+<rect x="51" y="814" width="469" height="67" rx="0" fill="#dfedff" stroke="#bbcee2" stroke-width="1"/>
+<text x="285.5" y="841.1" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">slot 0</text>
+<text x="285.5" y="864.1" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">524,288 B</text>
+<rect x="520" y="814" width="469" height="67" rx="0" fill="#d8f4e9" stroke="#bbcee2" stroke-width="1"/>
+<text x="754.5" y="841.1" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">slot 1</text>
+<text x="754.5" y="864.1" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">524,288 B</text>
+<text x="51" y="917" font-size="16" font-weight="400" fill="#435f7a" text-anchor="start">图中传递的用户范围固定为 [0, 524,288) 个 float，归约会改变数值，范围内的两个片位置保持对应。</text>
+<text x="51" y="947" font-size="16" font-weight="400" fill="#435f7a" text-anchor="start">沿环追踪的是同一个 chunk；本地连接每传一次满块，各自推进 4 step。</text>
 </g>
 </svg>

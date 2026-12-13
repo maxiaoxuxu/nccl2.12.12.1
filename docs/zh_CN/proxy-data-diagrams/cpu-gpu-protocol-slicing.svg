@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1658" viewBox="0 0 1200 1658" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="2078" viewBox="0 0 1200 2078" role="img" aria-labelledby="title desc">
 <title id="title">CPU 和 GPU 分别怎样切分数据</title><desc id="desc">CPU 先规划集合通信或按逐点通道切地址，GPU 再选用户范围并按协议装填。Proxy 读实际长度并交给后端，接收 GPU 消费协议数据。</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 10 5 L 0 10 Z" fill="#234963"/></marker></defs>
 <g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
@@ -100,5 +100,37 @@
 <text x="41" y="1543" fill="#172d46" font-size="18">GPU：loopSize 按有效元素跨轮；chunk 决定本轮哪块；realChunkSize 决定本轮块间距。</text>
 <text x="41" y="1574" fill="#172d46" font-size="18">原语：Simple 的 SlicePerChunk/StepPerSlice 决定切片和耗步；LL/LL128 用协议行和 warp 装填单位。</text>
 <text x="41" y="1605" fill="#172d46" font-size="18">网络：Proxy 用 sizesFifo 锁定一次提交的字节数；后端只在这次请求内部按偏移继续切分。</text>
+</g>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" aria-label="同样 428 个 float，选择一条协议路线再看槽内分层">
+<rect x="0" y="1658" width="1200" height="420" rx="0" fill="#edf4fa" stroke="none" stroke-width="1"/>
+<rect x="26" y="1671" width="1148" height="382" rx="12" fill="#fff" stroke="#bbcee2" stroke-width="1"/>
+<text x="51" y="1709" font-size="22" font-weight="700" fill="#132d46" text-anchor="start">同样 428 个 float，选择一条协议路线再看槽内分层</text>
+<path d="M783 1803H1149L1149 1895H51Z" stroke="none" stroke-width="2" fill="#e1eef9"/>
+<path d="M783 1803L51 1895 M1149 1803L1149 1895" stroke="#2c6595" stroke-width="2" fill="none" stroke-dasharray="7 5"/>
+<rect x="51" y="1735" width="366" height="68" rx="0" fill="#dfedff" stroke="#bbcee2" stroke-width="1"/>
+<text x="234" y="1762.6" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">Simple · 1,712 B</text>
+<text x="234" y="1785.6" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">同块另有 0 B 空片</text>
+<rect x="417" y="1735" width="366" height="68" rx="0" fill="#d8f4e9" stroke="#bbcee2" stroke-width="1"/>
+<text x="600" y="1762.6" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">LL · 3,424 B</text>
+<text x="600" y="1785.6" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">非清理步</text>
+<rect x="783" y="1735" width="366" height="68" rx="0" fill="#ffe9a9" stroke="#9c5304" stroke-width="2.5"/>
+<text x="966" y="1762.6" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">LL128 · 2,048 B</text>
+<text x="966" y="1785.6" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">1 个 warp 装填单位</text>
+<rect x="340" y="1831" width="520" height="30" rx="14" fill="#fff" stroke="#bbcee2" stroke-width="1"/>
+<text x="600" y="1852" font-size="18" font-weight="700" fill="#214968" text-anchor="middle">沿虚线展开橙框，或对照同一片的两端视图</text>
+<rect x="51" y="1895" width="274.5" height="67" rx="0" fill="#dfedff" stroke="#bbcee2" stroke-width="1"/>
+<text x="188.25" y="1922.1" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">第 0 行</text>
+<text x="188.25" y="1945.1" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">120 B 数据 + 8 B 标记</text>
+<rect x="325.5" y="1895" width="274.5" height="67" rx="0" fill="#d8f4e9" stroke="#bbcee2" stroke-width="1"/>
+<text x="462.75" y="1922.1" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">第 1 行</text>
+<text x="462.75" y="1945.1" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">120 B 数据 + 8 B 标记</text>
+<rect x="600" y="1895" width="274.5" height="67" rx="0" fill="#dfedff" stroke="#bbcee2" stroke-width="1"/>
+<text x="737.25" y="1922.1" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">…</text>
+<text x="737.25" y="1945.1" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">中间行折叠显示</text>
+<rect x="874.5" y="1895" width="274.5" height="67" rx="0" fill="#d8f4e9" stroke="#bbcee2" stroke-width="1"/>
+<text x="1011.75" y="1922.1" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">第 15 行</text>
+<text x="1011.75" y="1945.1" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">120 B 数据 + 8 B 标记</text>
+<text x="51" y="1998" font-size="17" font-weight="400" fill="#435f7a" text-anchor="start">上方三格是三条独立路径的长度。框出 LL128 后，1 个装填单位展开为 16 个 128 B 行。</text>
+<text x="51" y="2028" font-size="17" font-weight="400" fill="#435f7a" text-anchor="start">Simple 的两片和 LL 的 16 B 行可在各自的逐层放大图中继续查看。</text>
 </g>
 </svg>

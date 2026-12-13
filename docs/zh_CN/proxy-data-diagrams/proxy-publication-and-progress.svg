@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1457" viewBox="0 0 1200 1457" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1877" viewBox="0 0 1200 1877" role="img" aria-labelledby="title desc">
 <title id="title">Proxy 任务什么时候发布，网络什么时候真正提交</title><desc id="desc">区分主机线程发布计划、进度线程消费计划、协议槽就绪与网络后端匹配；图示 NCCL 2.12.12 分支。</desc>
 <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#244b69"/></marker></defs>
 <g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
@@ -75,5 +75,28 @@
 <text x="287" y="1291" font-size="16" font-weight="400" fill="#142c46" text-anchor="start">收到期望 FIFO 序号，按 tag 匹配；组内 reqs[] 全有请求后才 ncclIbMultiSend</text>
 <text x="287" y="1315" font-size="16" font-weight="400" fill="#142c46" text-anchor="start">单接收一项即可。Ring Simple 的 1,712 B 与 0 B 各走自己的片步骤</text>
 <text x="33" y="1391" font-size="18" font-weight="400" fill="#47637d" text-anchor="start">maxDepth = min(8, 16 ÷ nsubs)，控制在途步数。它和 Host 暂存链的 1,024 条计划分别计数。</text>
+</g>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" aria-label="选中一个已发布任务的一个片，检查哪些槽现在可提交">
+<rect x="0" y="1457" width="1200" height="420" rx="0" fill="#edf4fa" stroke="none" stroke-width="1"/>
+<rect x="26" y="1470" width="1148" height="382" rx="12" fill="#fff" stroke="#bbcee2" stroke-width="1"/>
+<text x="51" y="1508" font-size="22" font-weight="700" fill="#132d46" text-anchor="start">选中一个已发布任务的一个片，检查哪些槽现在可提交</text>
+<path d="M51 1602H600L1149 1694H51Z" stroke="none" stroke-width="2" fill="#e1eef9"/>
+<path d="M51 1602L51 1694 M600 1602L1149 1694" stroke="#2c6595" stroke-width="2" fill="none" stroke-dasharray="7 5"/>
+<rect x="51" y="1534" width="549" height="68" rx="0" fill="#ffe9a9" stroke="#9c5304" stroke-width="2.5"/>
+<text x="325.5" y="1561.6" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">slice 0</text>
+<text x="325.5" y="1584.6" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">428 个 float · 1,712 B</text>
+<rect x="600" y="1534" width="549" height="68" rx="0" fill="#d8f4e9" stroke="#bbcee2" stroke-width="1"/>
+<text x="874.5" y="1561.6" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">slice 1</text>
+<text x="874.5" y="1584.6" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">空片 · 0 B</text>
+<rect x="340" y="1630" width="520" height="30" rx="14" fill="#fff" stroke="#bbcee2" stroke-width="1"/>
+<text x="600" y="1651" font-size="18" font-weight="700" fill="#214968" text-anchor="middle">沿虚线展开橙框，或对照同一片的两端视图</text>
+<rect x="51" y="1694" width="549" height="67" rx="0" fill="#dfedff" stroke="#bbcee2" stroke-width="1"/>
+<text x="325.5" y="1721.1" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">slot 0 · 起始 step 24</text>
+<text x="325.5" y="1744.1" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">槽首有效 1,712 B</text>
+<rect x="600" y="1694" width="549" height="67" rx="0" fill="#d8f4e9" stroke="#bbcee2" stroke-width="1"/>
+<text x="874.5" y="1721.1" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">slot 1 · 下一步容量</text>
+<text x="874.5" y="1744.1" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">本片无数据</text>
+<text x="51" y="1797" font-size="17" font-weight="400" fill="#435f7a" text-anchor="start">这里收发的是当前协议片。窗口按 step 推进，slot 0 的实际发送长度是 1,712 B。</text>
+<text x="51" y="1827" font-size="17" font-weight="400" fill="#435f7a" text-anchor="start">图上方 MAX_OPS_PER_PEER 用于暂存任务条数；每条任务里还有自己的 nsteps 与当前连接进度。</text>
 </g>
 </svg>

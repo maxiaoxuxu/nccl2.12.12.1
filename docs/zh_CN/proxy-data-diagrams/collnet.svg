@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 665" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 1085" role="img" aria-labelledby="title desc">
 <title id="title">CollNet 的一个 head 分片怎样归约</title><desc id="desc">图只追踪 head 1 的分片。每个节点对同一逻辑地址执行机内归约。</desc>
 <defs><marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#145c9e"/></marker><marker id="t" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#087562"/></marker><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#8b4c09"/></marker><marker id="g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#435a72"/></marker></defs>
 <g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
@@ -34,5 +34,28 @@
 <text x="41" y="550" fill="#172d46" font-size="17">用户块用 gridOffset + (bid × nHeads + headRank) × chunkSize；本例 2 通道 × 2 head。</text>
 <text x="41" y="581" fill="#172d46" font-size="17">GPU 的 chunkSize=32,768 个 float，loopSize=131,072 元素；GPU 把自己的片放进传输池。</text>
 <text x="41" y="612" fill="#172d46" font-size="17">插件任务按可并组的固定宽度组织，接收设备再从结果池取得属于本 head 的片。</text>
+</g>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" aria-label="把 head 1 的一个子项展开，看到共享池及插件的计数">
+<rect x="0" y="665" width="1040" height="420" rx="0" fill="#edf4fa" stroke="none" stroke-width="1"/>
+<rect x="26" y="678" width="988" height="382" rx="12" fill="#fff" stroke="#bbcee2" stroke-width="1"/>
+<text x="51" y="716" font-size="22" font-weight="700" fill="#132d46" text-anchor="start">把 head 1 的一个子项展开，看到共享池及插件的计数</text>
+<path d="M520 810H989L989 902H51Z" stroke="none" stroke-width="2" fill="#e1eef9"/>
+<path d="M520 810L51 902 M989 810L989 902" stroke="#2c6595" stroke-width="2" fill="none" stroke-dasharray="7 5"/>
+<rect x="51" y="742" width="469" height="68" rx="0" fill="#dfedff" stroke="#bbcee2" stroke-width="1"/>
+<text x="285.5" y="769.6" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">bid 1 · head 0</text>
+<text x="285.5" y="792.6" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">[65,536, 98,304) 元素</text>
+<rect x="520" y="742" width="469" height="68" rx="0" fill="#ffe9a9" stroke="#9c5304" stroke-width="2.5"/>
+<text x="754.5" y="769.6" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">bid 1 · head 1</text>
+<text x="754.5" y="792.6" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">[98,304, 131,072) 元素</text>
+<rect x="260" y="838" width="520" height="30" rx="14" fill="#fff" stroke="#bbcee2" stroke-width="1"/>
+<text x="520" y="859" font-size="18" font-weight="700" fill="#214968" text-anchor="middle">沿虚线展开橙框，或对照同一片的两端视图</text>
+<rect x="51" y="902" width="469" height="67" rx="0" fill="#dfedff" stroke="#bbcee2" stroke-width="1"/>
+<text x="285.5" y="929.1" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">GPU 机内归约的满块</text>
+<text x="285.5" y="952.1" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">32,768 个 float</text>
+<rect x="520" y="902" width="469" height="67" rx="0" fill="#d8f4e9" stroke="#bbcee2" stroke-width="1"/>
+<text x="754.5" y="929.1" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">Proxy 共享池内一个子项</text>
+<text x="754.5" y="952.1" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">固定宽 131,072 B</text>
+<text x="51" y="1005" font-size="16" font-weight="400" fill="#435f7a" text-anchor="start">这是首轮满块。下方两个格是同一块在用户元素和共享区字节两个坐标下的表示。</text>
+<text x="51" y="1035" font-size="16" font-weight="400" fill="#435f7a" text-anchor="start">插件提交 totalSize = 组内子项数 × 固定子项宽。组尾可以不足 8 个子项。</text>
 </g>
 </svg>

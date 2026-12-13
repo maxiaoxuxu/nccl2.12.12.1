@@ -29,6 +29,12 @@
 - [7.2 更换算法和协议后，块如何排列](#diagram-allreduce-layout)
 - [7.2 LL · 一槽、214 行和每行四字](#diagram-ring-ll-zoom)
 - [7.2 LL128 · 装填组、128 B 行和 8 B 字](#diagram-ring-ll128-zoom)
+- [InfiniBand · 从单次请求放大到四个队列对](#zoom-ib-request)
+- [Tree Simple · 两通道、3,500 个有效元素与单槽](#zoom-tree-simple)
+- [Tree LL · 两通道、1,750 行与行内标记](#zoom-tree-ll)
+- [Tree LL128 · 两通道、8 个装填单位与行内标记](#zoom-tree-ll128)
+- [CollNet · 通道、head 和共享池子项](#zoom-collnet)
+- [四种 Ring 集合操作 · 输入输出段、用户块与分片](#zoom-other-collectives)
 - [8.2.4 逐点 Send/Recv · 通道段、尾片和槽](#diagram-p2p-slices)
 - [10.5 CPU 规划、GPU 三种协议装填与网络请求拆分](#chapter14-cpu-gpu-slicing)
 
@@ -70,6 +76,8 @@ flowchart TD
     HOST --> PROXY --> NET
     BUF --- NET
 ```
+
+从工作项跟到实际用户区间，参见 [第 5.0 节数据逐层放大图](#diagram-slicing-hierarchy)。
 
 ### 1.1 先读懂对象和字段在表示什么
 
@@ -1539,6 +1547,8 @@ sequenceDiagram
     SP-->>SG: 更新发送 head，可复用槽
 ```
 
+把这里的 Isend 放大到槽内字节，参见 [第 6.2 节尾片放大图](#diagram-ring-tail-net)。
+
 图按依赖关系展示，发送端和接收端的完成检查各自推进，接收 GPU 消费可以与发送端回收交错。
 
 | 所在侧 | 读写关系 | 本版源码的判断与更新 |
@@ -1628,12 +1638,11 @@ sequenceDiagram
 
 [请求匹配](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net_ib.cc#L3134-L3250) · [按队列对分配](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net_ib.cc#L2887-L3039) · [接收和可见性处理](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net_ib.cc#L3470-L3644)
 
-<details>
-<summary>同一片数据从0号FIFO槽进入内置IB并分给4个队列对</summary>
+<a name="zoom-ib-request"></a>
 
-![同一片数据从0号FIFO槽进入内置IB并分给4个队列对](proxy-data-diagrams/ib-request.svg)
+![InfiniBand · 从单次请求放大到四个队列对](proxy-data-diagrams/ib-request.svg)
 
-</details>
+先选满块的第一片，再把同一请求展开成四个字节区间。下方按比例对照 1,712 B 尾片的四段，末段只有 176 B。
 
 <a name="4-换算法或协议后同一段输入怎么切"></a>
 
@@ -1724,12 +1733,11 @@ Tree AllReduce 的各 rank 都按本通道的 `offset=gridOffset+bid×chunkSize`
 
 [Host Tree 块长](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L1567-L1618) · [Tree 设备线程与地址](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_reduce.h#L696-L956)
 
-<details>
-<summary>Tree Simple 每通道一块与尾轮截断</summary>
+<a name="zoom-tree-simple"></a>
 
-![Tree Simple 每通道一块与尾轮截断](proxy-data-diagrams/data-tree-simple.svg)
+![Tree Simple · 两通道、3,500 个有效元素与单槽](proxy-data-diagrams/data-tree-simple.svg)
 
-</details>
+尾轮先展开两个通道的名义块。橙框的 3,500 个有效元素写为 14,000 B，再放大这段看槽内的连续 float。
 
 <details>
 <summary>同一个 Tree 块如何上行归约和下行分发</summary>
@@ -1738,19 +1746,17 @@ Tree AllReduce 的各 rank 都按本通道的 `offset=gridOffset+bid×chunkSize`
 
 </details>
 
-<details>
-<summary>Tree LL 每通道一块、协议行及尾轮截断</summary>
+<a name="zoom-tree-ll"></a>
 
-![Tree LL 每通道一块、协议行及尾轮截断](proxy-data-diagrams/data-tree-ll.svg)
+![Tree LL · 两通道、1,750 行与行内标记](proxy-data-diagrams/data-tree-ll.svg)
 
-</details>
+尾块的 3,500 个 float 在非清理步占 28,000 B，共 1,750 行。图继续把一行展开成数据字和标记字。
 
-<details>
-<summary>Tree LL128 设备块长、协议分组和尾轮截断</summary>
+<a name="zoom-tree-ll128"></a>
 
-![Tree LL128 设备块长、协议分组和尾轮截断](proxy-data-diagrams/data-tree-ll128.svg)
+![Tree LL128 · 两通道、8 个装填单位与行内标记](proxy-data-diagrams/data-tree-ll128.svg)
 
-</details>
+跟踪尾轮 bid=1 的 3,804 个有效元素，放大 8 个装填单位、其中的 16 个协议行，以及一行的数据区和标记。
 
 #### CollNet 的两次划分
 
@@ -1759,12 +1765,11 @@ Tree AllReduce 的各 rank 都按本通道的 `offset=gridOffset+bid×chunkSize`
 
 [CollNet 拓扑](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/graph/connect.cc#L683-L771) · [Host 计算多个 head 的块大小](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L1576-L1584) · [GPU 的 head、线程与地址](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_reduce.h#L1080-L1360) · [代理组批](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/coll_net.cc#L1846-L2106) · [接收及回收](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/coll_net.cc#L2241-L2517)
 
-<details>
-<summary>CollNet Simple 按通道与 head 排列的用户块及尾轮</summary>
+<a name="zoom-collnet"></a>
 
-![CollNet Simple 按通道与 head 排列的用户块及尾轮](proxy-data-diagrams/data-collnet-simple.svg)
+![CollNet · 通道、head 和共享池子项](proxy-data-diagrams/data-collnet-simple.svg)
 
-</details>
+尾轮先按 bid 和 headRank 展开四个块。只放大 3,500 个有效元素，对照 GPU 写入的 14,000 B 和插件组批使用的 131,072 B 子项步距。
 
 <details>
 <summary>跨两个节点的同一 head 分片如何经插件归约</summary>
@@ -1796,12 +1801,11 @@ Tree AllReduce 的各 rank 都按本通道的 `offset=gridOffset+bid×chunkSize`
 
 [AllGather](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_gather.h#L101-L258) · [ReduceScatter](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/reduce_scatter.h#L94-L232) · [Broadcast](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/broadcast.h#L81-L213) · [Reduce](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/reduce.h#L90-L269) · [协议常量](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/collectives.h#L229-L284)
 
-<details>
-<summary>四种 Ring 集合通信首轮怎样选输入地址、输出段和协议分片</summary>
+<a name="zoom-other-collectives"></a>
 
-![四种 Ring 集合通信首轮怎样选输入地址、输出段和协议分片](proxy-data-diagrams/ring-other-collectives.svg)
+![四种 Ring 集合操作 · 输入输出段、用户块与分片](proxy-data-diagrams/ring-other-collectives.svg)
 
-</details>
+四个子图分别从选中的用户段或首轮放大。标出输入与输出的起算位置，以及 Simple 原语的片数和连接步宽。
 
 #### 用相同的段内位置区分四种集合通信
 
@@ -1842,6 +1846,8 @@ flowchart TD
     PLAN --> GPU --> COPY
     PLAN --> PROXY
 ```
+
+把通道段展开到最后一片，参见 [第 8.2.4 节逐点放大图](#diagram-p2p-slices)。
 
 1. **入口保存应用原始参数。** `ncclSend(sendbuff, count, datatype, peer, comm, stream)` 与 `ncclRecv` 都把对端放进 `ncclInfo.root`，把本方向的用户地址放进 `ncclInfo.recvbuff`。所以读 `ncclSend` 时，`info->recvbuff` 的值是应用发送地址。此时 `count` 的单位还是应用指定的数据类型的元素个数。接口自身有一层 `ncclGroupStart` / `ncclGroupEnd`，若应用已在外部成组，等最外层 `ncclGroupEnd` 统一调度。
 2. **`ncclSaveP2p` 记录整条消息。** 计算 `nBytes=info->count*ncclTypeSize(info->datatype)`，分方向保存到 `comm->p2pSends[peer]` 或 `p2pRecvs[peer]`。其 `ncclP2Pinfo.buff` 是整条消息的起点，`nbytes` 是整条消息的字节数。待连接通道的位图 `connectSend[peer]` / `connectRecv[peer]` 用 `1<<channelId` 标记尚未建立的 `send[1]` / `recv[1]`。成组预连接调用 `ncclTransportP2pSetup(comm, NULL, 1)`，准备好各方向的 `transportComm`，再计算通道内的拆分。

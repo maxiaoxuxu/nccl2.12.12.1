@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1461" viewBox="0 0 1200 1461" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1881" viewBox="0 0 1200 1881" role="img" aria-labelledby="title desc">
 <title id="title">Ring Simple｜满块与短尾块怎样变成两片</title><desc id="desc">一片的用户范围、协议步、协议槽和有效字节分别计算。对比两条连接从进度零推算的样例。</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#1a4a77"/></marker></defs>
 <g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
@@ -110,5 +110,28 @@
 <text x="41" y="1346" fill="#172d46" font-size="18">sliceSize 候选 = max(ceil(nelem / 32) × 16, stepSize × StepPerSlice / 32)。本例右项恒为 8,192 元素。</text>
 <text x="41" y="1377" fill="#172d46" font-size="18">块内 offset 初始为 0，每消费一片累加实际 sliceSize。发送一片后绝对 step 加 2，槽号由 step % 8 回绕。</text>
 <text x="41" y="1408" fill="#172d46" font-size="18">4 个 step / chunk = 2 片 / chunk × 2 个 step / 片；随后 Proxy 读取每片起始槽的 sizesFifo。</text>
+</g>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" aria-label="展开首轮的一个满块：从用户元素到槽字节">
+<rect x="0" y="1461" width="1200" height="420" rx="0" fill="#edf4fa" stroke="none" stroke-width="1"/>
+<rect x="26" y="1474" width="1148" height="382" rx="12" fill="#fff" stroke="#bbcee2" stroke-width="1"/>
+<text x="51" y="1512" font-size="22" font-weight="700" fill="#132d46" text-anchor="start">展开首轮的一个满块：从用户元素到槽字节</text>
+<path d="M51 1606H600L1149 1698H51Z" stroke="none" stroke-width="2" fill="#e1eef9"/>
+<path d="M51 1606L51 1698 M600 1606L1149 1698" stroke="#2c6595" stroke-width="2" fill="none" stroke-dasharray="7 5"/>
+<rect x="51" y="1538" width="549" height="68" rx="0" fill="#ffe9a9" stroke="#9c5304" stroke-width="2.5"/>
+<text x="325.5" y="1565.6" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">slice 0</text>
+<text x="325.5" y="1588.6" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">262,144 个 float</text>
+<rect x="600" y="1538" width="549" height="68" rx="0" fill="#d8f4e9" stroke="#bbcee2" stroke-width="1"/>
+<text x="874.5" y="1565.6" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">slice 1</text>
+<text x="874.5" y="1588.6" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">262,144 个 float</text>
+<rect x="340" y="1634" width="520" height="30" rx="14" fill="#fff" stroke="#bbcee2" stroke-width="1"/>
+<text x="600" y="1655" font-size="18" font-weight="700" fill="#214968" text-anchor="middle">沿虚线展开橙框，或对照同一片的两端视图</text>
+<rect x="51" y="1698" width="549" height="67" rx="0" fill="#dfedff" stroke="#bbcee2" stroke-width="1"/>
+<text x="325.5" y="1725.1" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">slot 0</text>
+<text x="325.5" y="1748.1" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">524,288 B</text>
+<rect x="600" y="1698" width="549" height="67" rx="0" fill="#d8f4e9" stroke="#bbcee2" stroke-width="1"/>
+<text x="874.5" y="1725.1" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">slot 1</text>
+<text x="874.5" y="1748.1" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">524,288 B</text>
+<text x="51" y="1801" font-size="17" font-weight="400" fill="#435f7a" text-anchor="start">首片是满块 [0, 262,144) 中的 1 MiB。两个子格对应 step 0 和 step 1，两格的物理容量相同。</text>
+<text x="51" y="1831" font-size="17" font-weight="400" fill="#435f7a" text-anchor="start">把槽 0 放回用户区间，可找到前 131,072 个 float。全片字节数只在起始槽 sizesFifo[0] 登记。</text>
 </g>
 </svg>

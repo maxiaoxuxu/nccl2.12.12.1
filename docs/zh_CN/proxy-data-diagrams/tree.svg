@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 662" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 1082" role="img" aria-labelledby="title desc">
 <title id="title">Tree 上下行处理同一个张量地址段</title><desc id="desc">示例以 rank 0 为根，rank 1 和 rank 3 的父节点为 rank 2。</desc>
 <defs><marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#145c9e"/></marker><marker id="t" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#087562"/></marker><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#8b4c09"/></marker><marker id="g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#435a72"/></marker></defs>
 <g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
@@ -33,5 +33,28 @@
 <text x="41" y="547" fill="#172d46" font-size="17">Tree Simple 本例 GPU 读 lastChunkSize=131,072；两通道使 loopSize=262,144 元素。</text>
 <text x="41" y="578" fill="#172d46" font-size="17">每次先用 gridOffset + bid × chunkSize 确定本地块，图中箭头传归约或分发的同一地址段。</text>
 <text x="41" y="609" fill="#172d46" font-size="17">上下行线程组可并行服务不同方向，连接进度按各自的 step 计。</text>
+</g>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" aria-label="放大树上搬运的一个地址段，父子对应同一个块">
+<rect x="0" y="662" width="1040" height="420" rx="0" fill="#edf4fa" stroke="none" stroke-width="1"/>
+<rect x="26" y="675" width="988" height="382" rx="12" fill="#fff" stroke="#bbcee2" stroke-width="1"/>
+<text x="51" y="713" font-size="22" font-weight="700" fill="#132d46" text-anchor="start">放大树上搬运的一个地址段，父子对应同一个块</text>
+<path d="M51 807H520L989 899H51Z" stroke="none" stroke-width="2" fill="#e1eef9"/>
+<path d="M51 807L51 899 M520 807L989 899" stroke="#2c6595" stroke-width="2" fill="none" stroke-dasharray="7 5"/>
+<rect x="51" y="739" width="469" height="68" rx="0" fill="#ffe9a9" stroke="#9c5304" stroke-width="2.5"/>
+<text x="285.5" y="766.6" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">bid 0 · 首轮用户块</text>
+<text x="285.5" y="789.6" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">[0, 131,072) 元素</text>
+<rect x="520" y="739" width="469" height="68" rx="0" fill="#d8f4e9" stroke="#bbcee2" stroke-width="1"/>
+<text x="754.5" y="766.6" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">bid 1 · 首轮用户块</text>
+<text x="754.5" y="789.6" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">[131,072, 262,144) 元素</text>
+<rect x="260" y="835" width="520" height="30" rx="14" fill="#fff" stroke="#bbcee2" stroke-width="1"/>
+<text x="520" y="856" font-size="18" font-weight="700" fill="#214968" text-anchor="middle">沿虚线展开橙框，或对照同一片的两端视图</text>
+<rect x="51" y="899" width="469" height="67" rx="0" fill="#dfedff" stroke="#bbcee2" stroke-width="1"/>
+<text x="285.5" y="926.1" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">子节点向上游送归约贡献</text>
+<text x="285.5" y="949.1" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">[0, 131,072)</text>
+<rect x="520" y="899" width="469" height="67" rx="0" fill="#d8f4e9" stroke="#bbcee2" stroke-width="1"/>
+<text x="754.5" y="926.1" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">结果沿父子边向下发</text>
+<text x="754.5" y="949.1" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">[0, 131,072)</text>
+<text x="51" y="1002" font-size="16" font-weight="400" fill="#435f7a" text-anchor="start">下方两格是同一块在两个阶段的地址范围。原图中的箭头标出该块经过的父子边。</text>
+<text x="51" y="1032" font-size="16" font-weight="400" fill="#435f7a" text-anchor="start">Tree Simple 的这一块对应一片一步。块宽由 GPU 工作项里的 lastChunkSize 给出。</text>
 </g>
 </svg>

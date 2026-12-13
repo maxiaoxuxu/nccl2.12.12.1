@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 970" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 1390" role="img" aria-labelledby="title desc">
 <title id="title">同一份数据怎样从 Host 准备到网络发送</title><desc id="desc">普通非 Group、非 CUDA Graph 调用。蓝色走 GPU，绿色走 Proxy。两支在协议缓冲交接。</desc>
 <defs><marker id="arrow-145c9e" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L9 5 L0 10 z" fill="#145c9e"/></marker><marker id="arrow-087562" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L9 5 L0 10 z" fill="#087562"/></marker><marker id="arrow-8b4c09" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L9 5 L0 10 z" fill="#8b4c09"/></marker><marker id="arrow-435a72" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L9 5 L0 10 z" fill="#435a72"/></marker></defs>
 <g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
@@ -47,5 +47,28 @@
 <text x="41" y="855" fill="#172d46" font-size="17">Host 以 524,288 B 的 stepSize 预算一个块和整轮，再以 nLoops × nstepsPerLoop × chunkSteps 算 48 step。</text>
 <text x="41" y="886" fill="#172d46" font-size="17">GPU 以 131,072 个 float 的 Simple stepSize 得 chunkSize=524,288，并以 loopSize 在用户数组跨轮。</text>
 <text x="41" y="917" fill="#172d46" font-size="17">Proxy 消费的是起始槽、实际登记的片字节数和连接进度。用户数组 offset 在 GPU 算法内确定。</text>
+</g>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" aria-label="GPU 数据支与 Proxy 任务支在同一个协议片汇合">
+<rect x="0" y="970" width="1040" height="420" rx="0" fill="#edf4fa" stroke="none" stroke-width="1"/>
+<rect x="26" y="983" width="988" height="382" rx="12" fill="#fff" stroke="#bbcee2" stroke-width="1"/>
+<text x="51" y="1021" font-size="22" font-weight="700" fill="#132d46" text-anchor="start">GPU 数据支与 Proxy 任务支在同一个协议片汇合</text>
+<path d="M51 1115H520L989 1207H51Z" stroke="none" stroke-width="2" fill="#e1eef9"/>
+<path d="M51 1115L51 1207 M520 1115L989 1207" stroke="#2c6595" stroke-width="2" fill="none" stroke-dasharray="7 5"/>
+<rect x="51" y="1047" width="469" height="68" rx="0" fill="#ffe9a9" stroke="#9c5304" stroke-width="2.5"/>
+<text x="285.5" y="1074.6" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">slice 0</text>
+<text x="285.5" y="1097.6" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">428 个 float · 1,712 B</text>
+<rect x="520" y="1047" width="469" height="68" rx="0" fill="#d8f4e9" stroke="#bbcee2" stroke-width="1"/>
+<text x="754.5" y="1074.6" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">slice 1</text>
+<text x="754.5" y="1097.6" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">空片 · 0 B</text>
+<rect x="260" y="1143" width="520" height="30" rx="14" fill="#fff" stroke="#bbcee2" stroke-width="1"/>
+<text x="520" y="1164" font-size="18" font-weight="700" fill="#214968" text-anchor="middle">沿虚线展开橙框，或对照同一片的两端视图</text>
+<rect x="51" y="1207" width="469" height="67" rx="0" fill="#dfedff" stroke="#bbcee2" stroke-width="1"/>
+<text x="285.5" y="1234.1" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">slot 0 · 起始 step 24</text>
+<text x="285.5" y="1257.1" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">槽首有效 1,712 B</text>
+<rect x="520" y="1207" width="469" height="67" rx="0" fill="#d8f4e9" stroke="#bbcee2" stroke-width="1"/>
+<text x="754.5" y="1234.1" font-size="17" font-weight="700" fill="#132d46" text-anchor="middle">slot 1 · 下一步容量</text>
+<text x="754.5" y="1257.1" font-size="17" font-weight="400" fill="#132d46" text-anchor="middle">本片无数据</text>
+<text x="51" y="1310" font-size="16" font-weight="400" fill="#435f7a" text-anchor="start">GPU 算用户区间 [4,197,376, 4,197,804)，把 428 个 float 放入 slot 0 开头。</text>
+<text x="51" y="1340" font-size="16" font-weight="400" fill="#435f7a" text-anchor="start">Proxy 读该槽的 sizesFifo[0] 和就绪状态。用户区间、槽地址和网络字节数在此处对上。</text>
 </g>
 </svg>
