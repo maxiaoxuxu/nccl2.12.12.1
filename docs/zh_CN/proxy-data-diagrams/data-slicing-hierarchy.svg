@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1767" viewBox="0 0 1200 1767" role="img" aria-labelledby="title desc">
 <title id="title">Ring Simple 的逐层放大数据图</title>
-<desc id="desc">从全量用户输入框出首轮，展开成八个等宽块，选中一个块放大成两片四步，再放大看到一个物理槽里的数据元素。最后对照尾轮有效长度和各槽位置，并关联 Proxy 单条连接的步数预算和缓冲槽。</desc>
+<desc id="desc">从全量用户输入框出首轮，展开成八个等宽块，再放大一个块的两片四步。总预算、每轮块级动作、每块的步数和每片的步数都标在对应位置。最后对照尾轮有效长度和各槽位置，并关联 Proxy 单条连接的步数预算和缓冲槽。</desc>
 <g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
 <rect x="0" y="0" width="1200" height="1600" rx="0" fill="#f0f5fa" stroke="none" stroke-width="1"/>
 <text x="50" y="59" font-size="40" font-weight="700" text-anchor="start" fill="#132943">把同一块数据逐层放大</text>
@@ -9,14 +9,15 @@
 <path d="M 80 228 L 992 228 L 1120 349 L 80 349 Z" fill="#e0edf9" stroke="none" stroke-width="2"/>
 <path d="M 80 228 L 80 349 M 992 228 L 1120 349" fill="none" stroke="#265d91" stroke-width="2" stroke-dasharray="7 5"/>
 <text x="80" y="151" font-size="22" font-weight="700" text-anchor="start" fill="#132943">1  整段用户输入 · 4,197,804 个 float</text>
+<text x="1120" y="151" font-size="17" font-weight="700" text-anchor="end" fill="#214968">整条示例连接 · nsteps = 2 × 6 × 4 = 48</text>
 <rect x="80" y="169" width="912" height="59" rx="4" fill="#dcecff" stroke="#265d91" stroke-width="2.5"/>
 <rect x="992" y="169" width="128" height="59" rx="4" fill="#e6edf4" stroke="#bdcfe2" stroke-width="1"/>
 <text x="536" y="194" font-size="23" font-weight="700" text-anchor="middle" fill="#132943">首轮 loopSize = 4,194,304 个元素</text>
-<text x="536" y="217" font-size="17" font-weight="400" text-anchor="middle" fill="#132943">gridOffset = 0</text>
+<text x="536" y="217" font-size="17" font-weight="400" text-anchor="middle" fill="#132943">gridOffset = 0 · 每轮该发送方向有 nstepsPerLoop = 6 次块级动作</text>
 <text x="1056" y="194" font-size="20" font-weight="700" text-anchor="middle" fill="#132943">尾轮</text>
 <text x="1056" y="216" font-size="16" font-weight="400" text-anchor="middle" fill="#132943">3,500 元素</text>
 <text x="80" y="252" font-size="17" font-weight="700" text-anchor="start" fill="#132943">输入起点 0</text>
-<text x="1120" y="252" font-size="16" font-weight="400" text-anchor="end" fill="#405d76">尾轮从 4,194,304 开始，宽度放大</text>
+<text x="1120" y="252" font-size="16" font-weight="400" text-anchor="end" fill="#405d76">nLoops = 2 · 尾轮从 4,194,304 开始，宽度放大</text>
 <rect x="450" y="270" width="300" height="31" rx="14" fill="#ffffff" stroke="#bdcfe2" stroke-width="1"/>
 <text x="600" y="292" font-size="19" font-weight="700" text-anchor="middle" fill="#204562">把蓝框中的首轮展开</text>
 <path d="M 860 427 L 990 427 L 1120 557 L 80 557 Z" fill="#e0edf9" stroke="none" stroke-width="2"/>
@@ -54,7 +55,7 @@
 <text x="600" y="519" font-size="19" font-weight="700" text-anchor="middle" fill="#204562">把橙框中的一个 chunk 展开</text>
 <path d="M 80 701 L 340 701 L 1120 835 L 80 835 Z" fill="#e0edf9" stroke="none" stroke-width="2"/>
 <path d="M 80 701 L 80 835 M 340 701 L 1120 835" fill="none" stroke="#265d91" stroke-width="2" stroke-dasharray="7 5"/>
-<text x="600" y="550" font-size="20" font-weight="700" text-anchor="middle" fill="#132943">一个满 chunk = 两片 slice = 四步 step</text>
+<text x="600" y="550" font-size="20" font-weight="700" text-anchor="middle" fill="#132943">一个满块占 chunkSteps = 4 步 · 切两片，每片 sliceSteps = 2 步</text>
 <rect x="80" y="557" width="520" height="65" rx="0" fill="#d7f3eb" stroke="#265d91" stroke-width="1.5"/>
 <text x="340" y="582" font-size="21" font-weight="700" text-anchor="middle" fill="#132943">slice 0  ·  262,144 个元素 = 1 MiB</text>
 <text x="340" y="607" font-size="17" font-weight="400" text-anchor="middle" fill="#132943">块内 [0, 262,144)</text>
@@ -105,7 +106,7 @@
 <text x="463" y="1262" font-size="17" font-weight="400" text-anchor="middle" fill="#132943">本片未写数据</text>
 <rect x="600" y="1211" width="260" height="65" rx="3" fill="#e6edf4" stroke="#bdcfe2" stroke-width="1"/>
 <text x="730" y="1237" font-size="17" font-weight="700" text-anchor="middle" fill="#132943">slot 2 · 起始 step 26</text>
-<text x="730" y="1262" font-size="17" font-weight="400" text-anchor="middle" fill="#132943">片 2 登记 0 B</text>
+<text x="730" y="1262" font-size="17" font-weight="400" text-anchor="middle" fill="#132943">slice 1 登记 0 B</text>
 <rect x="867" y="1211" width="260" height="65" rx="3" fill="#e6edf4" stroke="#bdcfe2" stroke-width="1"/>
 <text x="997" y="1237" font-size="17" font-weight="700" text-anchor="middle" fill="#132943">slot 3 · 同一片的容量</text>
 <text x="997" y="1262" font-size="17" font-weight="400" text-anchor="middle" fill="#132943">本片未写数据</text>

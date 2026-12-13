@@ -15,10 +15,10 @@
 **正文顺读**
 
 - [第 1 节 · 认清数据、通道和两张任务单](#1-先认清数据通道和两张任务单)
-- [第 5 节 · 用 Ring Simple 算例看数据怎样逐层切开](#5-手算一遍-ring-allreduce-和-simple-协议)
+- [第 5 节 · 固定 Ring + Simple，手算一条连接从用户数组到协议槽](#5-手算一遍-ring-allreduce-和-simple-协议)
 - [第 6 节 · 跟踪同一片数据在 Host、GPU 和 Proxy 之间交接](#6-沿函数追-host-提交gpu-切分和网络传输)
 - [第 6.1.1 节 · 先认 Proxy 的池，再看编号、子任务和数据坐标](#proxy-operation-hierarchy)
-- [第 7 节 · 把 Simple、LL、LL128 放到一起对照，再看 Tree 和 CollNet](#7-切换算法或协议后如何计算)
+- [第 7 节 · 固定输入换协议或算法，对照切分、装填和实际发送长度](#7-切换算法或协议后如何计算)
 - [第 8 节 · 看其他集合操作和逐点 Send/Recv](#8-其他集合通信与逐点发送接收)
 - [第 10 节 · 用端到端总图串回建连、收发和 GPU 写回](#chapter14-end-to-end)
 
@@ -150,6 +150,8 @@ flowchart TD
 
 [返回阅读目录](#chapter14-reading-directory)
 
+第 5 节只选 **Ring AllReduce + Simple** 这一组配置，回答「这一条发送连接，怎么从用户地址一步步定位到协议槽」。跟着 rank 3 → rank 0 先手算满块，再手算尾块和空片。想在相同输入下比较协议或算法，跳到 [第 7 节的对照图](#diagram-protocol-slicing-comparison)。
+
 应用已在每个 rank 的 GPU 上准备本地输入 `sendbuff` 和同样大小的输出 `recvbuff`。四个 rank 各提交 `ncclAllReduce(sendbuff, recvbuff, 4197804, ncclFloat32, ncclSum, comm, stream)`。各卡输入值可以不同，算例追的是其中一段的地址和有效长度。
 
 算例的环顺序是 rank 0 → 1 → 2 → 3 → 0，假定 Host 选择 Ring + Simple、两个通道和 288 个线程，Simple 缓冲为 4 MiB。每条示例连接都取普通 NET 专用缓冲，初始进度为 0。
@@ -172,6 +174,8 @@ flowchart TD
 按图中虚线依次放大同一段数据。先从整个 `sendbuff` 框出首轮，再展开为 8 个等宽 `chunk`。选中 rank 3 在 `bid=1` 上首发的 `chunk=2`，展开为两片、四步，最后放大第一个物理槽，看 `stepSize` 对应的 524,288 字节如何按 `float` 连续存放。主图选满轮，底图用同一发送连接的尾轮展示实际数据量缩短后槽容量和步宽怎样保留。
 
 ![Ring Simple 数据逐层放大图，从整段输入框出首轮，展开为八个块，选择一个块展开两片四步，再展开单槽内的数据元素](proxy-data-diagrams/data-slicing-hierarchy.svg)
+
+图上按范围找这四个量。右上角的 `nsteps=48` 是一条发送连接的总步数。首轮蓝框里的 `nstepsPerLoop=6` 数该方向一轮推进几次块。橙框放大后，`chunkSteps=4` 标在一个块上，`sliceSteps=2` 标出每片的步宽。继续看 [连接步数放大图](#diagram-connection-step-zoom)，可从 48 步拆到两轮，再拆到每轮六次块级动作、每块四步、每片两步。
 
 图中首轮的八个块等宽，所选满块的两片也等宽。第一行尾轮、槽内元素小格采用示意宽度。满块的每片数据跨两个槽，GPU 只在片起始槽登记一次长度供 Proxy 读取。
 
@@ -744,7 +748,7 @@ sequenceDiagram
 
 [返回阅读目录](#chapter14-reading-directory)
 
-这里把三种协议按同一条路径比较。先固定 Ring AllReduce 的输入和拓扑，比较每种协议**怎么得到块地址、连接步数和请求长度**。再固定同一块的有效元素数，对比槽里面**实际摆了哪些字节**。第 7.2 节只改变算法，用前面的协议规则解释 Tree 和 CollNet 另外改变了哪些坐标。
+用 [第 5 节的 Ring Simple 手算](#5-手算一遍-ring-allreduce-和-simple-协议) 当作基准。第 7 节回答「用同一份输入，**换协议或算法后，哪些值会改变**」。第 7.1 节固定 Ring、输入和拓扑，先对比三种协议算出不同的轮、尾块和发送字节，再固定 428 个 `float`，看同一块在槽内怎样装填。第 7.2 节沿用相同输入规模，对照 Ring、Tree 和 CollNet 的合法组合，看算法如何改变轮内排块、方向连接与步数预算。
 
 <a name="71-先看协议容量和就绪条件"></a>
 
@@ -769,6 +773,8 @@ sequenceDiagram
 #### 7.1.1 同一输入怎样切出不同的实际尾块
 
 ![同一 Ring AllReduce 输入对照 Simple LL LL128 的缓冲、轮、通道与块、尾轮地址、片、步、槽、就绪与实际协议字节](proxy-data-diagrams/protocol-slicing-comparison.svg)
+
+图中第 1 排在三个协议列内标 `chunkSteps` 和 `sliceSteps`，第 2 排标 `nstepsPerLoop`、`nLoops` 与 `nsteps`。Ring 的算法顺序相同，因此三列每轮都取 6 次块级动作。每次动作的步宽分别为 4、1、1，三列总连接步数为 48、390、24。往下还能对上各自的尾轮起点和物理槽。
 
 三列都从 **4,197,804 个 `float`、4 个 rank、2 个通道**开始。先看同一 `bid=1,chunk=2`。Simple 根据 `bid*nranks+chunk` 选格号 6，LL 和 LL128 根据 `chunk*nChannels+bid` 选格号 5。再看各列的真实尾轮，要跟到最后一个有效块，它们选择的 `chunk` 可以不同。下表的 `gridOffset`、`offset`、`realChunkSize`、`nelem` 都按 **`float` 元素**计。
 

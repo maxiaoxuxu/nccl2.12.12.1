@@ -38,7 +38,7 @@
 <rect x="65" y="748" width="1070" height="63" rx="4" fill="#e8edf4" stroke="#bbcee2" stroke-width="1"/>
 <rect x="65" y="748" width="28.57208251953125" height="63" rx="4" fill="#ffe9a9" stroke="#9c5304" stroke-width="2"/>
 <text x="845" y="786" font-size="19" font-weight="700" fill="#132d46" text-anchor="middle">协议槽容量 524,288 B</text>
-<text x="65" y="847" font-size="18" font-weight="400" fill="#132d46" text-anchor="start">橙色 14,000 B。整个块用 1 片、推进 1 step。橙色是实际写入的字节。</text>
+<text x="500" y="847" font-size="18" font-weight="400" fill="#132d46" text-anchor="start">实际写入 14,000 B · 1 片 · chunkSteps=1，sliceSteps=1</text>
 <path d="M65 811H93.57208251953125L1135 949H65Z" stroke="none" stroke-width="2" fill="#e1eef9"/>
 <path d="M65 811L65 949 M93.57208251953125 811L1135 949" stroke="#2c6595" stroke-width="2" fill="none" stroke-dasharray="7 5"/>
 <rect x="390" y="893" width="420" height="30" rx="14" fill="#fff" stroke="#bbcee2" stroke-width="1"/>
