@@ -34,7 +34,7 @@
 
 按场景查图。正文中的每张图也留在对应的算例里。
 
-- [5.0 一张图 · 从输入推到两轮、48 步和首尾块的协议槽](#diagram-slicing-hierarchy)
+- [5.0 逐层放大图 · 用户数组、轮、块、片、槽和元素](#diagram-slicing-hierarchy)
 - [7.1.1 三种协议固定整份输入 · 容量、轮、块、片、步和有效载荷](#diagram-protocol-slicing-comparison)
 - [7.1.2 三种协议固定 428 个 float · 布局、标记和实际发送长度](#chapter14-gpu-protocol-packing)
 - [7.1.3 Simple · 一块两片、四步和物理槽](#diagram-ring-tail-address)
@@ -152,11 +152,13 @@ flowchart TD
 
 <a name="diagram-slicing-hierarchy"></a>
 
-### 5.0 一张图顺着算 · 从输入到 GPU 协议槽和 Proxy 请求
+### 5.0 连续推导与逐层放大 · 从输入到协议槽和 Proxy 请求
 
-![Ring Simple 同一连接的连续推导，含 API 输入、两轮八块、每轮三次归约发送和三次分发发送、48 步、首尾块两片四步及物理槽](proxy-data-diagrams/data-slicing-hierarchy.svg)
+![Ring Simple 层级放大图，沿虚线从用户数组放大一轮、同一块的首轮和尾轮、每块两片、每片两个槽及槽内 float，同时标出 48 步的来源](proxy-data-diagrams/data-slicing-hierarchy.svg)
 
-读图顺序是**输入和容量 → 轮和块 → 一轮的环动作 → 连接总预算 → 满块和尾块 → 协议槽和网络请求**。`48` 在图的第 4 层才出现，它是前面算出的 `nLoops=2`、`nstepsPerLoop=6` 和 `chunkSteps=4` 的乘积。`sliceSteps=2` 出现在下一层，用来把每次块级动作展开成两片。图中的尾轮和槽内有效区宽度作示意。
+读图顺序是**输入和容量 → 轮和块 → 一轮的环动作 → 连接总预算 → 满块和尾块 → 协议槽和网络请求**。`48` 在图的第 4 层才出现，它是前面算出的 `nLoops=2`、`nstepsPerLoop=6` 和 `chunkSteps=4` 的乘积。`sliceSteps=2` 出现在下一层，用来把每次块级动作展开成两片。
+
+**图里的放大关系看两条虚线边。** 先从整个用户数组框出一轮，展开成八格。再分别在首轮和尾轮框出第七格 `bid=1, chunk=2`，把同一个位置放大为整块。整块按连接步宽切两片，每片再展开为两个 512 KiB 槽。最后从尾轮圈出的槽 0 继续放大，只展开槽首实际写入的 1,712 B，看到 428 个 `float` 怎么排。尾轮在总数组里的宽度及槽首有效区宽度作示意；两片等宽表示各推进两步。
 
 <a name="51-先从物理缓冲换算到用户数组"></a>
 

@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="2120" viewBox="0 0 1200 2120" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="2560" viewBox="0 0 1200 2560" role="img" aria-labelledby="title desc">
 <title id="title">同一次 Ring AllReduce 从用户输入推到协议槽</title>
-<desc id="desc">固定 rank 3 到 rank 0 的发送连接，从 API 参数推导缓冲槽、用户数组的轮和块、每轮的六次发送和总预算，再对照同一块的首轮和尾轮、两片、四步及网络请求。</desc>
+<desc id="desc">固定 rank 3 到 rank 0 的发送连接，从 API 输入推导轮和连接步数，并沿放大框展开首尾轮的同一个块、两片、四个协议槽及槽首的实际字节和 float。</desc>
 <defs><marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path fill="#527087" d="M0 0L10 4L0 8Z"/></marker></defs>
-<rect width="1200" height="2120" fill="#eff5fa"/><g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
+<rect width="1200" height="2560" fill="#eff5fa"/><g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
 <text x="36" y="50" font-size="34" font-weight="700" text-anchor="start" fill="#19344c">从一次 AllReduce 输入走到同一条发送连接的协议槽</text>
 <text x="36" y="82" font-size="18" font-weight="400" text-anchor="start" fill="#19344c">NCCL 2.12.12 · Ring + Simple · 固定 bid=1 上的 rank 3 → rank 0 · 图中区间左闭右开</text>
 <rect x="36" y="104" width="32" height="30" rx="7" fill="#ffffff" stroke="#bfcedd"/>
@@ -31,8 +31,10 @@
 <rect x="923" y="389" width="241" height="58" rx="0" fill="#fff0d8" stroke="#deb478"/>
 <text x="1043.5" y="414" font-size="16" font-weight="700" text-anchor="middle" fill="#19344c">第 2 轮 · 尾轮（示意放大）</text>
 <text x="1043.5" y="437" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">从 4,194,304 起，余 3,500 元素</text>
-<text x="36" y="477" font-size="18" font-weight="400" text-anchor="start" fill="#19344c">nchunksPerLoop=nRanks=4，每通道各放 4 块。Host 用 ceil(16,791,216 ÷ 16,777,216) 得 nLoops=2。</text>
-<text x="36" y="511" font-size="18" font-weight="700" text-anchor="start" fill="#19344c">放大首轮的八个位置 · Simple 按 bid×nRanks+chunk 排序</text>
+<path d="M36 447H923L1164 528H36Z" fill="#e8f3ff" fill-opacity=".67"/>
+<path d="M36 447V528 M923 447L1164 528" fill="none" stroke="#17466b" stroke-width="1.7" stroke-dasharray="6 5"/>
+<text x="55" y="477" font-size="18" font-weight="400" text-anchor="start" fill="#19344c">nchunksPerLoop=nRanks=4，每通道各放 4 块。Host 用 ceil(16,791,216 ÷ 16,777,216) 得 nLoops=2。</text>
+<text x="55" y="511" font-size="18" font-weight="700" text-anchor="start" fill="#19344c">放大首轮的八个位置 · Simple 按 bid×nRanks+chunk 排序</text>
 <rect x="36" y="528" width="141" height="60" rx="0" fill="#e8f3ff" stroke="#a7c7e4"/>
 <text x="106.5" y="553" font-size="16" font-weight="700" text-anchor="middle" fill="#19344c">bid 0 · chunk 0</text>
 <text x="106.5" y="576" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">0</text>
@@ -128,74 +130,154 @@
 <text x="629" y="1366" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">对齐单位 (288−32)×8/4=512；块距=512</text>
 <text x="629" y="1389" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">offset=4,194,304+6×512=4,197,376</text>
 <text x="629" y="1412" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">nelem=428；候选 8,192 元素，按余量裁尾</text>
-<rect x="36" y="1448" width="275" height="65" rx="0" fill="#e8f3ff" stroke="#a7c7e4"/>
-<text x="173.5" y="1473" font-size="17" font-weight="700" text-anchor="middle" fill="#19344c">slice 0 · 262,144 元素</text>
-<text x="173.5" y="1496" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">sizesFifo[0]=1,048,576 B</text>
-<rect x="311" y="1448" width="275" height="65" rx="0" fill="#e8f3ff" stroke="#a7c7e4"/>
-<text x="448.5" y="1473" font-size="17" font-weight="700" text-anchor="middle" fill="#19344c">slice 1 · 262,144 元素</text>
-<text x="448.5" y="1496" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">sizesFifo[2]=1,048,576 B</text>
-<rect x="36" y="1524" width="137.5" height="61" rx="0" fill="#e8f3ff" stroke="#a7c7e4"/>
-<text x="104.75" y="1549" font-size="16" font-weight="700" text-anchor="middle" fill="#19344c">slot 0</text>
-<text x="104.75" y="1572" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">step 0 起</text>
-<rect x="173.5" y="1524" width="137.5" height="61" rx="0" fill="#e8f3ff" stroke="#a7c7e4"/>
-<text x="242.25" y="1549" font-size="16" font-weight="700" text-anchor="middle" fill="#19344c">slot 1</text>
-<text x="242.25" y="1572" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">step 1 起</text>
-<rect x="311" y="1524" width="137.5" height="61" rx="0" fill="#e8f3ff" stroke="#a7c7e4"/>
-<text x="379.75" y="1549" font-size="16" font-weight="700" text-anchor="middle" fill="#19344c">slot 2</text>
-<text x="379.75" y="1572" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">step 2 起</text>
-<rect x="448.5" y="1524" width="137.5" height="61" rx="0" fill="#e8f3ff" stroke="#a7c7e4"/>
-<text x="517.25" y="1549" font-size="16" font-weight="700" text-anchor="middle" fill="#19344c">slot 3</text>
-<text x="517.25" y="1572" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">step 3 起</text>
-<rect x="614" y="1448" width="275" height="65" rx="0" fill="#fff0d8" stroke="#deb478"/>
-<text x="751.5" y="1473" font-size="17" font-weight="700" text-anchor="middle" fill="#19344c">slice 0 · 428 元素</text>
-<text x="751.5" y="1496" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">sizesFifo[0]=1,712 B</text>
-<rect x="889" y="1448" width="275" height="65" rx="0" fill="#fff0d8" stroke="#deb478"/>
-<text x="1026.5" y="1473" font-size="17" font-weight="700" text-anchor="middle" fill="#19344c">slice 1 · 0 元素</text>
-<text x="1026.5" y="1496" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">sizesFifo[2]=0 B</text>
-<rect x="614" y="1524" width="137.5" height="61" rx="0" fill="#fff0d8" stroke="#deb478"/>
-<text x="682.75" y="1549" font-size="16" font-weight="700" text-anchor="middle" fill="#19344c">slot 0</text>
-<text x="682.75" y="1572" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">step 24 起</text>
-<rect x="751.5" y="1524" width="137.5" height="61" rx="0" fill="#eaf0f6" stroke="#c6d3df"/>
-<text x="820.25" y="1549" font-size="16" font-weight="700" text-anchor="middle" fill="#19344c">slot 1</text>
-<text x="820.25" y="1572" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">step 25 起</text>
-<rect x="889" y="1524" width="137.5" height="61" rx="0" fill="#eaf0f6" stroke="#c6d3df"/>
-<text x="957.75" y="1549" font-size="16" font-weight="700" text-anchor="middle" fill="#19344c">slot 2</text>
-<text x="957.75" y="1572" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">step 26 起</text>
-<rect x="1026.5" y="1524" width="137.5" height="61" rx="0" fill="#eaf0f6" stroke="#c6d3df"/>
-<text x="1095.25" y="1549" font-size="16" font-weight="700" text-anchor="middle" fill="#19344c">slot 3</text>
-<text x="1095.25" y="1572" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">step 27 起</text>
-<text x="36" y="1617" font-size="18" font-weight="400" text-anchor="start" fill="#19344c">首轮发布 tail：2、4。</text>
-<text x="614" y="1617" font-size="18" font-weight="400" text-anchor="start" fill="#19344c">尾轮发布 tail：26、28，空片也推进。</text>
-<text x="36" y="1646" font-size="18" font-weight="400" text-anchor="start" fill="#19344c">每片跨两个槽的容量。控制信息仅在片首槽写一次。slot = 绝对 step % 8；每槽容量 512 KiB。</text>
-<path d="M600 1659v14" fill="none" stroke="#527087" stroke-width="2" marker-end="url(#arrow)"/>
-<rect x="36" y="1677" width="32" height="30" rx="7" fill="#ffffff" stroke="#bfcedd"/>
-<text x="52" y="1698" font-size="17" font-weight="700" text-anchor="middle" fill="#19344c">6</text>
-<text x="83" y="1698" font-size="22" font-weight="700" text-anchor="start" fill="#19344c">放大尾片的第一个物理槽 · 用同一位置把 GPU 和 Proxy 接起来</text>
-<rect x="36" y="1719" width="1128" height="52" rx="0" fill="#eaf0f6" stroke="#c6d3df"/>
-<rect x="36" y="1719" width="27" height="52" rx="0" fill="#fff0d8" stroke="#deb478"/>
-<text x="82" y="1752" font-size="18" font-weight="400" text-anchor="start" fill="#19344c">槽 0 首部写 1,712 B，橙标宽度作示意。剩余空间仍属该槽的预留容量。</text>
-<rect x="36" y="1785" width="282" height="58" rx="0" fill="#e7f6ee" stroke="#a6ccba"/>
-<text x="177" y="1810" font-size="17" font-weight="700" text-anchor="middle" fill="#19344c">第 0 个 float</text>
-<text x="177" y="1833" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">字节 [0,4)</text>
-<rect x="318" y="1785" width="282" height="58" rx="0" fill="#e7f6ee" stroke="#a6ccba"/>
-<text x="459" y="1810" font-size="17" font-weight="700" text-anchor="middle" fill="#19344c">第 1 个 float</text>
-<text x="459" y="1833" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">字节 [4,8)</text>
-<rect x="600" y="1785" width="282" height="58" rx="0" fill="#eaf0f6" stroke="#c6d3df"/>
-<text x="741" y="1810" font-size="17" font-weight="700" text-anchor="middle" fill="#19344c">连续的中间元素</text>
-<text x="741" y="1833" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">…</text>
-<rect x="882" y="1785" width="282" height="58" rx="0" fill="#e7f6ee" stroke="#a6ccba"/>
-<text x="1023" y="1810" font-size="17" font-weight="700" text-anchor="middle" fill="#19344c">第 427 个 float</text>
-<text x="1023" y="1833" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">字节 [1708,1712)</text>
-<text x="36" y="1876" font-size="18" font-weight="400" text-anchor="start" fill="#19344c">GPU 用户读 sendbuff[4,197,376] 起的 428 个元素。协议写入地址是专用缓冲基址 + 0×512 KiB。</text>
-<rect x="36" y="1901" width="550" height="137" rx="9" fill="#e8f3ff" stroke="#a7c7e4"/>
-<text x="51" y="1929" font-size="19" font-weight="700" text-anchor="start" fill="#17466b">GPU · 登记片长，搬运，再发布 tail</text>
-<text x="51" y="1956" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">本片起始 step=24，所以写 sizesFifo[0]=1712。</text>
-<text x="51" y="1979" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">搬运和必要的同步完成后发布 tail=26。</text>
-<text x="51" y="2002" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">下一片空，也发布 tail=28。</text>
-<rect x="614" y="1901" width="550" height="137" rx="9" fill="#eeeafb" stroke="#c8bce9"/>
-<text x="629" y="1929" font-size="19" font-weight="700" text-anchor="start" fill="#51417a">Proxy · 读同一个协议槽</text>
-<text x="629" y="1956" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">base=0、transmitted=24，计算 slot=0。</text>
-<text x="629" y="1979" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">sizesFifo[0] 有效且 tail&gt;24 后提交 1,712 B。</text>
-<text x="629" y="2002" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">sub 的总预算仍是 48 步，跨越两轮和 24 片。</text>
-<path d="M587 1966h25" fill="none" stroke="#527087" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="36" y="1464" font-size="18" font-weight="700" text-anchor="start" fill="#19344c">首轮 8 格 · 框出位置号 6</text>
+<path d="M448.5 1525H517.25L586 1604H36Z" fill="#e8f3ff" fill-opacity=".56"/>
+<path d="M448.5 1525L36 1604 M517.25 1525L586 1604" fill="none" stroke="#17466b" stroke-width="1.7" stroke-dasharray="6 5"/>
+<rect x="36" y="1481" width="68.75" height="44" rx="0" fill="#e8f3ff" stroke="#a7c7e4"/>
+<text x="70.375" y="1509" font-size="16" font-weight="400" text-anchor="middle" fill="#19344c">0</text>
+<rect x="104.75" y="1481" width="68.75" height="44" rx="0" fill="#e8f3ff" stroke="#a7c7e4"/>
+<text x="139.125" y="1509" font-size="16" font-weight="400" text-anchor="middle" fill="#19344c">1</text>
+<rect x="173.5" y="1481" width="68.75" height="44" rx="0" fill="#e8f3ff" stroke="#a7c7e4"/>
+<text x="207.875" y="1509" font-size="16" font-weight="400" text-anchor="middle" fill="#19344c">2</text>
+<rect x="242.25" y="1481" width="68.75" height="44" rx="0" fill="#e8f3ff" stroke="#a7c7e4"/>
+<text x="276.625" y="1509" font-size="16" font-weight="400" text-anchor="middle" fill="#19344c">3</text>
+<rect x="311" y="1481" width="68.75" height="44" rx="0" fill="#e8f3ff" stroke="#a7c7e4"/>
+<text x="345.375" y="1509" font-size="16" font-weight="400" text-anchor="middle" fill="#19344c">4</text>
+<rect x="379.75" y="1481" width="68.75" height="44" rx="0" fill="#e8f3ff" stroke="#a7c7e4"/>
+<text x="414.125" y="1509" font-size="16" font-weight="400" text-anchor="middle" fill="#19344c">5</text>
+<rect x="448.5" y="1481" width="68.75" height="44" rx="0" fill="#fff0d8" stroke="#cc9954"/>
+<text x="482.875" y="1509" font-size="16" font-weight="700" text-anchor="middle" fill="#19344c">6</text>
+<rect x="517.25" y="1481" width="68.75" height="44" rx="0" fill="#e8f3ff" stroke="#a7c7e4"/>
+<text x="551.625" y="1509" font-size="16" font-weight="400" text-anchor="middle" fill="#19344c">7</text>
+<rect x="133" y="1549" width="356" height="31" rx="13" fill="#ffffff" stroke="#bfcedd"/>
+<text x="311" y="1571" font-size="16" font-weight="700" text-anchor="middle" fill="#19344c">放大第七格 · bid=1，chunk=2</text>
+<rect x="36" y="1604" width="550" height="63" rx="0" fill="#e8f3ff" stroke="#a7c7e4"/>
+<text x="311" y="1629" font-size="17" font-weight="700" text-anchor="middle" fill="#19344c">满块：524,288 个有效 float</text>
+<text x="311" y="1652" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">用户元素区间 [3,145,728, 3,670,016)</text>
+<path d="M36 1667H586L586 1733H36Z" fill="#e8f3ff" fill-opacity=".56"/>
+<path d="M36 1667L36 1733 M586 1667L586 1733" fill="none" stroke="#17466b" stroke-width="1.7" stroke-dasharray="6 5"/>
+<rect x="124" y="1686" width="374" height="31" rx="13" fill="#ffffff" stroke="#bfcedd"/>
+<text x="311" y="1708" font-size="16" font-weight="700" text-anchor="middle" fill="#19344c">chunkSteps=4 · 2 片 × 2 步</text>
+<path d="M36 1798H311L311 1853H36Z" fill="#e8f3ff" fill-opacity=".56"/>
+<path d="M36 1798L36 1853 M311 1798L311 1853" fill="none" stroke="#17466b" stroke-width="1.7" stroke-dasharray="6 5"/>
+<rect x="36" y="1733" width="275" height="65" rx="0" fill="#e8f3ff" stroke="#a7c7e4"/>
+<text x="173.5" y="1758" font-size="17" font-weight="700" text-anchor="middle" fill="#19344c">slice 0 · 262,144 元素</text>
+<text x="173.5" y="1781" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">sizesFifo[0]=1,048,576 B</text>
+<path d="M311 1798H586L586 1853H311Z" fill="#e8f3ff" fill-opacity=".56"/>
+<path d="M311 1798L311 1853 M586 1798L586 1853" fill="none" stroke="#17466b" stroke-width="1.7" stroke-dasharray="6 5"/>
+<rect x="311" y="1733" width="275" height="65" rx="0" fill="#e8f3ff" stroke="#a7c7e4"/>
+<text x="448.5" y="1758" font-size="17" font-weight="700" text-anchor="middle" fill="#19344c">slice 1 · 262,144 元素</text>
+<text x="448.5" y="1781" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">sizesFifo[2]=1,048,576 B</text>
+<rect x="125" y="1810" width="372" height="31" rx="13" fill="#ffffff" stroke="#bfcedd"/>
+<text x="311" y="1832" font-size="16" font-weight="700" text-anchor="middle" fill="#19344c">每片展开成两个物理槽 · sliceSteps=2</text>
+<rect x="36" y="1853" width="137.5" height="61" rx="0" fill="#e8f3ff" stroke="#a7c7e4"/>
+<text x="104.75" y="1878" font-size="17" font-weight="700" text-anchor="middle" fill="#19344c">slot 0</text>
+<text x="104.75" y="1901" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">step 0 起</text>
+<rect x="173.5" y="1853" width="137.5" height="61" rx="0" fill="#e8f3ff" stroke="#a7c7e4"/>
+<text x="242.25" y="1878" font-size="17" font-weight="700" text-anchor="middle" fill="#19344c">slot 1</text>
+<text x="242.25" y="1901" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">step 1 起</text>
+<rect x="311" y="1853" width="137.5" height="61" rx="0" fill="#e8f3ff" stroke="#a7c7e4"/>
+<text x="379.75" y="1878" font-size="17" font-weight="700" text-anchor="middle" fill="#19344c">slot 2</text>
+<text x="379.75" y="1901" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">step 2 起</text>
+<rect x="448.5" y="1853" width="137.5" height="61" rx="0" fill="#e8f3ff" stroke="#a7c7e4"/>
+<text x="517.25" y="1878" font-size="17" font-weight="700" text-anchor="middle" fill="#19344c">slot 3</text>
+<text x="517.25" y="1901" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">step 3 起</text>
+<text x="614" y="1464" font-size="18" font-weight="700" text-anchor="start" fill="#19344c">尾轮 8 格 · 框出同一个位置号 6</text>
+<path d="M1026.5 1525H1095.25L1164 1604H614Z" fill="#fff0d8" fill-opacity=".56"/>
+<path d="M1026.5 1525L614 1604 M1095.25 1525L1164 1604" fill="none" stroke="#754a18" stroke-width="1.7" stroke-dasharray="6 5"/>
+<rect x="614" y="1481" width="68.75" height="44" rx="0" fill="#eaf0f6" stroke="#c6d3df"/>
+<text x="648.375" y="1509" font-size="16" font-weight="400" text-anchor="middle" fill="#19344c">0</text>
+<rect x="682.75" y="1481" width="68.75" height="44" rx="0" fill="#eaf0f6" stroke="#c6d3df"/>
+<text x="717.125" y="1509" font-size="16" font-weight="400" text-anchor="middle" fill="#19344c">1</text>
+<rect x="751.5" y="1481" width="68.75" height="44" rx="0" fill="#eaf0f6" stroke="#c6d3df"/>
+<text x="785.875" y="1509" font-size="16" font-weight="400" text-anchor="middle" fill="#19344c">2</text>
+<rect x="820.25" y="1481" width="68.75" height="44" rx="0" fill="#eaf0f6" stroke="#c6d3df"/>
+<text x="854.625" y="1509" font-size="16" font-weight="400" text-anchor="middle" fill="#19344c">3</text>
+<rect x="889" y="1481" width="68.75" height="44" rx="0" fill="#eaf0f6" stroke="#c6d3df"/>
+<text x="923.375" y="1509" font-size="16" font-weight="400" text-anchor="middle" fill="#19344c">4</text>
+<rect x="957.75" y="1481" width="68.75" height="44" rx="0" fill="#eaf0f6" stroke="#c6d3df"/>
+<text x="992.125" y="1509" font-size="16" font-weight="400" text-anchor="middle" fill="#19344c">5</text>
+<rect x="1026.5" y="1481" width="68.75" height="44" rx="0" fill="#fff0d8" stroke="#cc9954"/>
+<text x="1060.875" y="1509" font-size="16" font-weight="700" text-anchor="middle" fill="#19344c">6</text>
+<rect x="1095.25" y="1481" width="68.75" height="44" rx="0" fill="#eaf0f6" stroke="#c6d3df"/>
+<text x="1129.625" y="1509" font-size="16" font-weight="400" text-anchor="middle" fill="#19344c">7</text>
+<rect x="711" y="1549" width="356" height="31" rx="13" fill="#ffffff" stroke="#bfcedd"/>
+<text x="889" y="1571" font-size="16" font-weight="700" text-anchor="middle" fill="#19344c">放大第七格 · bid=1，chunk=2</text>
+<rect x="614" y="1604" width="459.765625" height="63" rx="0" fill="#fff0d8" stroke="#cc9954"/>
+<text x="843.8828125" y="1629" font-size="17" font-weight="700" text-anchor="middle" fill="#19344c">428 个有效 float</text>
+<text x="843.8828125" y="1652" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">用户元素区间 [4,197,376, 4,197,804)</text>
+<rect x="1073.765625" y="1604" width="90.234375" height="63" rx="0" fill="#eaf0f6" stroke="#c6d3df"/>
+<text x="1118.8828125" y="1629" font-size="15" font-weight="700" text-anchor="middle" fill="#19344c">84 元素</text>
+<text x="1118.8828125" y="1652" font-size="14" font-weight="400" text-anchor="middle" fill="#19344c">超出输入</text>
+<path d="M614 1667H1164L1164 1733H614Z" fill="#fff0d8" fill-opacity=".56"/>
+<path d="M614 1667L614 1733 M1164 1667L1164 1733" fill="none" stroke="#754a18" stroke-width="1.7" stroke-dasharray="6 5"/>
+<rect x="702" y="1686" width="374" height="31" rx="13" fill="#ffffff" stroke="#bfcedd"/>
+<text x="889" y="1708" font-size="16" font-weight="700" text-anchor="middle" fill="#19344c">chunkSteps=4 · 短块也按 2 片推进</text>
+<path d="M614 1798H889L889 1853H614Z" fill="#fff0d8" fill-opacity=".56"/>
+<path d="M614 1798L614 1853 M889 1798L889 1853" fill="none" stroke="#754a18" stroke-width="1.7" stroke-dasharray="6 5"/>
+<rect x="614" y="1733" width="275" height="65" rx="0" fill="#fff0d8" stroke="#cc9954"/>
+<text x="751.5" y="1758" font-size="17" font-weight="700" text-anchor="middle" fill="#19344c">slice 0 · 428 元素</text>
+<text x="751.5" y="1781" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">sizesFifo[0]=1,712 B</text>
+<path d="M889 1798H1164L1164 1853H889Z" fill="#eaf0f6" fill-opacity=".56"/>
+<path d="M889 1798L889 1853 M1164 1798L1164 1853" fill="none" stroke="#3b5369" stroke-width="1.7" stroke-dasharray="6 5"/>
+<rect x="889" y="1733" width="275" height="65" rx="0" fill="#eaf0f6" stroke="#c6d3df"/>
+<text x="1026.5" y="1758" font-size="17" font-weight="700" text-anchor="middle" fill="#19344c">slice 1 · 空片</text>
+<text x="1026.5" y="1781" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">sizesFifo[2]=0 B</text>
+<rect x="703" y="1810" width="372" height="31" rx="13" fill="#ffffff" stroke="#bfcedd"/>
+<text x="889" y="1832" font-size="16" font-weight="700" text-anchor="middle" fill="#19344c">每片展开成两个物理槽 · sliceSteps=2</text>
+<rect x="614" y="1853" width="137.5" height="61" rx="0" fill="#fff0d8" stroke="#cc9954"/>
+<text x="682.75" y="1878" font-size="17" font-weight="700" text-anchor="middle" fill="#19344c">slot 0</text>
+<text x="682.75" y="1901" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">step 24 起</text>
+<rect x="751.5" y="1853" width="137.5" height="61" rx="0" fill="#eaf0f6" stroke="#c6d3df"/>
+<text x="820.25" y="1878" font-size="17" font-weight="700" text-anchor="middle" fill="#19344c">slot 1</text>
+<text x="820.25" y="1901" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">step 25 起</text>
+<rect x="889" y="1853" width="137.5" height="61" rx="0" fill="#eaf0f6" stroke="#c6d3df"/>
+<text x="957.75" y="1878" font-size="17" font-weight="700" text-anchor="middle" fill="#19344c">slot 2</text>
+<text x="957.75" y="1901" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">step 26 起</text>
+<rect x="1026.5" y="1853" width="137.5" height="61" rx="0" fill="#eaf0f6" stroke="#c6d3df"/>
+<text x="1095.25" y="1878" font-size="17" font-weight="700" text-anchor="middle" fill="#19344c">slot 3</text>
+<text x="1095.25" y="1901" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">step 27 起</text>
+<path d="M614 1914H751.5L1164 2100H36Z" fill="#fff0d8" fill-opacity=".56"/>
+<path d="M614 1914L36 2100 M751.5 1914L1164 2100" fill="none" stroke="#754a18" stroke-width="1.7" stroke-dasharray="6 5"/>
+<rect x="36" y="1927" width="446" height="62" rx="8" fill="#ffffff" stroke="#bfcedd"/>
+<text x="49" y="1950" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">首轮 tail=2、4；尾轮 tail=26、28。</text>
+<text x="49" y="1975" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">每片走 2 step；片首槽号 = step % 8。</text>
+<rect x="36" y="1996" width="32" height="30" rx="7" fill="#ffffff" stroke="#bfcedd"/>
+<text x="52" y="2017" font-size="17" font-weight="700" text-anchor="middle" fill="#19344c">6</text>
+<rect x="76" y="1994" width="379" height="36" rx="8" fill="#ffffff" stroke="#bfcedd"/>
+<text x="90" y="2018" font-size="21" font-weight="700" text-anchor="start" fill="#19344c">继续放大尾片的 slot 0 · 到槽内元素</text>
+<rect x="388" y="2044" width="424" height="31" rx="13" fill="#ffffff" stroke="#bfcedd"/>
+<text x="600" y="2066" font-size="16" font-weight="700" text-anchor="middle" fill="#19344c">选中尾轮 slot 0 · 放大整槽</text>
+<rect x="36" y="2100" width="1128" height="58" rx="0" fill="#eaf0f6" stroke="#c6d3df"/>
+<rect x="36" y="2100" width="30" height="58" rx="0" fill="#fff0d8" stroke="#cc9954"/>
+<text x="83" y="2126" font-size="19" font-weight="700" text-anchor="start" fill="#19344c">整槽 512 KiB = 524,288 B；槽首橙色是实际写入的 1,712 B。</text>
+<text x="83" y="2149" font-size="16" font-weight="400" text-anchor="start" fill="#19344c">橙色宽度为读图放大。发送长度取实际写入的字节数。</text>
+<path d="M36 2158H66L1164 2267H36Z" fill="#fff0d8" fill-opacity=".56"/>
+<path d="M36 2158L36 2267 M66 2158L1164 2267" fill="none" stroke="#754a18" stroke-width="1.7" stroke-dasharray="6 5"/>
+<rect x="343" y="2207" width="514" height="31" rx="13" fill="#ffffff" stroke="#bfcedd"/>
+<text x="600" y="2229" font-size="16" font-weight="700" text-anchor="middle" fill="#19344c">只放大橙色的 [0,1,712) 字节 · 共 428 个 float</text>
+<rect x="36" y="2267" width="282" height="58" rx="0" fill="#e7f6ee" stroke="#a6ccba"/>
+<text x="177" y="2292" font-size="17" font-weight="700" text-anchor="middle" fill="#19344c">第 0 个 float</text>
+<text x="177" y="2315" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">字节 [0,4)</text>
+<rect x="318" y="2267" width="282" height="58" rx="0" fill="#e7f6ee" stroke="#a6ccba"/>
+<text x="459" y="2292" font-size="17" font-weight="700" text-anchor="middle" fill="#19344c">第 1 个 float</text>
+<text x="459" y="2315" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">字节 [4,8)</text>
+<rect x="600" y="2267" width="282" height="58" rx="0" fill="#eaf0f6" stroke="#c6d3df"/>
+<text x="741" y="2292" font-size="17" font-weight="700" text-anchor="middle" fill="#19344c">连续的中间元素</text>
+<text x="741" y="2315" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">…</text>
+<rect x="882" y="2267" width="282" height="58" rx="0" fill="#e7f6ee" stroke="#a6ccba"/>
+<text x="1023" y="2292" font-size="17" font-weight="700" text-anchor="middle" fill="#19344c">第 427 个 float</text>
+<text x="1023" y="2315" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">字节 [1708,1712)</text>
+<text x="36" y="2354" font-size="18" font-weight="400" text-anchor="start" fill="#19344c">用户读 [4,197,376, 4,197,804) 元素。协议写入地址是专用缓冲基址 + 0×512 KiB。</text>
+<rect x="36" y="2377" width="550" height="137" rx="8" fill="#e8f3ff" stroke="#a7c7e4"/>
+<text x="51" y="2405" font-size="19" font-weight="700" text-anchor="start" fill="#17466b">GPU · 登记片长、搬运、发布 tail</text>
+<text x="51" y="2432" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">step=24，在片首槽写 sizesFifo[0]=1712。</text>
+<text x="51" y="2455" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">搬运和必要同步完成后发布 tail=26。</text>
+<text x="51" y="2478" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">下一片即使为空，也发布 tail=28。</text>
+<rect x="614" y="2377" width="550" height="137" rx="8" fill="#eeeafb" stroke="#c8bce9"/>
+<text x="629" y="2405" font-size="19" font-weight="700" text-anchor="start" fill="#51417a">Proxy · 按步和长度提交一片</text>
+<text x="629" y="2432" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">base=0、transmitted=24，计算 slot=0。</text>
+<text x="629" y="2455" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">sizesFifo[0] 有效且 tail&gt;24 后提交 1,712 B。</text>
+<text x="629" y="2478" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">sub 总预算 48 步，包含两轮共 24 片。</text>
+<path d="M587 2442h25" fill="none" stroke="#527087" stroke-width="2" marker-end="url(#arrow)"/>
 </g></svg>
