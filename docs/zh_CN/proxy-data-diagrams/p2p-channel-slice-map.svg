@@ -91,5 +91,5 @@
 <text x="59" y="1231" font-size="21" font-weight="700" fill="#153f68">逐点的 13 步怎样从字节段得到</text>
 <text x="59" y="1258" font-size="17" fill="#172e45">逐点 Simple：chunkSteps=1，sliceSteps=1。每通道段独立用 nsteps=max(1, ceil(nbytes/chunkSize))。</text>
 <text x="59" y="1283" font-size="17" fill="#172e45">通道 1：1536÷128=12 步。通道 5：ceil(800÷64)=13 步，12 个 64 KiB 满片和一个 32 KiB 尾片。</text>
-<text x="59" y="1308" font-size="17" fill="#172e45">集合的 nstepsPerLoop 用于按算法模式预算一轮；逐点这里直接按通道段计算。</text>
+<text x="59" y="1308" font-size="17" fill="#172e45">Send/Recv 按通道段算步数，跳过集合的 getLoopInfo、nchunksPerLoop 与 nstepsPerLoop。</text>
 </g></svg>

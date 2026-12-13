@@ -33,23 +33,23 @@
 <text x="812" y="337" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">chunkSize=614,400 B，有效 576,000 B</text>
 <rect x="37" y="373" width="30" height="28" rx="7" fill="#fff" stroke="#bfcfe0"/>
 <text x="52" y="394" font-size="16" font-weight="700" text-anchor="middle" fill="#172e45">2</text>
-<text x="82" y="394" font-size="21" font-weight="700" text-anchor="start" fill="#172e45">Host 一轮容量 → Proxy 方向推进预算</text>
+<text x="82" y="394" font-size="21" font-weight="700" text-anchor="start" fill="#172e45">RingTwice 三协议通用 · nchunksPerLoop=4 排块，nstepsPerLoop=6 数方向动作</text>
 <rect x="37" y="410" width="366" height="129" rx="9" fill="#e8f3ff" stroke="#a6c7e3"/>
 <text x="52" y="438" font-size="19" font-weight="700" text-anchor="start" fill="#153f68">Simple</text>
 <text x="52" y="464" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">loopSize=4,194,304 个 float</text>
-<text x="52" y="487" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">两通道 × 4 块，一轮 16,777,216 B</text>
+<text x="52" y="487" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">2 通道 × 4 块，16,777,216 B/轮</text>
 <text x="52" y="510" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">nLoops=2，每轮 nstepsPerLoop=6</text>
 <text x="52" y="533" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">nsteps=2×6×4=48</text>
 <rect x="417" y="410" width="366" height="129" rx="9" fill="#f2ebff" stroke="#c6b8eb"/>
 <text x="432" y="438" font-size="19" font-weight="700" text-anchor="start" fill="#514181">LL</text>
 <text x="432" y="464" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">loopSize=65,536 个 float</text>
-<text x="432" y="487" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">两通道 × 4 块，一轮 262,144 B</text>
+<text x="432" y="487" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">2 通道 × 4 块，262,144 B/轮</text>
 <text x="432" y="510" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">nLoops=65，每轮 nstepsPerLoop=6</text>
 <text x="432" y="533" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">nsteps=65×6×1=390</text>
 <rect x="797" y="410" width="366" height="129" rx="9" fill="#e8f7ef" stroke="#a4cdb9"/>
 <text x="812" y="438" font-size="19" font-weight="700" text-anchor="start" fill="#215440">LL128</text>
 <text x="812" y="464" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">loopSize=1,152,000 个 float</text>
-<text x="812" y="487" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">两通道 × 4 块，一轮 4,608,000 B</text>
+<text x="812" y="487" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">2 通道 × 4 块，4,608,000 B/轮</text>
 <text x="812" y="510" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">nLoops=4，每轮 nstepsPerLoop=6</text>
 <text x="812" y="533" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">nsteps=4×6×1=24</text>
 <rect x="37" y="556" width="30" height="28" rx="7" fill="#fff" stroke="#bfcfe0"/>

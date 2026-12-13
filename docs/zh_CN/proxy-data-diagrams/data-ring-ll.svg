@@ -98,5 +98,5 @@
 <rect x="42" y="1130" width="1116" height="110" rx="10" fill="#e8f3ff" stroke="#a6c7e3"/>
 <text x="59" y="1163" font-size="21" font-weight="700" fill="#153f68">LL 的槽内行与连接 step</text>
 <text x="59" y="1190" font-size="17" fill="#172e45">nstepsPerLoop=6，chunkSteps=1，sliceSteps=1。每条连接方向 nsteps=65 × 6 × 1=390。</text>
-<text x="59" y="1215" font-size="17" fill="#172e45">214 个协议行位于同一个 step 的协议槽内。每轮用户矩阵仍有 2 通道 × 4 块。</text>
+<text x="59" y="1215" font-size="17" fill="#172e45">214 个协议行位于一个 step 的协议槽。每轮仍有 2 通道 × nchunksPerLoop=4 个块/通道。</text>
 </g></svg>

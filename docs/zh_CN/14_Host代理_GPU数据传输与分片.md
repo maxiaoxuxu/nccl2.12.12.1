@@ -237,7 +237,7 @@ flowchart TD
 
 上一节已经得到两轮，以及每块的两片。现在固定 `bid=1` 上 rank 3 → rank 0 的发送连接，算 `step` 怎样沿这条边增长。Host 计算这个连接的方向预算，GPU 按环上的原语依次执行。
 
-Host 的 `getPatternInfo` 看 `info->coll` 和 `info->algorithm`。本例经过 Ring AllReduce 的分支，写 `info->pattern=ncclPatternRingTwice`。随后 `getLoopInfo` 在对应的 `case` 里写 `info->nstepsPerLoop=2*(info->comm->nRanks-1)`。这个值回答一轮在该发送方向要执行几次块级发送。
+Host 按 `AllReduce + Ring` 写入 `info->pattern=ncclPatternRingTwice`。`getLoopInfo` 在这一个分支同时写 `nchunksPerLoop=nRanks=4` 和 `nstepsPerLoop=2*(nRanks-1)=6`。图 2 用前者排每通道的四个地址块，图 4 用后者数同一方向有几次块级发送。图 5 再把一次块级发送展开成 `chunkSteps=4` 个连接步。换成其他集合操作或算法时，两项取值按 [第 7.2 节的模式图](#diagram-collective-loop-patterns) 查。
 
 图 4 的公式可直接读成 **2 个阶段 ×（4 个参与 rank − 每阶段已经持有数据的 1 个起点）= 6 次发送/轮**。两个阶段指归约分散和结果分发，4 来自本次通信器的 `comm->nRanks`。固定一条发送方向，每个阶段会有三个不同的块经过该方向。接下来把这六次发送逐条对到 GPU 原语。
 
@@ -722,7 +722,7 @@ sequenceDiagram
 
 [返回第 7 节开头](#7-切换算法或协议后如何计算) · [返回阅读目录](#chapter14-reading-directory)
 
-先记住这五层。任何一个字段都要带上所在层和单位，尤其是不同函数里同名的 `chunkSize`、`offset`、`stepSize`。
+先看下表的五层。`Simple`、`LL`、`LL128` 在相同 Ring AllReduce 算例里都走 `ncclPatternRingTwice`，所以四个 rank 始终得到 `nchunksPerLoop=4` 与 `nstepsPerLoop=6`。图中各列的轮数取决于每块有效容量，总步数还取决于 `chunkSteps`。算法或集合操作换掉时，先看[模式如何选出这两个数](#diagram-collective-loop-patterns)。
 
 | 看哪一层 | 这一层的变量、来源与下一步 |
 | --- | --- |
@@ -802,21 +802,35 @@ sequenceDiagram
 
 [返回第 7 节开头](#7-切换算法或协议后如何计算) · [返回阅读目录](#chapter14-reading-directory)
 
+<a name="diagram-collective-loop-patterns"></a>
+
+`computeColl` 先确定 `algorithm/protocol`，再由 `getPatternInfo` 将集合操作和算法映射到 `info->pattern`。`getLoopInfo` 的同一个 `case` 会在 `ncclInfo` 中填两个量，各自接到不同的计算位置。
+
+**从用户地址看**，`nchunksPerLoop` 表示一轮给**每个通道**安排多少个逻辑块位置。乘以 `nChannels` 和每块有效字节 `chunkEffectiveSize` 得到一轮的名义有效容量。Host 用 `info->nBytes` 除以这个容量并向上取整得到 `nLoops`。**从一条有代理的连接方向看**，`nstepsPerLoop` 是一轮有几次块级推进。每次占 `chunkSteps` 个连接步，再以 `sliceSteps` 步为一片推进。Host 把本次操作的总步数写入 `ncclProxyOp.nsteps`。
+
+![集合通信模式对照图，逐个展开 getLoopInfo 的块位置数和方向动作数](proxy-data-diagrams/collective-loop-patterns.svg)
+
+图中 `nRanks=4` 来自 `info->comm->nRanks`，`nHeads=2` 是本例里 `info->comm->channels[0].collTree.nHeads` 的取值。Broadcast/Reduce 的 Tree 分支在 `getPatternInfo` 中分别叫 `ncclPatternTreeDown`、`ncclPatternTreeUp`，标准调优只给 AllReduce 评估 Tree 与 CollNet，因此本版普通 Broadcast/Reduce 走 Ring 算法的 `ncclPatternPipelineFrom`、`ncclPatternPipelineTo`。单 rank 集合走 `computeColl` 的提前返回，逐点收发在 [第 8.2 节](#82-ncclsend--ncclrecv-先分通道再在每个通道内循环) 走自己的通道段预算。
+
+[模式选择](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L1287-L1302) · [块数与动作数的全部分支](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L1348-L1366) · [调优候选与 CollNet 协议限制](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/graph/tuning.cc#L546-L591) · [单 rank 提前返回](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L1528-L1534) · [方向任务保存](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L1109-L1163)
+
 第 7.2 节各图的输入沿用第 5 节 API 调用及两个应用缓冲。表中每一行假设一次不同的 Host 选择，`computeColl` 把具体组合写入 `header.funcIndex`，把 `nChannels` 和需要的 `lastChunkSize` 写给 GPU；因此同一个 `bid=1` 在 Ring、Tree、CollNet 设备函数中能得到不同的 `offset`。这些 `offset` 最终用于设备通信原语计算 `sendbuff` 或 `recvbuff` 的地址。
 
 沿用 4,197,804 个 `float`、四个 rank 和两个通道。Ring LL 取 512 个线程，Ring LL128 取 640 个线程。Tree 深度取 2，节点数为 2、每节点两个 rank。CollNet 每节点有两个 head。表格给出这组示例假设下由源码推导的值。普通网络的步数列按一条实际有代理的连接方向计算，CollNet 按 head 的虚拟网络边计算。
 
-| 算法和协议 | GPU 基准块长（元素） | 一轮基准跨度（元素） | Host `nLoops` | `nstepsPerLoop` | `chunkSteps / sliceSteps` | 该方向 `nsteps` |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Ring + Simple | 524,288 | 4,194,304 | 2 | 6 | 4 / 2 | 48 |
-| Ring + LL | 8,192 | 65,536 | 65 | 6 | 1 / 1 | 390 |
-| Ring + LL128 | 144,000 | 1,152,000 | 4 | 6 | 1 / 1 | 24 |
-| Tree + Simple | 131,072 | 262,144 | 17 | 1 | 1 / 1 | 17 |
-| Tree + LL | 8,192 | 16,384 | 257 | 1 | 1 / 1 | 257 |
-| Tree + LL128 | 18,000 | 36,000 | 117 | 1 | 1 / 1 | 117 |
-| CollNet + Simple | 32,768 | 131,072 | 33 | 1 | 1 / 1 | 33 |
+| 算法和协议 | GPU 基准块长（元素） | 一轮基准跨度（元素） | `nchunksPerLoop` | Host `nLoops` | `nstepsPerLoop` | `chunkSteps / sliceSteps` | 该方向 `nsteps` |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Ring + Simple | 524,288 | 4,194,304 | 4 | 2 | 6 | 4 / 2 | 48 |
+| Ring + LL | 8,192 | 65,536 | 4 | 65 | 6 | 1 / 1 | 390 |
+| Ring + LL128 | 144,000 | 1,152,000 | 4 | 4 | 6 | 1 / 1 | 24 |
+| Tree + Simple | 131,072 | 262,144 | 1 | 17 | 1 | 1 / 1 | 17 |
+| Tree + LL | 8,192 | 16,384 | 1 | 257 | 1 | 1 / 1 | 257 |
+| Tree + LL128 | 18,000 | 36,000 | 1 | 117 | 1 | 1 / 1 | 117 |
+| CollNet + Simple | 32,768 | 131,072 | 2 | 33 | 1 | 1 / 1 | 33 |
 
-本版调优代码只给 AllReduce 考虑 Tree 和 CollNet，CollNet 只使用 Simple。Ring、Tree 是算法，Simple、LL、LL128 是协议，普通 NET、GPU 同机直接互访、共享内存是连接的传输方式。一张 Ring 可以同时跨过由不同传输方式实现的边。[支持组合](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/graph/tuning.cc#L546-L591) · [代理选边](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L1109-L1163)
+表中的 `nchunksPerLoop` 先参与一轮跨度的计算。Ring 从每通道四块中用 `chunk` 选一块，Tree 一个通道只有一块，直接用 `bid` 找位置。CollNet 用 `bid` 选定通道，再按 `headRank` 选块。Tree 的上行与下行分属不同方向任务，CollNet 按 head 的虚拟网络边建立任务。因此这两种模式中，每条有效方向边都使用 `nstepsPerLoop=1`。
+
+[Ring 块地址](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_reduce.h#L244-L331) · [Tree Simple 块地址](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_reduce.h#L440-L483) · [CollNet 的 head 和轮跨度](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_reduce.h#L1105-L1121) · [代理选边](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L1109-L1163)
 
 <a name="diagram-allreduce-layout"></a>
 
@@ -916,13 +930,22 @@ Tree AllReduce 的各 rank 都按本通道的 `offset=gridOffset+bid×chunkSize`
 | Broadcast，沿环广播根的数据 | `count=4,197,804` 个 `float`，GPU `count` 转为 16,791,216 个一字节元素 | 按 `offset=gridOffset+bid×realChunkSize` 寻址。`root` 首发，后续 rank 逐个保存并转发，根的前驱只接收 |
 | Reduce，沿环在根归约成一份 | `count=4,197,804` 个 `float`。GPU 保持该元素数 | 地址同 Broadcast 的表达式。以根后继开始，每一跳归约本地输入，根写最后结果 |
 
-上面四种设备算法都以 `nChannels×chunkSize` 作为基准轮跨度。AllGather 与 ReduceScatter 的设备循环范围是一段，Host 的 `info->nBytes` 同时算四段，并在预算分母里使用 `nchunksPerLoop=nranks`。这两种的 Ring 形态每轮同一方向有 `nranks-1` 次块传递。Broadcast 与 Reduce 各通道每轮一个块，只走链上所需方向。四种操作的 Ring LL 都在相应尾轮读 `args->lastChunkSize`。Ring LL128 的设备对齐粒度在 Broadcast、Reduce 乘全部 `nthreads`，AllGather、ReduceScatter 乘后再除以 2。Simple 的 AllGather、ReduceScatter 用 `ProtoSimple<2,2>`，Broadcast、Reduce 用 `ProtoSimple<1,1>`。
+上面四种设备算法都以 `nChannels×chunkSize` 作为基准轮跨度。AllGather 和 ReduceScatter 在单个 rank 段内使用这个跨度，`rankDest×size` 再把段内块放到拼接缓冲的对应段。一次外层轮给每通道在 `nRanks` 个段中各排一个块位置，Host 因此使用 `nchunksPerLoop=nRanks`。参数检查也将单段字节乘 `nRanks` 计入 `info->nBytes`。该因子在轮数公式的分子和分母中相消，算出的轮数与 GPU 遍历一个 rank 段的轮数一致。
+
+AllGather 与 ReduceScatter 使用 `ncclPatternRing`，一条方向边每轮完成一个环阶段的 `nRanks−1` 次块传递。Broadcast 与 Reduce 使用 `ncclPatternPipelineFrom`、`ncclPatternPipelineTo`，每轮把同一块沿链逐跳传递，每条有效方向边推进一次。Broadcast 从根发出，跳过根的前驱 → 根；Reduce 在根收尾，跳过根 → 根的后继。图中把每通道在用户数组里的块位置展开，图下表格再按固定连接方向计算总步数。
+
+四种操作的 Ring LL 在相应尾轮读 `args->lastChunkSize`，其 Host 计算也用 `nChannels×nchunksPerLoop` 分配尾轮余量。Ring LL128 的设备对齐粒度在 Broadcast、Reduce 乘全部 `nthreads`，AllGather、ReduceScatter 乘后再除以 2。两种协议的 `chunkSteps` 和 `sliceSteps` 都是 1。Simple 的 AllGather、ReduceScatter 用 `ProtoSimple<2,2>`，给每块 4 步、每片 2 步。Broadcast、Reduce 用 `ProtoSimple<1,1>`，每块和每片都是 1 步。
 
 [AllGather](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_gather.h#L101-L258) · [ReduceScatter](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/reduce_scatter.h#L94-L232) · [Broadcast](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/broadcast.h#L81-L213) · [Reduce](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/reduce.h#L90-L269) · [协议常量](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/collectives.h#L229-L284)
 
 <a name="zoom-other-collectives"></a>
 
 ![四种 Ring 集合操作 · 输入输出段、用户块与分片](proxy-data-diagrams/ring-other-collectives.svg)
+
+| 图中的 Simple 算例 | 块位置怎样得到 | 从字节算轮数 | 一条有 Proxy 的连接方向 |
+| --- | --- | --- | --- |
+| AllGather / ReduceScatter | `nchunksPerLoop=4` 是四个 rank 段，每段取该通道的一块。两通道合计八个块位置 | 每段 `4,197,804 B`，每轮每段容量 `2×2,097,152=4,194,304 B`，向上取整得 `nLoops=2`。按 Host 的四段总量除以四段每轮容量也得 2 | `nstepsPerLoop=4−1=3`，每次 `chunkSteps=4`，所以 `nsteps=2×3×4=24` |
+| Broadcast / Reduce | `nchunksPerLoop=1`，每通道在整份数组中取一块。两通道合计两个块位置 | 整份 `16,791,216 B`，每轮容量 `2×524,288=1,048,576 B`，向上取整得 `nLoops=17` | 链上的 `nstepsPerLoop=1`，每次 `chunkSteps=1`，所以 `nsteps=17×1×1=17` |
 
 四个子图分别从选中的用户段或首轮放大。标出输入与输出的起算位置，以及 Simple 原语的片数和连接步宽。
 
@@ -954,7 +977,11 @@ Tree AllReduce 的各 rank 都按本通道的 `offset=gridOffset+bid×chunkSize`
 
 [返回第 8 节开头](#8-其他集合通信与逐点发送接收) · [返回阅读目录](#chapter14-reading-directory)
 
-读这条路径时，先分清两个层次。逐点操作是应用调用 `ncclSend` / `ncclRecv`，意思是指定一个对端 rank 发送或接收。`P2P` 是 `src/transport/p2p.cc` 实现的一种底层传输，可用时让 GPU 访问对端 GPU 可见的内存。逐点操作使用哪种底层传输，由连接建立时选定的 `transportComm` 决定，也可能是共享主机内存 `SHM` 或普通网络 `NET`。
+逐点操作由应用调用 `ncclSend` 或 `ncclRecv` 指定一个对端 rank。它可以走 `src/transport/p2p.cc` 的同机设备互访、共享内存 `SHM` 或网络 `NET`。实际传输由连接的 `transportComm` 决定。
+
+在 Host 上，`ncclGroupEnd` 先切用户地址得到通道段，`ncclProxyComputeP2p` 再给这一段生成本通道 `chunkSize`，并设置 `chunkSteps=1`、`sliceSteps=1`。`ncclProxySaveP2p` 用段长 `nbytes` 除以该 `chunkSize` 并向上取整，若结果为 0 则保留 1 步。这个分支使用 `ncclPatternSend` 或 `ncclPatternRecv`，跳过集合的 `getLoopInfo`，因此公式中没有 `nchunksPerLoop` 或 `nstepsPerLoop`。
+
+[逐点计算 chunkSize 与协议](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L1243-L1289) · [保存逐点代理任务](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L1326-L1344)
 
 ```mermaid
 flowchart TD
@@ -1212,7 +1239,7 @@ CPU 侧和 GPU 侧都参与切分。CPU 提交线程先算每个通道处理多�
 
 切分总图先把 `stepSize`、`chunkSize`、`loopSize`、`realChunkSize`、`sliceSize`、绝对 `step` 与物理 `slot` 放在同一算例中。回到第 5 节可查每个量的公式、变化位置和使用者。 [5.0 一张图 · 从输入推到两轮、48 步和首尾块的协议槽](#diagram-slicing-hierarchy)
 
-切分要从应用的 `count × sizeof(T)` 看起。集合通信先规划轮、通道和连接步数；逐点收发还会在 CPU 上切出每通道的用户地址段。下图同时跟踪这两条入口，在 GPU 装填、Proxy 取槽和网络后端三个位置标明新的切分单位。
+切分从应用的 `count × sizeof(T)` 开始。集合通信的 Host 先按 [第 7.2 节的模式图](#diagram-collective-loop-patterns) 取两项计数。`nchunksPerLoop` 参与算轮容量，`nstepsPerLoop` 参与算每条连接方向的步数。Proxy 获取 `nsteps`、`chunkSteps`、`sliceSteps` 等描述来推进槽位。GPU 通过 `funcIndex` 进入对应设备算法，用自己的通道、rank 或 head 坐标计算用户地址，再按协议装填。逐点收发从 Host 切出的每通道地址段出发，Proxy 按段长算预算，GPU 按同一段和 `chunkSize` 取数据。
 
 ![CPU、GPU 和网络后端的分层切分图，包含 CPU 的集合通信步数预算与逐点通道分段、GPU 的 Simple LL LL128 装填、Proxy 请求和后端拆分](proxy-data-diagrams/cpu-gpu-protocol-slicing.svg)
 
@@ -1222,7 +1249,7 @@ CPU 侧和 GPU 侧都参与切分。CPU 提交线程先算每个通道处理多�
 
 | CPU 源码位置 | 切的对象与输入 | 结果写到哪里，谁读 |
 | --- | --- | --- |
-| `computeColl` 集合通信计划 | 把 `info.nBytes` 除以一轮的有效字节容量。初始物理块长 `chunkSize = stepSize × chunkSteps`；`chunkEffectiveSize` 对 LL 取一半，对 LL128 取 `15/16`。`nLoops = ceil(nBytes / (nChannels × nchunksPerLoop × chunkEffectiveSize))`。 | 把原始用户地址、`count`、通道数和编码后的 `funcIndex` 写到 `ncclWorkElem`，入队时填 `bid`。适用分支填写 `lastChunkSize`，例如 Tree Simple、Tree LL128、CollNet Simple 及 LL 的相关尾轮预算路径。GPU 的 `runRing` 仍按自己的元素坐标计算实际 `offset/nelem`。 规划期间用户数据留在 GPU 的 `sendbuff`，CPU 向设备交付的是地址与工作描述。 |
+| `computeColl` 集合通信计划 | 把 `info.nBytes` 除以一轮的有效字节容量。初始物理块长 `chunkSize = stepSize × chunkSteps`；`chunkEffectiveSize` 对 LL 取一半，对 LL128 按 `(chunkSize / NCCL_LL128_LINEELEMS) * NCCL_LL128_DATAELEMS` 整数计算。`nLoops = ceil(nBytes / (nChannels × nchunksPerLoop × chunkEffectiveSize))`。 | 把原始用户地址、`count`、通道数和编码后的 `funcIndex` 写到 `ncclWorkElem`，入队时填 `bid`。适用分支填写 `lastChunkSize`，例如 Tree Simple、Tree LL128、CollNet Simple 及 LL 的相关尾轮预算路径。GPU 的 `runRing` 仍按自己的元素坐标计算实际 `offset/nelem`。 规划期间用户数据留在 GPU 的 `sendbuff`，CPU 向设备交付的是地址与工作描述。 |
 | `ncclProxySaveColl` 保存方向任务 | 每条需要代理的实际连接引用既有 connector。CPU 用 `nLoops × nstepsPerLoop × chunkSteps` 计算步数，`stepSize × sliceSteps` 给出集合网络接收容量预算。 | `ncclProxyOp` 保存 `channelId/protocol/chunkSize/sliceSteps/chunkSteps/nsteps/nbytes`。合并进运行结构时，`ncclProxyArgs` 保留协议和步宽，`ncclProxySubArgs` 保留对应方向的 `nsteps/nbytes`。 |
 | `ncclGroupEnd` 的逐点切分 | `getP2pChunkSize` 对整条消息求通道段长；`sendOffset`/`recvOffset` 在总消息中前进，每段取剩余字节与通道段长的较小值。 | `scheduleSend/Recv` 构造该段自己的 `ncclInfo`，以用户基址加段起点作为地址，`count` 已按字节。`ncclChannelCompute` 写实际通道号。 |
 | `ncclProxyComputeP2p` 与 `computeP2pWorkElem` | 按当前通道段大小及该方向的传输回调，计算该段的每次原语上限 `chunkSize`。普通逐点收发固定使用 Simple，步宽为 1。 | 两个输出都保存 `chunkSize`。GPU 读取 `ncclWorkElemP2p.buff/count/chunkSize`，按 `offset` 计算块并用 `nelem` 截短。Proxy 保存时把 `nbytes/chunkSize` 向上整除，至少 1 步。 |
@@ -1316,8 +1343,8 @@ GPU 在协议槽内如何装填，统一放在 [第 7.1.2 节 Simple、LL、LL12
 | `nChannels: int` | 调优或聚合规划得出的**本操作**逻辑通道数 | 复制到 `ncclWorkElem.nChannels`，参与 GPU 排址与 Host 每轮覆盖量。例如第 5 节等于 2 |
 | `nThreads: int` | `getAlgoInfo` 选定的单工作项线程数，Simple 可加同步用 warp | `computeColl` 除以 32 写 `header.nWarps`。启动时线程块大小取本批所需线程数的上界 |
 | `nBytes: size_t` | `ArgsCheck` 由 `count×类型字节数` 算。AllGather、ReduceScatter 额外乘 `nRanks` 表示集合总规模 | 用于算法选择、Host 缩块门槛、`nLoops` 预算。GPU 使用工作项 `count` 决定本地循环边界 |
-| `nstepsPerLoop: int` | `getLoopInfo` 填一轮同一连接方向要处理几次块。四 rank Ring AllReduce 为 `2×(4-1)=6` | 再乘轮数和每块 `chunkSteps`，得到该连接方向总的 `proxyOp.nsteps` |
-| `nchunksPerLoop: int` | `getLoopInfo` 填每通道一轮的地址块数。四 rank Ring AllReduce 为 4，Tree 为 1，CollNet 为 `nHeads` | Host 的一轮容量为 `nChannels×nchunksPerLoop×chunkEffectiveSize` |
+| `nstepsPerLoop: int` | `getLoopInfo` 填一轮在一条连接方向上的块级动作次数。Ring 为 `nRanks−1`，RingTwice 为 `2*(nRanks−1)`，Tree、CollNet 和 Pipeline 为 1。[模式与适用操作](#diagram-collective-loop-patterns) | `computeColl` 乘 `nLoops` 和 `chunkSteps` 得 `ncclProxyOp.nsteps`。方向任务运行时，`ncclProxySubArgs.nsteps` 保存这个总预算。 |
+| `nchunksPerLoop: int` | `getLoopInfo` 填每通道本轮有几个逻辑块位置。Ring、RingTwice 取 `nRanks`，Tree 和 Pipeline 取 1，CollNet 取 `channels[0].collTree.nHeads`。 | Host 将它与 `nChannels`、`chunkEffectiveSize` 相乘得一轮容量，用于算 `nLoops`。AllGather 和 ReduceScatter 的这些位置分布在各 rank 段。 |
 | `chunkSize: int` | 逐点路径由 `ncclProxyComputeP2p` 写入，本通道的 GPU 原语一次最多处理多少字节。例如 800 KiB 通道段取 64 KiB | 一份写入 `ncclWorkElemP2p.chunkSize`，GPU 用于裁切 `nelem`；一份写入 `ncclProxyOp.chunkSize`，Host 据此预算步数 |
 | `channelId: int` | 逐点 `scheduleSend` / `scheduleRecv` 写入实际通道编号。例如第 2 段映射到通道 5 | `ncclProxyComputeP2p` 复制到 `proxyOp.channelId`。Host 用它定位 `channels[5].workFifo` 与对应对端连接，设备由 `blockIdx.x=5` 取通道 |
 

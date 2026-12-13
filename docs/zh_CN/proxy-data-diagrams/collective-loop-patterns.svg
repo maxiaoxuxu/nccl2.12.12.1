@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1014" viewBox="0 0 1200 1014" role="img" aria-labelledby="title desc">
+<title id="title">集合通信的 pattern 怎样分别给出每通道块数和每方向步数</title>
+<desc id="desc">源码 getPatternInfo 和 getLoopInfo 的全部已知集合模式。左列是操作与算法，中列进入每轮地址容量，右列进入单一连接方向的进度预算。例子有四个 rank，CollNet 有两个 head。</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#66869f"/></marker></defs>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<rect x="0" y="0" width="1200" height="1014" rx="0" fill="#f4f8fb" stroke="#f4f8fb"/>
+<text x="34" y="51" font-size="32" font-weight="700" fill="#172e45">同一轮的两种计数 · 数用户块位置，数连接推进</text>
+<text x="34" y="88" font-size="19" font-weight="400" fill="#172e45">getPatternInfo 按集合操作和算法选 pattern，getLoopInfo 按 pattern 填下表两列。例子用四个 rank。</text>
+
+<rect x="34" y="115" width="1132" height="52" rx="12" fill="#183955" stroke="#183955"/>
+<text x="52" y="147" font-size="20" font-weight="700" fill="#fff">集合操作与算法 → pattern</text>
+<text x="425" y="147" font-size="19" font-weight="700" fill="#fff">nchunksPerLoop · 块/通道/轮</text>
+<text x="786" y="147" font-size="19" font-weight="700" fill="#fff">nstepsPerLoop · 动作/方向/轮</text>
+
+<rect x="34" y="182" width="1132" height="78" rx="12" fill="#fff" stroke="#c0d3e1"/>
+<path d="M404 190v62 M767 190v62" stroke="#d8e3ed"/>
+<text x="52" y="212" font-size="18" font-weight="700" fill="#172e45">AllReduce + Ring</text>
+<text x="52" y="239" font-size="16" font-weight="400" fill="#172e45">ncclPatternRingTwice</text>
+<text x="425" y="212" font-size="21" font-weight="700" fill="#135a81">nRanks = 4</text>
+<text x="425" y="239" font-size="17" font-weight="400" fill="#172e45">每通道 4 个不同地址块</text>
+<text x="786" y="212" font-size="21" font-weight="700" fill="#7b4816">2 × (nRanks − 1) = 6</text>
+<text x="786" y="239" font-size="17" font-weight="400" fill="#172e45">归约分段、结果汇集各 3 次</text>
+<rect x="34" y="277" width="1132" height="78" rx="12" fill="#fff" stroke="#c0d3e1"/>
+<path d="M404 285v62 M767 285v62" stroke="#d8e3ed"/>
+<text x="52" y="307" font-size="18" font-weight="700" fill="#172e45">AllGather / ReduceScatter + Ring</text>
+<text x="52" y="334" font-size="16" font-weight="400" fill="#172e45">ncclPatternRing</text>
+<text x="425" y="307" font-size="21" font-weight="700" fill="#135a81">nRanks = 4</text>
+<text x="425" y="334" font-size="17" font-weight="400" fill="#172e45">4 个 rank 段内分别取一块</text>
+<text x="786" y="307" font-size="21" font-weight="700" fill="#7b4816">nRanks − 1 = 3</text>
+<text x="786" y="334" font-size="17" font-weight="400" fill="#172e45">同一方向只执行一个环阶段</text>
+<rect x="34" y="372" width="1132" height="78" rx="12" fill="#fff" stroke="#c0d3e1"/>
+<path d="M404 380v62 M767 380v62" stroke="#d8e3ed"/>
+<text x="52" y="402" font-size="18" font-weight="700" fill="#172e45">Broadcast / Reduce + Ring</text>
+<text x="52" y="429" font-size="16" font-weight="400" fill="#172e45">ncclPatternPipelineFrom / To</text>
+<text x="425" y="402" font-size="21" font-weight="700" fill="#135a81">1</text>
+<text x="425" y="429" font-size="17" font-weight="400" fill="#172e45">每通道从同一数组取一块</text>
+<text x="786" y="402" font-size="21" font-weight="700" fill="#7b4816">1</text>
+<text x="786" y="429" font-size="17" font-weight="400" fill="#172e45">每轮在链上每条有效边一次</text>
+<rect x="34" y="467" width="1132" height="78" rx="12" fill="#fff" stroke="#c0d3e1"/>
+<path d="M404 475v62 M767 475v62" stroke="#d8e3ed"/>
+<text x="52" y="497" font-size="18" font-weight="700" fill="#172e45">AllReduce + Tree</text>
+<text x="52" y="524" font-size="16" font-weight="400" fill="#172e45">ncclPatternTreeUpDown</text>
+<text x="425" y="497" font-size="21" font-weight="700" fill="#135a81">1</text>
+<text x="425" y="524" font-size="17" font-weight="400" fill="#172e45">每通道从同一数组取一块</text>
+<text x="786" y="497" font-size="21" font-weight="700" fill="#7b4816">1</text>
+<text x="786" y="524" font-size="17" font-weight="400" fill="#172e45">上行和下行是不同方向任务</text>
+<rect x="34" y="562" width="1132" height="78" rx="12" fill="#fff" stroke="#c0d3e1"/>
+<path d="M404 570v62 M767 570v62" stroke="#d8e3ed"/>
+<text x="52" y="592" font-size="18" font-weight="700" fill="#172e45">AllReduce + CollNet + Simple</text>
+<text x="52" y="619" font-size="16" font-weight="400" fill="#172e45">ncclPatternCollTreeUpDown</text>
+<text x="425" y="592" font-size="21" font-weight="700" fill="#135a81">nHeads = 2</text>
+<text x="425" y="619" font-size="17" font-weight="400" fill="#172e45">每通道每个 head 各一块</text>
+<text x="786" y="592" font-size="21" font-weight="700" fill="#7b4816">1</text>
+<text x="786" y="619" font-size="17" font-weight="400" fill="#172e45">按一条 head 的虚拟网络方向计</text>
+<rect x="34" y="657" width="1132" height="78" rx="12" fill="#f7f6ee" stroke="#c0d3e1"/>
+<path d="M404 665v62 M767 665v62" stroke="#d8e3ed"/>
+<text x="52" y="687" font-size="18" font-weight="700" fill="#172e45">Broadcast / Reduce + Tree</text>
+<text x="52" y="714" font-size="16" font-weight="400" fill="#172e45">ncclPatternTreeDown / Up</text>
+<text x="425" y="687" font-size="21" font-weight="700" fill="#135a81">1</text>
+<text x="425" y="714" font-size="17" font-weight="400" fill="#172e45">每通道一块</text>
+<text x="786" y="687" font-size="21" font-weight="700" fill="#7b4816">1</text>
+<text x="786" y="714" font-size="17" font-weight="400" fill="#172e45">有 switch 映射，标准调优不选</text>
+<path d="M591 736 L591 787" stroke="#66869f" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M947 736 L947 787" stroke="#66869f" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="34" y="800" width="638" height="147" rx="12" fill="#e9f5fb" stroke="#c0d3e1"/>
+<rect x="687" y="800" width="479" height="147" rx="12" fill="#fff4e5" stroke="#c0d3e1"/>
+<text x="51" y="833" font-size="23" font-weight="700" fill="#172e45">地址容量 → nLoops</text>
+<text x="51" y="871" font-size="20" font-weight="700" fill="#172e45">nChannels × nchunksPerLoop × chunkEffectiveSize</text>
+<text x="51" y="911" font-size="18" font-weight="400" fill="#172e45">向上取整：info.nBytes ÷ 上面这一轮的有效字节</text>
+<text x="705" y="833" font-size="23" font-weight="700" fill="#172e45">方向进度 → ncclProxyOp.nsteps</text>
+<text x="705" y="871" font-size="19" font-weight="700" fill="#172e45">nLoops × nstepsPerLoop × chunkSteps</text>
+<text x="705" y="911" font-size="18" font-weight="400" fill="#172e45">按一条有 Proxy 的连接方向存储</text>
+<text x="34" y="984" font-size="18" font-weight="400" fill="#172e45">CollNet 的 nHeads 来自 comm->channels[0].collTree.nHeads。逐点 Send/Recv 另按通道段字节数计算。</text>
+</g></svg>

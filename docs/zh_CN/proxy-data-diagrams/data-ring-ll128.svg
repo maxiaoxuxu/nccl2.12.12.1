@@ -172,5 +172,5 @@
 <rect x="42" y="1343" width="1116" height="110" rx="10" fill="#e8f3ff" stroke="#a6c7e3"/>
 <text x="59" y="1376" font-size="21" font-weight="700" fill="#153f68">LL128 的装填组与连接 step</text>
 <text x="59" y="1403" font-size="17" fill="#172e45">nstepsPerLoop=6，chunkSteps=1，sliceSteps=1。每条连接方向 nsteps=4 × 6 × 1=24。</text>
-<text x="59" y="1428" font-size="17" fill="#172e45">当前块的 146 个 warp 装填单位挤在同一个协议 step 内，连接每完成这样的原语调用推进一步。</text>
+<text x="59" y="1428" font-size="17" fill="#172e45">每轮有 2 通道 × nchunksPerLoop=4 个块/通道；146 个装填单位属于图中这一个连接 step。</text>
 </g></svg>

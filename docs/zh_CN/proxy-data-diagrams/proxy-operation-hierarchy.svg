@@ -52,6 +52,6 @@
 <rect x="0" y="969" width="1200" height="143" fill="#eff5fa"/>
 <rect x="42" y="985" width="1116" height="110" rx="10" fill="#e8f3ff" stroke="#a6c7e3"/>
 <text x="59" y="1018" font-size="21" font-weight="700" fill="#153f68">这条方向计划里哪三个值管当前一片</text>
-<text x="59" y="1045" font-size="17" fill="#172e45">nsteps=48 写入 sub；chunkSteps=4 和 sliceSteps=2 写入 args。nstepsPerLoop=6 来自 Host 的算法模式预算。</text>
+<text x="59" y="1045" font-size="17" fill="#172e45">sub 接收该方向 nsteps=48；args 接收 chunkSteps=4、sliceSteps=2。Host 已用 pattern 分别算出每通道 4 块和方向 6 次。</text>
 <text x="59" y="1070" font-size="17" fill="#172e45">到发送尾轮的首片时 transmitted=24；发送回调每接受一片加 2，并在连接 budget 到达 48 后结束该 sub。</text>
 </g></svg>

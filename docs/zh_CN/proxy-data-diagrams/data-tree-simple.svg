@@ -61,6 +61,6 @@
 <rect x="0" y="1053" width="1200" height="143" fill="#eff5fa"/>
 <rect x="42" y="1069" width="1116" height="110" rx="10" fill="#e8f3ff" stroke="#a6c7e3"/>
 <text x="59" y="1102" font-size="21" font-weight="700" fill="#153f68">Tree Simple 的单边连接预算</text>
-<text x="59" y="1129" font-size="17" fill="#172e45">每通道每轮 1 块；每条活跃父子方向边的 nstepsPerLoop=1、chunkSteps=1、sliceSteps=1。</text>
+<text x="59" y="1129" font-size="17" fill="#172e45">每通道 nchunksPerLoop=1；每条活跃父子方向边的 nstepsPerLoop=1、chunkSteps=1、sliceSteps=1。</text>
 <text x="59" y="1154" font-size="17" fill="#172e45">本例 nsteps=17 × 1 × 1=17。尾块实际写 14,000 B，仍推进 1 个连接 step。</text>
 </g></svg>

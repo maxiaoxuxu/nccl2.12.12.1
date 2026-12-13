@@ -97,9 +97,9 @@
 <rect x="24" y="955" width="1152" height="181" rx="10" fill="#fff" stroke="#c8d7e7"/>
 <text x="41" y="985" fill="#244a68" font-size="21" font-weight="700">为什么同一 count 产生不同的 loopSize、块起点和尾轮</text>
 <text x="41" y="1015" fill="#172d46" font-size="18">物理槽：Simple/LL/LL128 = 524,288 / 65,536 / 614,400 B；GPU 的有效率分别为 1、1/2、15/16。</text>
-<text x="41" y="1046" fill="#172d46" font-size="18">Ring 每轮 2 × 4 块，三协议基准块各为 524,288、8,192、144,000 个 float，三者乘 8 得各自 loopSize。</text>
-<text x="41" y="1077" fill="#172d46" font-size="18">Tree 每轮 2 块；Simple、LL128 由 Host 的 lastChunkSize 给 GPU，LL 用每步有效元素数。</text>
-<text x="41" y="1108" fill="#172d46" font-size="18">CollNet 每轮 2 × 2 块，lastChunkSize=32,768；各组合在尾轮用 count 与自己的 gridOffset 算剩余量。</text>
+<text x="41" y="1046" fill="#172d46" font-size="18">RingTwice：nchunksPerLoop=nRanks=4。2 通道 × 4 块 × 基准块元素数，得到各协议的 loopSize。</text>
+<text x="41" y="1077" fill="#172d46" font-size="18">TreeUpDown：nchunksPerLoop=1。两通道共两块；Simple、LL128 从 lastChunkSize 取基准块长。</text>
+<text x="41" y="1108" fill="#172d46" font-size="18">CollTreeUpDown：nchunksPerLoop=nHeads=2。两通道共四块；lastChunkSize=32,768 元素。</text>
 </g>
 <g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" aria-label="选中同一个逻辑块号，分别放大它在三种 Ring 协议里的容量">
 <rect x="0" y="1161" width="1200" height="420" rx="0" fill="#edf4fa" stroke="none" stroke-width="1"/>
@@ -131,7 +131,7 @@
 <rect x="0" y="1580" width="1200" height="168" fill="#eff5fa"/>
 <rect x="42" y="1596" width="1116" height="135" rx="10" fill="#e8f3ff" stroke="#a6c7e3"/>
 <text x="59" y="1629" font-size="21" font-weight="700" fill="#153f68">同一份输入的 Host 连接步数，跟上方的用户块位置分开读</text>
-<text x="59" y="1656" font-size="17" fill="#172e45">Ring 每通道每轮摆 4 块；每条方向 nstepsPerLoop=6 次。Simple 的 chunkSteps/sliceSteps=4/2，其余 Ring 协议=1/1。</text>
+<text x="59" y="1656" font-size="17" fill="#172e45">RingTwice：nstepsPerLoop=2 × (4 − 1)=6。Simple 的 chunkSteps/sliceSteps=4/2，其余 Ring 协议=1/1。</text>
 <text x="59" y="1681" font-size="17" fill="#172e45">Ring 的 nsteps：Simple 2×6×4=48；LL 65×6×1=390；LL128 4×6×1=24。</text>
-<text x="59" y="1706" font-size="17" fill="#172e45">Tree 各协议和 CollNet Simple 的 nstepsPerLoop=1、chunkSteps=1、sliceSteps=1，本例 nsteps 依次为 17、257、117、33。</text>
+<text x="59" y="1706" font-size="17" fill="#172e45">TreeUpDown 的每条父子方向边、CollTreeUpDown 的每条 head 网络方向边都取 nstepsPerLoop=1。</text>
 </g></svg>

@@ -10,7 +10,7 @@
 <rect x="32" y="163" width="548" height="165" rx="9" fill="#dcecff" stroke="#c5d7e7"/>
 <text x="47" y="192" font-size="20" font-weight="700" fill="#152e49" text-anchor="start">集合通信 · computeColl</text>
 <text x="47" y="219" font-size="17" font-weight="400" fill="#152e49" text-anchor="start">输入 4,197,804 个 float → info.nBytes = 16,791,216</text>
-<text x="47" y="243" font-size="17" font-weight="400" fill="#152e49" text-anchor="start">Ring Simple 预算 2 轮，每轮每方向 6 次块传递</text>
+<text x="47" y="243" font-size="17" font-weight="400" fill="#152e49" text-anchor="start">RingTwice：每轮每通道 4 块，固定方向传 6 次</text>
 <text x="47" y="267" font-size="17" font-weight="400" fill="#152e49" text-anchor="start">写 proxyOp.nsteps = 2 × 6 × 4 = 48</text>
 <text x="47" y="291" font-size="17" font-weight="400" fill="#152e49" text-anchor="start">工作项携带 count、bid 和 funcIndex，供 GPU 排块</text>
 <rect x="620" y="163" width="548" height="165" rx="9" fill="#dcecff" stroke="#c5d7e7"/>
@@ -96,7 +96,7 @@
 <rect x="0" y="1440" width="1200" height="218" fill="#edf4fa"/>
 <rect x="24" y="1452" width="1152" height="181" rx="10" fill="#fff" stroke="#c8d7e7"/>
 <text x="41" y="1482" fill="#244a68" font-size="21" font-weight="700">给图中四个层次各自的计量单位</text>
-<text x="41" y="1512" fill="#172d46" font-size="18">Host：物理 stepSize 按字节，chunkEffectiveSize 排轮，nLoops 为轮数，nsteps 是每方向连接的预算。</text>
+<text x="41" y="1512" fill="#172d46" font-size="18">Host：nchunksPerLoop 进入一轮有效字节；nstepsPerLoop 进入该方向的总步数。</text>
 <text x="41" y="1543" fill="#172d46" font-size="18">GPU：loopSize 按有效元素跨轮；chunk 决定本轮哪块；realChunkSize 决定本轮块间距。</text>
 <text x="41" y="1574" fill="#172d46" font-size="18">原语：Simple 的 SlicePerChunk/StepPerSlice 决定切片和耗步；LL/LL128 用协议行和 warp 装填单位。</text>
 <text x="41" y="1605" fill="#172d46" font-size="18">网络：Proxy 用 sizesFifo 锁定一次提交的字节数；后端只在这次请求内部按偏移继续切分。</text>
@@ -137,7 +137,7 @@
 <rect x="0" y="2077" width="1200" height="168" fill="#eff5fa"/>
 <rect x="42" y="2093" width="1116" height="135" rx="10" fill="#e8f3ff" stroke="#a6c7e3"/>
 <text x="59" y="2126" font-size="21" font-weight="700" fill="#153f68">切分变量随哪份描述走</text>
-<text x="59" y="2153" font-size="17" fill="#172e45">集合：nstepsPerLoop 来自 Host 的 pattern；nLoops 来自一轮有效容量。两者与 chunkSteps 相乘，写入 ncclProxyOp.nsteps。</text>
+<text x="59" y="2153" font-size="17" fill="#172e45">集合：nChannels × nchunksPerLoop × chunkEffectiveSize 得每轮容量；nLoops × nstepsPerLoop × chunkSteps 得 nsteps。</text>
 <text x="59" y="2178" font-size="17" fill="#172e45">运行态：args 保存 chunkSteps/sliceSteps；sub 保存 nsteps。GPU 的对应原语按片推进，网络取当前协议长度。</text>
 <text x="59" y="2203" font-size="17" fill="#172e45">逐点：先选择通道段，再由段长与 chunkSize 算 nsteps，chunkSteps=sliceSteps=1。</text>
 </g></svg>

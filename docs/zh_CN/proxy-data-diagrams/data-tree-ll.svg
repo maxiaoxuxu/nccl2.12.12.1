@@ -74,5 +74,5 @@
 <rect x="42" y="1285" width="1116" height="110" rx="10" fill="#e8f3ff" stroke="#a6c7e3"/>
 <text x="59" y="1318" font-size="21" font-weight="700" fill="#153f68">Tree LL 的单边连接预算</text>
 <text x="59" y="1345" font-size="17" fill="#172e45">每条活跃父子方向边 nstepsPerLoop=1、chunkSteps=1、sliceSteps=1；nsteps=257 × 1 × 1=257。</text>
-<text x="59" y="1370" font-size="17" fill="#172e45">非清理步中 1,750 个协议行属于当前一次原语占用的连接 step。</text>
+<text x="59" y="1370" font-size="17" fill="#172e45">nchunksPerLoop=1，每通道每轮一块；本尾块的 1,750 个协议行占一个连接 step。</text>
 </g></svg>

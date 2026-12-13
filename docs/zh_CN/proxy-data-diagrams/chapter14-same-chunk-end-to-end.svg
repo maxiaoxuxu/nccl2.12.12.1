@@ -13,7 +13,7 @@
 <text x="69" y="252" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">每代理连接方向：2 轮 × 6 次 × 4 step = 48</text>
 <rect x="618" y="173" width="527" height="120" rx="8" fill="#d9f3eb" stroke="#bdcfe2"/>
 <text x="632" y="201" font-size="18" font-weight="700" fill="#142d46" text-anchor="start">runRing · 在用户数组上定位同一个块号</text>
-<text x="632" y="228" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">loopSize=4,194,304 个 float，gridOffset 每轮加它</text>
+<text x="632" y="228" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">loopSize=2 通道 × 4 块/通道 × 524,288 元素</text>
 <text x="632" y="252" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">块号 chunk=2，位置系数 bid×4+chunk=6</text>
 <path d="M584 232H615" fill="none" stroke="#234b6b" stroke-width="2.25" marker-end="url(#arrow)"/>
 <rect x="33" y="320" width="1134" height="39" rx="7" fill="#234b6b" stroke="none"/>
@@ -130,6 +130,6 @@
 <rect x="0" y="1429" width="1200" height="143" fill="#eff5fa"/>
 <rect x="42" y="1445" width="1116" height="110" rx="10" fill="#e8f3ff" stroke="#a6c7e3"/>
 <text x="59" y="1478" font-size="21" font-weight="700" fill="#153f68">把两轮的位置接到同一个连接方向的步数预算</text>
-<text x="59" y="1505" font-size="17" fill="#172e45">nsteps=48：第一轮 24 步，第二轮 24 步；每轮 nstepsPerLoop=6 次连接动作，每次 chunkSteps=4。</text>
+<text x="59" y="1505" font-size="17" fill="#172e45">nsteps=48：nLoops=2，每轮 nstepsPerLoop=6 次方向动作，每次 chunkSteps=4，共 24 步/轮。</text>
 <text x="59" y="1530" font-size="17" fill="#172e45">两列跟踪的首发块都分两片，每片 sliceSteps=2。发送起始槽号码由绝对步取模得到。</text>
 </g></svg>

@@ -30,7 +30,7 @@
 <g transform="translate(0 66)">
 <rect x="36" y="346" width="32" height="30" rx="7" fill="#ffffff" stroke="#bfcedd"/>
 <text x="52" y="367" font-size="17" font-weight="700" text-anchor="middle" fill="#19344c">2</text>
-<text x="83" y="367" font-size="22" font-weight="700" text-anchor="start" fill="#19344c">从用户数组推出两轮 · 每轮在地址上有 2 通道 × 4 块 = 8 个位置</text>
+<text x="83" y="367" font-size="22" font-weight="700" text-anchor="start" fill="#19344c">一轮的地址空间 · nChannels=2 × nchunksPerLoop=4，共 8 个块位置</text>
 <rect x="36" y="389" width="887" height="58" rx="0" fill="#e8f3ff" stroke="#a7c7e4"/>
 <text x="479.5" y="414" font-size="16" font-weight="700" text-anchor="middle" fill="#19344c">loopSize = 2 通道 × 4 块/通道 × 524,288 元素/块 = 4,194,304 元素</text>
 <text x="479.5" y="437" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">首轮起始元素 gridOffset=0；每轮 4,194,304 元素 × 4 B/元素 = 16,777,216 B</text>
@@ -41,7 +41,7 @@
 <path d="M36 447V575 M923 447L1164 575" fill="none" stroke="#17466b" stroke-width="1.7" stroke-dasharray="6 5"/>
 <text x="55" y="472" font-size="18" font-weight="700" fill="#19344c" text-anchor="start">轮数 nLoops=⌈本 rank 总字节数 ÷ 每轮有效字节数⌉=⌈16,791,216 B ÷ 16,777,216 B⌉=2。</text>
 <text x="55" y="501" font-size="17" font-weight="400" fill="#19344c" text-anchor="start">向上取整保留尾轮。尾轮起点是 4,194,304，输入终点 count=4,197,804，相减余 3,500 元素。</text>
-<text x="55" y="530" font-size="17" font-weight="700" fill="#19344c" text-anchor="start">块位置 = bid × nRanks + chunk。bid 是逻辑通道号，nRanks=4 给出每通道4块，chunk 是通道内块号。</text>
+<text x="55" y="530" font-size="17" font-weight="700" fill="#19344c" text-anchor="start">块位置 = bid × nRanks + chunk。bid 是通道号，nRanks=4 即 nchunksPerLoop，chunk 是通道内块号。</text>
 <text x="55" y="559" font-size="16" font-weight="400" fill="#19344c" text-anchor="start">表中高亮位置号 6 = 通道号 1 × 每通道 4 块 + 块号 2。每格下方的数是它在用户数组里的起始元素下标。</text>
 <g transform="translate(0 47)">
 <rect x="36" y="528" width="141" height="60" rx="0" fill="#e8f3ff" stroke="#a7c7e4"/>
@@ -204,7 +204,7 @@
 <text x="816" y="848" font-size="19" font-weight="700" fill="#754a18">−1 · 每阶段走到其余 rank</text>
 <text x="816" y="877" font-size="17" fill="#19344c">首发方已有本地贡献或最终结果。</text>
 <text x="816" y="903" font-size="17" fill="#19344c">沿环跨到另外 4−1=3 个 rank。</text>
-<text x="36" y="966" font-size="19" font-weight="700" fill="#19344c">nstepsPerLoop = 2 个阶段 ×（4 个 rank − 1 个起点）= 6 次发送/轮。固定 rank 3 → 0 计数。</text>
+<text x="36" y="966" font-size="19" font-weight="700" fill="#19344c">nstepsPerLoop = 2 个阶段 ×（nRanks=4 − 1）= 6 次/轮。每阶段在 rank 3 → 0 上发送 3 次。</text>
 </g>
 <g transform="translate(0 1059)">
 <rect x="36" y="880" width="564" height="52" rx="0" fill="#e8f3ff" stroke="#a7c7e4"/>

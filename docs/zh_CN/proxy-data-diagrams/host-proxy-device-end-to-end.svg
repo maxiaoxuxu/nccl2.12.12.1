@@ -42,13 +42,13 @@
 <rect x="32" y="589" width="356" height="156" rx="10" fill="#e4efff" stroke="#c8d8e7"/>
 <text x="47" y="618" text-anchor="start" font-size="19" font-weight="700" fill="#142b44">4 · ncclAllReduce → ncclInfo</text>
 <text x="47" y="645" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">应用传两个 GPU 地址与 count</text>
-<text x="47" y="669" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">computeColl 按通道和有效容量排轮</text>
+<text x="47" y="669" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">computeColl：2 通道 × 4 块/通道排一轮</text>
 <text x="47" y="693" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">GPU 工作项写 bid，同时给 Proxy</text>
 <text x="47" y="717" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">写 channelId、chunkSteps 和 nsteps</text>
 <rect x="422" y="589" width="356" height="156" rx="10" fill="#ece6ff" stroke="#c8d8e7"/>
 <text x="437" y="618" text-anchor="start" font-size="19" font-weight="700" fill="#142b44">5A · Host 发布，Progress 消费</text>
 <text x="437" y="645" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">ncclProxyStart 发布剩余计划</text>
-<text x="437" y="669" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">2 轮 × 6 次 × 4 step = 48 step</text>
+<text x="437" y="669" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">2 轮 × 6 次/轮 × 4 step/次 = 48 step</text>
 <text x="437" y="693" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">sliceSteps=2，接收可预先挂起</text>
 <text x="437" y="717" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">Progress 取计划形成 args / subs</text>
 <rect x="812" y="589" width="356" height="156" rx="10" fill="#def5ee" stroke="#c8d8e7"/>

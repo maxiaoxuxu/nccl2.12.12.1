@@ -8,8 +8,8 @@
 <text x="58" y="142" font-size="21" font-weight="700" text-anchor="start" fill="#fff">首轮用户数据 · loopSize = 4,194,304 个元素</text>
 <path d="M867.5 284H1001.25 L1135 434H65 Z" fill="#e1eef9" stroke="none" stroke-width="2"/>
 <path d="M867.5 284L65 434 M1001.25 284L1135 434" fill="none" stroke="#2e6395" stroke-width="2" stroke-dasharray="6 5"/>
-<text x="332.5" y="185" font-size="18" font-weight="700" text-anchor="middle" fill="#142e47">bid=0，每通道 4 块</text>
-<text x="867.5" y="185" font-size="18" font-weight="700" text-anchor="middle" fill="#142e47">bid=1，每通道 4 块</text>
+<text x="332.5" y="185" font-size="18" font-weight="700" text-anchor="middle" fill="#142e47">bid=0 · nchunksPerLoop=4</text>
+<text x="867.5" y="185" font-size="18" font-weight="700" text-anchor="middle" fill="#142e47">bid=1 · nchunksPerLoop=4</text>
 <rect x="65" y="199" width="133.75" height="85" rx="0" fill="#dcecff" stroke="#b9cde0" stroke-width="1"/>
 <text x="131.875" y="235.16666666666666" font-size="17" font-weight="700" text-anchor="middle" fill="#142e47">chunk 0</text>
 <text x="131.875" y="259.16666666666663" font-size="17" font-weight="400" text-anchor="middle" fill="#142e47">0</text>

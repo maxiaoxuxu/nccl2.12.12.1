@@ -14,7 +14,7 @@
 <text x="1019.5" y="189.3" font-size="16" font-weight="700" fill="#132d46" text-anchor="middle">尾轮起点 4,194,304</text>
 <text x="1019.5" y="212.3" font-size="16" font-weight="400" fill="#132d46" text-anchor="middle">尚有 3,500 元素</text>
 <rect x="355" y="254" width="490" height="30" rx="14" fill="#fff" stroke="#bbcee2" stroke-width="1"/>
-<text x="600" y="275" font-size="18" font-weight="700" fill="#214968" text-anchor="middle">展开尾轮的名义块；上方尾轮宽度为示意</text>
+<text x="600" y="275" font-size="18" font-weight="700" fill="#214968" text-anchor="middle">展开尾轮 · 两个通道各取 nHeads=2 个块位置</text>
 <path d="M65 397H332.5L1135 540H65Z" stroke="none" stroke-width="2" fill="#e1eef9"/>
 <path d="M65 397L65 540 M332.5 397L1135 540" stroke="#2c6595" stroke-width="2" fill="none" stroke-dasharray="7 5"/>
 <rect x="65" y="310" width="267.5" height="87" rx="0" fill="#ffe9a9" stroke="#9c5304" stroke-width="2.5"/>
