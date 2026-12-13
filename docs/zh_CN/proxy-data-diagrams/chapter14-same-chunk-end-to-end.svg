@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1430" viewBox="0 0 1200 1430" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1572" viewBox="0 0 1200 1572" role="img" aria-labelledby="title desc">
 <title id="title">同一块跨两轮后怎样继续发送</title><desc id="desc">同一个逻辑块在首轮和尾轮的地址、切片长度、协议槽和网络收发，连接到窗口归还条件，并标注任务编号、共享计划、运行组及缓冲回收。</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#234b6b"/></marker></defs>
 <g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
@@ -126,4 +126,10 @@
 <text x="70" y="1308" font-size="17" fill="#19324b">尾片在该 sub 的相对步 24，在专用槽 0 交接 1712 B。此前可归还共享计划槽，sub 继续沿连接推进。</text>
 <text x="70" y="1333" font-size="17" fill="#19324b">发送 sub 累计完成 48 步后结束。运行组全部子项完成，才把整个 args 放回本地运行参数池。</text>
 </g>
-</svg>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
+<rect x="0" y="1429" width="1200" height="143" fill="#eff5fa"/>
+<rect x="42" y="1445" width="1116" height="110" rx="10" fill="#e8f3ff" stroke="#a6c7e3"/>
+<text x="59" y="1478" font-size="21" font-weight="700" fill="#153f68">把两轮的位置接到同一个连接方向的步数预算</text>
+<text x="59" y="1505" font-size="17" fill="#172e45">nsteps=48：第一轮 24 步，第二轮 24 步；每轮 nstepsPerLoop=6 次连接动作，每次 chunkSteps=4。</text>
+<text x="59" y="1530" font-size="17" fill="#172e45">两列跟踪的首发块都分两片，每片 sliceSteps=2。发送起始槽号码由绝对步取模得到。</text>
+</g></svg>

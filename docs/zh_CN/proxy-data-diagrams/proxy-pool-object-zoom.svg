@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1527" viewBox="0 0 1200 1527" role="img" aria-labelledby="title desc">
+<title id="title">沿共享计划池把一次逐点 Proxy 任务逐层放大</title><desc id="desc">沿用通道 5 的 800 KiB / 288 KiB 双子项算例 · 提交者本机索引 2，目标 Proxy 本机索引 0</desc>
+<defs><marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path fill="#55738d" d="M0 0L10 4L0 8Z"/></marker></defs>
+<rect width="1200" height="1527" fill="#eff5fa"/><g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
+<text x="42" y="49" font-size="33" font-weight="700" text-anchor="start" fill="#172e45">沿共享计划池把一次逐点 Proxy 任务逐层放大</text>
+<text x="42" y="80" font-size="18" font-weight="400" text-anchor="start" fill="#172e45">沿用通道 5 的 800 KiB / 288 KiB 双子项算例 · 提交者本机索引 2，目标 Proxy 本机索引 0</text>
+<rect x="42" y="102" width="30" height="28" rx="7" fill="#fff" stroke="#bfcfe0"/>
+<text x="57" y="123" font-size="16" font-weight="700" text-anchor="middle" fill="#172e45">1</text>
+<text x="86" y="123" font-size="22" font-weight="700" text-anchor="start" fill="#172e45">选目标 Proxy 的共享计划池 · Host 的 proxyOps[0].pool 映射这块内存</text>
+<rect x="42" y="143" width="1116" height="103" rx="9" fill="#fff" stroke="#bfcfe0"/>
+<text x="58" y="171" font-size="19" font-weight="700" text-anchor="start" fill="#172e45">ops[65536] · 64 个预留区 × 每区 1,024 个计划 × 64 B = 4 MiB 计划数组</text>
+<rect x="58" y="181" width="174" height="56" rx="0" fill="#e8f3ff" stroke="#a6c7e3"/>
+<text x="145" y="207" font-size="17" font-weight="700" text-anchor="middle" fill="#172e45">r=0</text>
+<text x="145" y="230" font-size="15" font-weight="400" text-anchor="middle" fill="#172e45">[0,1024)</text>
+<rect x="232" y="181" width="184" height="56" rx="0" fill="#e8f3ff" stroke="#a6c7e3"/>
+<text x="324" y="207" font-size="17" font-weight="700" text-anchor="middle" fill="#172e45">r=1</text>
+<text x="324" y="230" font-size="15" font-weight="400" text-anchor="middle" fill="#172e45">[1024,2048)</text>
+<rect x="416" y="181" width="221" height="56" rx="0" fill="#fff2dc" stroke="#e3c18a"/>
+<text x="526.5" y="207" font-size="17" font-weight="700" text-anchor="middle" fill="#172e45">r=2</text>
+<text x="526.5" y="230" font-size="15" font-weight="400" text-anchor="middle" fill="#172e45">[2048,3072)</text>
+<rect x="637" y="181" width="299" height="56" rx="0" fill="#e8f3ff" stroke="#a6c7e3"/>
+<text x="786.5" y="207" font-size="17" font-weight="700" text-anchor="middle" fill="#172e45">中间分区</text>
+<text x="786.5" y="230" font-size="15" font-weight="400" text-anchor="middle" fill="#172e45">r=3 … 62</text>
+<rect x="936" y="181" width="205" height="56" rx="0" fill="#e8f3ff" stroke="#a6c7e3"/>
+<text x="1038.5" y="207" font-size="17" font-weight="700" text-anchor="middle" fill="#172e45">r=63</text>
+<text x="1038.5" y="230" font-size="15" font-weight="400" text-anchor="middle" fill="#172e45">[64512,65536)</text>
+<path d="M416 247v17H60v31" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)" stroke-dasharray="5 5"/>
+<path d="M637 247v17h501v31" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)" stroke-dasharray="5 5"/>
+<rect x="42" y="269" width="30" height="28" rx="7" fill="#fff" stroke="#bfcfe0"/>
+<text x="57" y="290" font-size="16" font-weight="700" text-anchor="middle" fill="#172e45">2</text>
+<text x="86" y="290" font-size="22" font-weight="700" text-anchor="start" fill="#172e45">放大提交者 2 的计划槽 · 从 freeOps[2] 领整条空闲链，本地只留余链头</text>
+<rect x="60" y="312" width="270" height="60" rx="0" fill="#fff2dc" stroke="#e3c18a"/>
+<text x="195" y="338" font-size="17" font-weight="700" text-anchor="middle" fill="#172e45">ops[2048]</text>
+<text x="195" y="361" font-size="15" font-weight="400" text-anchor="middle" fill="#172e45">领出并写计划 A</text>
+<rect x="330" y="312" width="270" height="60" rx="0" fill="#fff2dc" stroke="#e3c18a"/>
+<text x="465" y="338" font-size="17" font-weight="700" text-anchor="middle" fill="#172e45">ops[2049]</text>
+<text x="465" y="361" font-size="15" font-weight="400" text-anchor="middle" fill="#172e45">领出并写计划 B</text>
+<rect x="600" y="312" width="332" height="60" rx="0" fill="#e8f3ff" stroke="#a6c7e3"/>
+<text x="766" y="338" font-size="17" font-weight="700" text-anchor="middle" fill="#172e45">ops[2050] 到 ops[3070]</text>
+<text x="766" y="361" font-size="15" font-weight="400" text-anchor="middle" fill="#172e45">本地 freeOp 可指向 2050</text>
+<rect x="932" y="312" width="206" height="60" rx="0" fill="#e8f3ff" stroke="#a6c7e3"/>
+<text x="1035" y="338" font-size="17" font-weight="700" text-anchor="middle" fill="#172e45">ops[3071]</text>
+<text x="1035" y="361" font-size="15" font-weight="400" text-anchor="middle" fill="#172e45">空闲尾的 next = −1</text>
+<text x="60" y="407" font-size="18" font-weight="400" text-anchor="start" fill="#172e45">CAS 取链后共享 freeOps[2] 可暂为 −1。Host 持有的是索引，计划的位置始终在共享数组中。</text>
+<path d="M195 374v58H324v27" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M465 374v58H876v27" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="42" y="433" width="30" height="28" rx="7" fill="#fff" stroke="#bfcfe0"/>
+<text x="57" y="454" font-size="16" font-weight="700" text-anchor="middle" fill="#172e45">3</text>
+<text x="86" y="454" font-size="22" font-weight="700" text-anchor="start" fill="#172e45">放大两条 64 B 的 ncclProxyOp · 槽号不同，同一个逐点工作记录编号</text>
+<rect x="60" y="470" width="528" height="115" rx="9" fill="#e8f3ff" stroke="#a6c7e3"/>
+<text x="75" y="499" font-size="20" font-weight="700" text-anchor="start" fill="#153f68">计划 A · ops[2048]</text>
+<text x="75" y="526" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">连接 A，channelId=5，nbytes=800 KiB，nsteps=13</text>
+<text x="75" y="549" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">opCount = workFifoTail − 1 = 41 − 1 = 40</text>
+<rect x="612" y="470" width="526" height="115" rx="9" fill="#e8f3ff" stroke="#a6c7e3"/>
+<text x="627" y="499" font-size="20" font-weight="700" text-anchor="start" fill="#153f68">计划 B · ops[2049]</text>
+<text x="627" y="526" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">连接 B，channelId=5，nbytes=288 KiB，nsteps=5</text>
+<text x="627" y="549" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">也是 opCount=40，共用同一个发送追加位置</text>
+<path d="M324 586v27H600v36" fill="none" stroke="#55738d" stroke-width="2"/>
+<path d="M876 586v27H600v38" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="42" y="623" width="30" height="28" rx="7" fill="#fff" stroke="#bfcfe0"/>
+<text x="57" y="644" font-size="16" font-weight="700" text-anchor="middle" fill="#172e45">4</text>
+<text x="86" y="644" font-size="22" font-weight="700" text-anchor="start" fill="#172e45">Progress 复制到本地池的一条 args · 合并前检查共享、编号、公共字段与 Ready</text>
+<rect x="60" y="657" width="1078" height="59" rx="8" fill="#f2ebff" stroke="#c6b8eb"/>
+<rect x="60" y="657" width="396" height="59" rx="8" fill="#fff2dc" stroke="#e3c18a"/>
+<text x="258" y="691" font-size="18" font-weight="700" text-anchor="middle" fill="#795111">假设取本批第一条 elems[0] · 选中展开</text>
+<text x="789" y="691" font-size="18" text-anchor="middle" fill="#514181">elems[1] 到 elems[2047] · 批内其余运行记录</text>
+<path d="M60 717v43 M456 717v24h682v19" fill="none" stroke="#55738d" stroke-width="2" stroke-dasharray="5 5" marker-end="url(#arrow)"/>
+<rect x="60" y="762" width="1078" height="154" rx="9" fill="#f2ebff" stroke="#c6b8eb"/>
+<text x="76" y="790" font-size="19" font-weight="700" text-anchor="start" fill="#172e45">一批 ncclProxyPool 有 2048 条 args。此处放大其中一条，args-&gt;opCount=40，nsubs=2。</text>
+<rect x="76" y="819" width="336" height="70" rx="0" fill="#fff2dc" stroke="#e3c18a"/>
+<text x="244" y="845" font-size="17" font-weight="700" text-anchor="middle" fill="#172e45">subs[0] · 连接 A</text>
+<text x="244" y="868" font-size="15" font-weight="400" text-anchor="middle" fill="#172e45">nbytes=800 KiB；nsteps=13</text>
+<rect x="412" y="819" width="336" height="70" rx="0" fill="#fff2dc" stroke="#e3c18a"/>
+<text x="580" y="845" font-size="17" font-weight="700" text-anchor="middle" fill="#172e45">subs[1] · 连接 B</text>
+<text x="580" y="868" font-size="15" font-weight="400" text-anchor="middle" fill="#172e45">nbytes=288 KiB；nsteps=5</text>
+<rect x="748" y="819" width="372" height="70" rx="0" fill="#edf2f8" stroke="#bdcfe1"/>
+<text x="934" y="845" font-size="17" font-weight="700" text-anchor="middle" fill="#172e45">subs[2] 到 subs[31]</text>
+<text x="934" y="868" font-size="15" font-weight="400" text-anchor="middle" fill="#172e45">内嵌预留位置，本组未使用</text>
+<text x="76" y="948" font-size="18" font-weight="400" text-anchor="start" fill="#172e45">复制完成即归还共享的 ops[2048] 和 ops[2049]。本地 args/subs 继续保有连接、预算和进度。</text>
+<path d="M244 917v57" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)" stroke-dasharray="5 5"/>
+<path d="M580 917v57h285v12" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)" stroke-dasharray="5 5"/>
+<rect x="42" y="990" width="30" height="28" rx="7" fill="#fff" stroke="#bfcfe0"/>
+<text x="57" y="1011" font-size="16" font-weight="700" text-anchor="middle" fill="#172e45">5</text>
+<text x="86" y="1011" font-size="22" font-weight="700" text-anchor="start" fill="#172e45">分别放大每个 sub 的最后一个 chunk · 一个 chunk = 一个 slice = 1 step</text>
+<rect x="60" y="1027" width="528" height="126" rx="9" fill="#e8f7ef" stroke="#a4cdb9"/>
+<text x="75" y="1056" font-size="20" font-weight="700" text-anchor="start" fill="#215440">A 的第 13 片 · 段内 offset 768 KiB</text>
+<text x="75" y="1083" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">相对步 12 → 协议控制槽 4，实际 32 KiB</text>
+<text x="75" y="1106" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">共享数据槽 (12 % 8) × nsubs + 0 = 8</text>
+<text x="75" y="1129" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">通道 5 的共享基址偏移 (5 × 16 + 8) × 128 KiB</text>
+<rect x="612" y="1027" width="526" height="126" rx="9" fill="#e8f7ef" stroke="#a4cdb9"/>
+<text x="627" y="1056" font-size="20" font-weight="700" text-anchor="start" fill="#215440">B 的第 5 片 · 段内 offset 256 KiB</text>
+<text x="627" y="1083" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">相对步 4 → 本连接的协议控制槽 4，实际 32 KiB</text>
+<text x="627" y="1106" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">共享数据槽 (4 % 8) × nsubs + 1 = 9</text>
+<text x="627" y="1129" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">通道 5 的共享基址偏移 (5 × 16 + 9) × 128 KiB</text>
+<path d="M324 1154v32" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M875 1154v32" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="42" y="1191" width="30" height="28" rx="7" fill="#fff" stroke="#bfcfe0"/>
+<text x="57" y="1212" font-size="16" font-weight="700" text-anchor="middle" fill="#172e45">6</text>
+<text x="86" y="1212" font-size="22" font-weight="700" text-anchor="start" fill="#172e45">放大各自的 128 KiB 共享数据槽 · 实际每次发 32 KiB</text>
+<rect x="60" y="1242" width="512" height="46" rx="0" fill="#edf2f8" stroke="#bdcfe1"/>
+<rect x="60" y="1242" width="128" height="46" rx="0" fill="#fff2dc" stroke="#e3c18a"/>
+<text x="124" y="1271" font-size="17" font-weight="700" text-anchor="middle" fill="#172e45">32 KiB</text>
+<text x="210" y="1271" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">共享池内偏移 11264 KiB</text>
+<rect x="612" y="1242" width="512" height="46" rx="0" fill="#edf2f8" stroke="#bdcfe1"/>
+<rect x="612" y="1242" width="128" height="46" rx="0" fill="#fff2dc" stroke="#e3c18a"/>
+<text x="676" y="1271" font-size="17" font-weight="700" text-anchor="middle" fill="#172e45">32 KiB</text>
+<text x="762" y="1271" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">共享池内偏移 11392 KiB</text>
+<rect x="42" y="1322" width="1116" height="139" rx="9" fill="#f2ebff" stroke="#c6b8eb"/>
+<text x="57" y="1351" font-size="20" font-weight="700" text-anchor="start" fill="#514181">三次回收从图里的三个位置发生</text>
+<text x="57" y="1378" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">共享计划槽：拷贝成运行参数后返回 freeOps[2]，Host 能重写。</text>
+<text x="57" y="1401" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">数据槽：当前网络发送完成后前进 sub-&gt;done。B 完成时它自己的 done=5，运行组仍有 2 个有效 sub。</text>
+<text x="57" y="1424" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">本地 args：A 的 done 也到 13，args-&gt;done=2，整组摘除并还给 state-&gt;pool。</text>
+</g></svg>

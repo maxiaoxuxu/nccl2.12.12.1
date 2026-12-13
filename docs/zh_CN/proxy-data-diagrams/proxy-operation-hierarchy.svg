@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="970" viewBox="0 0 1200 970" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1112" viewBox="0 0 1200 1112" role="img" aria-labelledby="title desc">
 <title id="title">跟同一片数据走：GPU 怎样切，Proxy 怎样在池中找到它</title><desc id="desc">Ring AllReduce / Simple · rank 3 → rank 0，逻辑 bid=1、chunk=2 · 例中发送连接用专用缓冲</desc>
 <defs><marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path fill="#55738d" d="M0 0L10 4L0 8Z"/></marker></defs>
 <rect width="1200" height="970" fill="#edf4fa"/><g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
@@ -48,4 +48,10 @@
 <text x="52" y="830" font-size="20" font-weight="700" text-anchor="start" fill="#6f481d">回收先后 · 连接进度和组进度一起读</text>
 <text x="52" y="858" font-size="17" font-weight="400" text-anchor="start" fill="#19324b">网络完成后 sub-&gt;done 按每片 2 步前进。它走到 48 时，args-&gt;done 计为完成一条子项。</text>
 <text x="52" y="882" font-size="17" font-weight="400" text-anchor="start" fill="#19324b">一个 sub 跨两轮的很多片。完成的参数记录归还本地池，各片的协议槽按网络完成或 GPU 消费分别复用。</text>
+</g><g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
+<rect x="0" y="969" width="1200" height="143" fill="#eff5fa"/>
+<rect x="42" y="985" width="1116" height="110" rx="10" fill="#e8f3ff" stroke="#a6c7e3"/>
+<text x="59" y="1018" font-size="21" font-weight="700" fill="#153f68">这条方向计划里哪三个值管当前一片</text>
+<text x="59" y="1045" font-size="17" fill="#172e45">nsteps=48 写入 sub；chunkSteps=4 和 sliceSteps=2 写入 args。nstepsPerLoop=6 来自 Host 的算法模式预算。</text>
+<text x="59" y="1070" font-size="17" fill="#172e45">到发送尾轮的首片时 transmitted=24；发送回调每接受一片加 2，并在连接 budget 到达 48 后结束该 sub。</text>
 </g></svg>

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1138" viewBox="0 0 1200 1138" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1280" viewBox="0 0 1200 1280" role="img" aria-labelledby="title desc">
 <title id="title">Simple｜把一个满块放大到四个协议槽</title><desc id="desc">从首轮八块选择一个，块分成两片四步，再看一槽中字节；尾轮用同一连接的空片对照。</desc>
 <g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
 <rect x="0" y="0" width="1200" height="1138" rx="0" fill="#edf4fa" stroke="none" stroke-width="1"/>
@@ -87,4 +87,10 @@
 <text x="867.5" y="1049" font-size="18" font-weight="700" text-anchor="middle" fill="#142e47">slice 1 · step 26 → 28 · 空片</text>
 <text x="65" y="1091" font-size="18" font-weight="400" text-anchor="start" fill="#435f79">同一条连接在尾轮再次用到 slot 0 和 slot 2。图中小格表示数据与槽的对应关系。</text>
 </g>
-</svg>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
+<rect x="0" y="1137" width="1200" height="143" fill="#eff5fa"/>
+<rect x="42" y="1153" width="1116" height="110" rx="10" fill="#e8f3ff" stroke="#a6c7e3"/>
+<text x="59" y="1186" font-size="21" font-weight="700" fill="#153f68">一块、两片、四步在连接预算中的位置</text>
+<text x="59" y="1213" font-size="17" fill="#172e45">选中的块占 chunkSteps=4。每片 sliceSteps=2，满片跨度 2 × stepSize=1 MiB。</text>
+<text x="59" y="1238" font-size="17" fill="#172e45">本连接方向每轮 nstepsPerLoop=6 次块级推进；两轮的 nsteps=2 × 6 × 4=48。</text>
+</g></svg>

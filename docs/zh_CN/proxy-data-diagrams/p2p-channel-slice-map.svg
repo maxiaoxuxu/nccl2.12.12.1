@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1183" viewBox="0 0 1200 1183" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1350" viewBox="0 0 1200 1350" role="img" aria-labelledby="title desc">
 <title id="title">逐点 Send/Recv｜从用户消息放大到最后一片</title><desc id="desc">CPU 划通道段；GPU 按 chunkSize 将通道段切成原语片。相同的实际长度在不同传输缓冲中以不同偏移寻址。</desc>
 <g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
 <rect x="0" y="0" width="1200" height="1183" rx="0" fill="#edf4fa" stroke="none" stroke-width="1"/>
@@ -85,4 +85,11 @@
 <text x="65" y="1075" font-size="17" font-weight="400" text-anchor="start" fill="#142e47">默认每块 128 KiB，GPU 切 6 个满块 + 1 个 32 KiB 尾块。使用协议槽时，第 7 片以 step 6 开始。</text>
 <text x="65" y="1106" font-size="17" font-weight="400" text-anchor="start" fill="#142e47">缓冲地址由 P2P Read / Write 的连接映射提供。GPU 推进本机通信，该连接没有普通 NET Proxy 收发请求。</text>
 </g>
-</svg>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
+<rect x="0" y="1182" width="1200" height="168" fill="#eff5fa"/>
+<rect x="42" y="1198" width="1116" height="135" rx="10" fill="#e8f3ff" stroke="#a6c7e3"/>
+<text x="59" y="1231" font-size="21" font-weight="700" fill="#153f68">逐点的 13 步怎样从字节段得到</text>
+<text x="59" y="1258" font-size="17" fill="#172e45">逐点 Simple：chunkSteps=1，sliceSteps=1。每通道段独立用 nsteps=max(1, ceil(nbytes/chunkSize))。</text>
+<text x="59" y="1283" font-size="17" fill="#172e45">通道 1：1536÷128=12 步。通道 5：ceil(800÷64)=13 步，12 个 64 KiB 满片和一个 32 KiB 尾片。</text>
+<text x="59" y="1308" font-size="17" fill="#172e45">集合的 nstepsPerLoop 用于按算法模式预算一轮；逐点这里直接按通道段计算。</text>
+</g></svg>

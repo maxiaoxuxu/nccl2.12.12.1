@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1260" viewBox="0 0 1200 1260" role="img" aria-labelledby="title description">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1402" viewBox="0 0 1200 1402" role="img" aria-labelledby="title description">
 <title id="title">放大同一工作记录下的两个 NET 发送子项</title><desc id="description">逐点算例 · 通道 5、同一共享追加位置、opCount=40，A 和 B 各有自己的用户缓冲和连接计数。另标出共享计划槽如何归入本地运行组</desc>
 <defs><marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path fill="#55738d" d="M0 0L10 4L0 8Z"/></marker></defs>
 <rect width="1200" height="1260" rx="16" fill="#fff"/>
@@ -107,4 +107,10 @@
 <text x="59" y="1146" font-size="17" fill="#19324b">同一共享追加位置把两条计划转成同一 args 的 subs[0] / subs[1]。两个共享计划槽复制完成后归还。</text>
 <text x="59" y="1171" font-size="17" fill="#19324b">两个数据位置分别用当前 s 和 nsubs 算出；尾片都用协议控制槽 4，实际共享池内槽是 8 和 9。</text>
 </g>
-</svg>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
+<rect x="0" y="1259" width="1200" height="143" fill="#eff5fa"/>
+<rect x="42" y="1275" width="1116" height="110" rx="10" fill="#e8f3ff" stroke="#a6c7e3"/>
+<text x="59" y="1308" font-size="21" font-weight="700" fill="#153f68">两个 sub 和两份步数预算在同一条 args 中</text>
+<text x="59" y="1335" font-size="17" fill="#172e45">公共 args：opCount=40、nsubs=2、chunkSteps=1、sliceSteps=1。A 的 sub-&gt;nsteps=13，B 的 sub-&gt;nsteps=5。</text>
+<text x="59" y="1360" font-size="17" fill="#172e45">用 chunkSize=64 KiB 在各自通道段迭代。长度分别裁尾，网络按两个连接自己的槽和长度投递。</text>
+</g></svg>

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1581" viewBox="0 0 1200 1581" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1748" viewBox="0 0 1200 1748" role="img" aria-labelledby="title desc">
 <title id="title">AllReduce｜算法和协议怎么改变同一轮的块布局</title>
 <desc id="desc">首轮从 gridOffset 等于零开始，选 bid 等于一。Ring 追踪 chunk 等于二，CollNet 追踪 headRank 等于零。</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#253f5c"/></marker></defs>
@@ -127,4 +127,11 @@
 <text x="51" y="1501" font-size="17" font-weight="400" fill="#435f7a" text-anchor="start">上方三格示意同一逻辑编号，Simple 首轮基准块为 524,288 元素，LL 为 8,192，LL128 为 144,000。</text>
 <text x="51" y="1531" font-size="17" font-weight="400" fill="#435f7a" text-anchor="start">下方按成分汇总容量。实际存放时每行 120 B 数据、8 B 标记，行内位置见 LL128 的逐层放大图。</text>
 </g>
-</svg>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
+<rect x="0" y="1580" width="1200" height="168" fill="#eff5fa"/>
+<rect x="42" y="1596" width="1116" height="135" rx="10" fill="#e8f3ff" stroke="#a6c7e3"/>
+<text x="59" y="1629" font-size="21" font-weight="700" fill="#153f68">同一份输入的 Host 连接步数，跟上方的用户块位置分开读</text>
+<text x="59" y="1656" font-size="17" fill="#172e45">Ring 每通道每轮摆 4 块；每条方向 nstepsPerLoop=6 次。Simple 的 chunkSteps/sliceSteps=4/2，其余 Ring 协议=1/1。</text>
+<text x="59" y="1681" font-size="17" fill="#172e45">Ring 的 nsteps：Simple 2×6×4=48；LL 65×6×1=390；LL128 4×6×1=24。</text>
+<text x="59" y="1706" font-size="17" fill="#172e45">Tree 各协议和 CollNet Simple 的 nstepsPerLoop=1、chunkSteps=1、sliceSteps=1，本例 nsteps 依次为 17、257、117、33。</text>
+</g></svg>

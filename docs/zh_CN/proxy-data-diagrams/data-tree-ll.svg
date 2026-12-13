@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1270" viewBox="0 0 1200 1270" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1412" viewBox="0 0 1200 1412" role="img" aria-labelledby="title desc">
 <title id="title">Tree LL 数据逐层放大图</title><desc id="desc">从末轮展开块，选中一个块裁出有效元素，再看实际协议数据布局。</desc>
 <g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
 <rect x="0" y="0" width="1200" height="1270" rx="0" fill="#edf4fa" stroke="none" stroke-width="1"/>
@@ -69,4 +69,10 @@
 <text x="1001.25" y="1169.5" font-size="20" font-weight="700" fill="#132d46" text-anchor="middle">flag2 · 4 B</text>
 <text x="65" y="1241" font-size="18" font-weight="400" fill="#435f7a" text-anchor="start">每行 8 B 数据、8 B 步标记。这个尾块在该连接方向仍推进 1 step。</text>
 </g>
-</svg>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
+<rect x="0" y="1269" width="1200" height="143" fill="#eff5fa"/>
+<rect x="42" y="1285" width="1116" height="110" rx="10" fill="#e8f3ff" stroke="#a6c7e3"/>
+<text x="59" y="1318" font-size="21" font-weight="700" fill="#153f68">Tree LL 的单边连接预算</text>
+<text x="59" y="1345" font-size="17" fill="#172e45">每条活跃父子方向边 nstepsPerLoop=1、chunkSteps=1、sliceSteps=1；nsteps=257 × 1 × 1=257。</text>
+<text x="59" y="1370" font-size="17" fill="#172e45">非清理步中 1,750 个协议行属于当前一次原语占用的连接 step。</text>
+</g></svg>

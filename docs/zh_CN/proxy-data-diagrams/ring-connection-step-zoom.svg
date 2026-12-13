@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1164" viewBox="0 0 1200 1164" role="img" aria-labelledby="title desc">
+<title id="title">沿发送连接把 48 step 一层层展开</title><desc id="desc">Ring AllReduce + Simple · 四个 rank、两通道 · 放大 rank 3 → rank 0 的同一条连接方向</desc>
+<defs><marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path fill="#55738d" d="M0 0L10 4L0 8Z"/></marker></defs>
+<rect width="1200" height="1164" fill="#eff5fa"/><g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
+<text x="42" y="49" font-size="33" font-weight="700" text-anchor="start" fill="#172e45">沿发送连接把 48 step 一层层展开</text>
+<text x="42" y="80" font-size="18" font-weight="400" text-anchor="start" fill="#172e45">Ring AllReduce + Simple · 四个 rank、两通道 · 放大 rank 3 → rank 0 的同一条连接方向</text>
+<rect x="42" y="103" width="30" height="28" rx="7" fill="#fff" stroke="#bfcfe0"/>
+<text x="57" y="124" font-size="16" font-weight="700" text-anchor="middle" fill="#172e45">1</text>
+<text x="86" y="124" font-size="22" font-weight="700" text-anchor="start" fill="#172e45">整条连接预算 nsteps = nLoops × nstepsPerLoop × chunkSteps = 2 × 6 × 4 = 48 步</text>
+<rect x="42" y="147" width="558" height="61" rx="0" fill="#e8f3ff" stroke="#a6c7e3"/>
+<text x="321" y="173" font-size="17" font-weight="700" text-anchor="middle" fill="#172e45">第 0 轮 · 24 步</text>
+<text x="321" y="196" font-size="15" font-weight="400" text-anchor="middle" fill="#172e45">绝对步 [0,24) · gridOffset=0</text>
+<rect x="600" y="147" width="558" height="61" rx="0" fill="#fff2dc" stroke="#e3c18a"/>
+<text x="879" y="173" font-size="17" font-weight="700" text-anchor="middle" fill="#172e45">第 1 轮 · 24 步</text>
+<text x="879" y="196" font-size="15" font-weight="400" text-anchor="middle" fill="#172e45">绝对步 [24,48) · gridOffset=4194304</text>
+<path d="M600 210v37H42v26" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)" stroke-dasharray="5 5"/>
+<path d="M1158 210v63" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)" stroke-dasharray="5 5"/>
+<rect x="42" y="244" width="30" height="28" rx="7" fill="#fff" stroke="#bfcfe0"/>
+<text x="57" y="265" font-size="16" font-weight="700" text-anchor="middle" fill="#172e45">2</text>
+<text x="86" y="265" font-size="22" font-weight="700" text-anchor="start" fill="#172e45">放大第 1 轮 · nstepsPerLoop = 2 × (4 − 1) = 6 次本方向的块级推进</text>
+<rect x="42" y="286" width="186" height="61" rx="0" fill="#fff2dc" stroke="#e3c18a"/>
+<text x="135" y="312" font-size="17" font-weight="700" text-anchor="middle" fill="#172e45">首次 send</text>
+<text x="135" y="335" font-size="15" font-weight="400" text-anchor="middle" fill="#172e45">[24,28)</text>
+<rect x="228" y="286" width="186" height="61" rx="0" fill="#e8f3ff" stroke="#a6c7e3"/>
+<text x="321" y="312" font-size="17" font-weight="700" text-anchor="middle" fill="#172e45">recvReduceSend</text>
+<text x="321" y="335" font-size="15" font-weight="400" text-anchor="middle" fill="#172e45">[28,32)</text>
+<rect x="414" y="286" width="186" height="61" rx="0" fill="#e8f3ff" stroke="#a6c7e3"/>
+<text x="507" y="312" font-size="17" font-weight="700" text-anchor="middle" fill="#172e45">recvReduceSend</text>
+<text x="507" y="335" font-size="15" font-weight="400" text-anchor="middle" fill="#172e45">[32,36)</text>
+<rect x="600" y="286" width="186" height="61" rx="0" fill="#e8f3ff" stroke="#a6c7e3"/>
+<text x="693" y="312" font-size="17" font-weight="700" text-anchor="middle" fill="#172e45">归约完成并转发</text>
+<text x="693" y="335" font-size="15" font-weight="400" text-anchor="middle" fill="#172e45">[36,40)</text>
+<rect x="786" y="286" width="186" height="61" rx="0" fill="#e8f3ff" stroke="#a6c7e3"/>
+<text x="879" y="312" font-size="17" font-weight="700" text-anchor="middle" fill="#172e45">复制并转发</text>
+<text x="879" y="335" font-size="15" font-weight="400" text-anchor="middle" fill="#172e45">[40,44)</text>
+<rect x="972" y="286" width="186" height="61" rx="0" fill="#e8f3ff" stroke="#a6c7e3"/>
+<text x="1065" y="312" font-size="17" font-weight="700" text-anchor="middle" fill="#172e45">复制并转发</text>
+<text x="1065" y="335" font-size="15" font-weight="400" text-anchor="middle" fill="#172e45">[44,48)</text>
+<text x="42" y="376" font-size="18" font-weight="400" text-anchor="start" fill="#172e45">一轮用户坐标铺 2 通道 × 4 块；上面六格只数被选发送方向的连续动作，每格可能对应不同 chunk。</text>
+<path d="M42 349v41h26v35" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)" stroke-dasharray="5 5"/>
+<path d="M228 349v41h902v35" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)" stroke-dasharray="5 5"/>
+<rect x="42" y="392" width="30" height="28" rx="7" fill="#fff" stroke="#bfcfe0"/>
+<text x="57" y="413" font-size="16" font-weight="700" text-anchor="middle" fill="#172e45">3</text>
+<text x="86" y="413" font-size="22" font-weight="700" text-anchor="start" fill="#172e45">放大首次 send · chunk=2，chunkSteps=4；名义满块是 4 × stepSize</text>
+<rect x="68" y="438" width="532" height="67" rx="0" fill="#fff2dc" stroke="#e3c18a"/>
+<text x="334" y="464" font-size="17" font-weight="700" text-anchor="middle" fill="#172e45">slice 0 · sliceSteps=2</text>
+<text x="334" y="487" font-size="15" font-weight="400" text-anchor="middle" fill="#172e45">step [24,26)；尾片实际 1,712 B，写 sizesFifo[0]</text>
+<rect x="600" y="438" width="532" height="67" rx="0" fill="#e8f3ff" stroke="#a6c7e3"/>
+<text x="866" y="464" font-size="17" font-weight="700" text-anchor="middle" fill="#172e45">slice 1 · sliceSteps=2</text>
+<text x="866" y="487" font-size="15" font-weight="400" text-anchor="middle" fill="#172e45">step [26,28)；空片 0 B，写 sizesFifo[2]</text>
+<text x="68" y="536" font-size="18" font-weight="400" text-anchor="start" fill="#172e45">一个块的片数 = chunkSteps / sliceSteps = 2。尾块实际只有 428 个 float，步宽按同一模板推进。</text>
+<path d="M68 507v62" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)" stroke-dasharray="5 5"/>
+<path d="M600 507v62" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)" stroke-dasharray="5 5"/>
+<rect x="42" y="545" width="30" height="28" rx="7" fill="#fff" stroke="#bfcfe0"/>
+<text x="57" y="566" font-size="16" font-weight="700" text-anchor="middle" fill="#172e45">4</text>
+<text x="86" y="566" font-size="22" font-weight="700" text-anchor="start" fill="#172e45">展开成物理槽 · 连接绝对步递增，slot = 绝对步 % NCCL_STEPS</text>
+<rect x="68" y="589" width="266" height="65" rx="0" fill="#fff2dc" stroke="#e3c18a"/>
+<text x="201" y="615" font-size="17" font-weight="700" text-anchor="middle" fill="#172e45">step 24 → slot 0</text>
+<text x="201" y="638" font-size="15" font-weight="400" text-anchor="middle" fill="#172e45">片起始，登记长度</text>
+<rect x="334" y="589" width="266" height="65" rx="0" fill="#e8f3ff" stroke="#a6c7e3"/>
+<text x="467" y="615" font-size="17" font-weight="700" text-anchor="middle" fill="#172e45">step 25 → slot 1</text>
+<text x="467" y="638" font-size="15" font-weight="400" text-anchor="middle" fill="#172e45">同片预留容量</text>
+<rect x="600" y="589" width="266" height="65" rx="0" fill="#edf2f8" stroke="#bdcfe1"/>
+<text x="733" y="615" font-size="17" font-weight="700" text-anchor="middle" fill="#172e45">step 26 → slot 2</text>
+<text x="733" y="638" font-size="15" font-weight="400" text-anchor="middle" fill="#172e45">空片起始，仍推进</text>
+<rect x="866" y="589" width="266" height="65" rx="0" fill="#edf2f8" stroke="#bdcfe1"/>
+<text x="999" y="615" font-size="17" font-weight="700" text-anchor="middle" fill="#172e45">step 27 → slot 3</text>
+<text x="999" y="638" font-size="15" font-weight="400" text-anchor="middle" fill="#172e45">同片预留容量</text>
+<path d="M68 656v100" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)" stroke-dasharray="5 5"/>
+<path d="M334 656v100" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)" stroke-dasharray="5 5"/>
+<rect x="42" y="705" width="30" height="28" rx="7" fill="#fff" stroke="#bfcfe0"/>
+<text x="57" y="726" font-size="16" font-weight="700" text-anchor="middle" fill="#172e45">5</text>
+<text x="86" y="726" font-size="22" font-weight="700" text-anchor="start" fill="#172e45">再放大 slot 0 · stepSize = 4 MiB / 8 = 512 KiB</text>
+<rect x="68" y="760" width="1064" height="64" rx="0" fill="#edf2f8" stroke="#bdcfe1"/>
+<rect x="68" y="760" width="8" height="64" rx="0" fill="#fff2dc" stroke="#e3c18a"/>
+<text x="90" y="799" font-size="18" font-weight="400" text-anchor="start" fill="#172e45">左边高亮表示实际写入的 1,712 B；其余是本槽预留容量，标记宽度经过放大。</text>
+<rect x="42" y="865" width="1116" height="122" rx="9" fill="#e8f7ef" stroke="#a4cdb9"/>
+<text x="57" y="894" font-size="20" font-weight="700" text-anchor="start" fill="#215440">两条计算在起始槽相遇</text>
+<text x="57" y="921" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">GPU：gridOffset + 6 × realChunkSize = 4194304 + 6 × 512 = 4197376，读 428 个 float。</text>
+<text x="57" y="944" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">Proxy：base=0，transmitted=24，取起始槽 (0+24)%8=0，读 GPU 已登记的 1712 B 去提交。</text>
+<text x="57" y="967" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">本次 step 预算和用户数组布局各用自己的坐标，尾片的绝对步把两条路径接起来。</text>
+<rect x="42" y="1015" width="1116" height="110" rx="9" fill="#f2ebff" stroke="#c6b8eb"/>
+<text x="57" y="1044" font-size="20" font-weight="700" text-anchor="start" fill="#514181">怎样和共享计划池、运行参数池放到同一张图里</text>
+<text x="57" y="1071" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">这 48 步由共享计划池中的一条 ncclProxyOp 带进 Progress，再复制为一个 sub-&gt;nsteps。</text>
+<text x="57" y="1094" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">同一条 sub 贯穿图上的 2 轮、12 次块级推进和 24 个片位，各片完成时按 sliceSteps=2 更新。</text>
+</g></svg>

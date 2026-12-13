@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1115" viewBox="0 0 1200 1115" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1257" viewBox="0 0 1200 1257" role="img" aria-labelledby="title desc">
 <title id="title">LL｜从尾轮放大到协议行</title><desc id="desc">用户数组的尾轮展开八个块，选一个块跟到连接槽，再逐层查看 LL 的协议布局。</desc>
 <g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
 <rect x="0" y="0" width="1200" height="1115" rx="0" fill="#edf4fa" stroke="none" stroke-width="1"/>
@@ -93,4 +93,10 @@
 <text x="1001.25" y="1001.5" font-size="18" font-weight="400" text-anchor="middle" fill="#142e47">当前连接步的标记</text>
 <text x="65" y="1063" font-size="18" font-weight="400" text-anchor="start" fill="#435f79">LL 发送 Proxy 按步核对一行里的两个标记。清理步会登记整槽；本图为普通非清理步。</text>
 </g>
-</svg>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
+<rect x="0" y="1114" width="1200" height="143" fill="#eff5fa"/>
+<rect x="42" y="1130" width="1116" height="110" rx="10" fill="#e8f3ff" stroke="#a6c7e3"/>
+<text x="59" y="1163" font-size="21" font-weight="700" fill="#153f68">LL 的槽内行与连接 step</text>
+<text x="59" y="1190" font-size="17" fill="#172e45">nstepsPerLoop=6，chunkSteps=1，sliceSteps=1。每条连接方向 nsteps=65 × 6 × 1=390。</text>
+<text x="59" y="1215" font-size="17" fill="#172e45">214 个协议行位于同一个 step 的协议槽内。每轮用户矩阵仍有 2 通道 × 4 块。</text>
+</g></svg>
