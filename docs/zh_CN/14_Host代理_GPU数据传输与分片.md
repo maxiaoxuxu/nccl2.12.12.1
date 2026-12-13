@@ -2,7 +2,7 @@
 
 本章依据 `nccl-2.12.12-codex` 分支，源码行号固定在提交 `ace0cc995277ceeeb48dc404073c561ba5630a45`。
 
-第一次读，先用 [第 5.0 节逐层放大图](#diagram-slicing-hierarchy) 看清一轮、一个块、一片和一个槽，再到 [第 6 节](#6-沿函数追-host-提交gpu-切分和网络传输) 跟踪同一片怎样交给 Proxy。遇到字段或结构体时，可以跳到 [文末查阅区](#chapter14-reference)，按主题展开。
+第一次读，可从 [第 7 节三种协议同轴对照](#diagram-protocol-slicing-comparison) 看完整的数据切分，或用 [第 5.0 节 Ring Simple 放大图](#diagram-slicing-hierarchy) 单独手算。**想追计划去哪了**，从 [第 6.1.1 节的三种池](#proxy-operation-hierarchy) 开始，再看 [第 8 节逐点收发](#8-其他集合通信与逐点发送接收) 与 [第 10 节端到端路径](#chapter14-end-to-end)。按类型和字段查询可打开 [文末查阅区](#chapter14-reference)。
 
 从第 15 章可进一步核对各传输方式的申请、注册和映射。 [第 15 章 四种传输方式的中转缓冲区](15_%E5%9B%9B%E7%A7%8DTransport%E4%B8%AD%E8%BD%AC%E7%BC%93%E5%86%B2%E5%8C%BA%E4%B8%8EGPU%E6%8E%A5%E6%94%B6.md)
 
@@ -18,7 +18,7 @@
 - [第 5 节 · 用 Ring Simple 算例看数据怎样逐层切开](#5-手算一遍-ring-allreduce-和-simple-协议)
 - [第 6 节 · 跟踪同一片数据在 Host、GPU 和 Proxy 之间交接](#6-沿函数追-host-提交gpu-切分和网络传输)
 - [第 6.1.1 节 · 先认 Proxy 的池，再看编号、子任务和数据坐标](#proxy-operation-hierarchy)
-- [第 7 节 · 对比算法或协议变化后如何切分](#7-切换算法或协议后如何计算)
+- [第 7 节 · 把 Simple、LL、LL128 放到一起对照，再看 Tree 和 CollNet](#7-切换算法或协议后如何计算)
 - [第 8 节 · 看其他集合操作和逐点 Send/Recv](#8-其他集合通信与逐点发送接收)
 - [第 10 节 · 用端到端总图串回建连、收发和 GPU 写回](#chapter14-end-to-end)
 
@@ -36,18 +36,21 @@
 
 - [5.0 数据切分总图 · 从用户数组逐层放大到一个 stepSize](#diagram-slicing-hierarchy)
 - [5.0 连接预算逐层放大 · 48 步、两轮、六次动作、块、片和槽](#diagram-connection-step-zoom)
-- [5.1 Simple · 一块两片、四步和物理槽](#diagram-ring-tail-address)
+- [7.1.1 三种协议固定整份输入 · 容量、轮、块、片、步和有效载荷](#diagram-protocol-slicing-comparison)
+- [7.1.2 三种协议固定 428 个 float · 布局、标记和实际发送长度](#chapter14-gpu-protocol-packing)
+- [7.1.3 Simple · 一块两片、四步和物理槽](#diagram-ring-tail-address)
 - [5.2 满块、尾块和空片如何写协议槽](#diagram-simple-device-slices)
 - [6.1.1 Proxy 的池如何申请、索引和回收](#proxy-pool-lifetimes)
 - [6.1.1 从共享计划池放大到 opCount、subs 与数据槽](#diagram-proxy-pool-object-zoom)
+- [6.1.1 Proxy 三类池怎样接到同一条 32 KiB 尾片](#diagram-proxy-pools-and-payload-bridge)
 - [6.1.1 同一个 Ring 块如何对上计划、运行组和协议槽](#proxy-ring-slicing-bridge)
 - [6.1.1 同一组内放大两个子项的用户段、尾片和共享槽](#proxy-two-subs-slicing)
 - [6.1.2 Proxy 何时发布、怎样领取与循环复用](#proxy-publication-and-progress)
 - [6.1.2 发布后怎样续交计划和续发当前片](#proxy-next-submission)
 - [6.2 同一尾片如何交给网络 Proxy](#diagram-ring-tail-net)
 - [7.2 更换算法和协议后，块如何排列](#diagram-allreduce-layout)
-- [7.2 LL · 一槽、214 行和每行四字](#diagram-ring-ll-zoom)
-- [7.2 LL128 · 装填组、128 B 行和 8 B 字](#diagram-ring-ll128-zoom)
+- [7.1.3 LL · 一槽、214 行和每行四字](#diagram-ring-ll-zoom)
+- [7.1.3 LL128 · 装填组、128 B 行和 8 B 字](#diagram-ring-ll128-zoom)
 - [InfiniBand · 从单次请求放大到四个队列对](#zoom-ib-request)
 - [Tree Simple · 两通道、3,500 个有效元素与单槽](#zoom-tree-simple)
 - [Tree LL · 两通道、1,750 行与行内标记](#zoom-tree-ll)
@@ -189,6 +192,8 @@ flowchart TD
 
 [Host 步宽、容量与方向预算](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L1541-L1657) · [GPU 轮跨度、尾轮与轮内地址](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_reduce.h#L142-L283) · [Simple 原语的片与搬运](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L542-L698) · [GPU 的 stepSize 初始化](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L1235-L1251) · [Proxy 取槽和发送长度](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L2543-L2648)
 
+单独对照两个层次：[同一输入改协议后的真实尾块](#diagram-protocol-slicing-comparison) · [固定块元素数的装填图](#chapter14-gpu-protocol-packing)。
+
 <a name="diagram-connection-step-zoom"></a>
 
 #### 从 48 步往下放大到一个 512 KiB 槽
@@ -243,11 +248,7 @@ Simple 的地址公式是 `offset = gridOffset + (bid×nranks + chunk)×realChun
 
 [基准块长与尾轮对齐](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_reduce.h#L168-L250)
 
-<a name="diagram-ring-tail-address"></a>
-
-![Ring Simple 逐层放大：首轮八块、一个满块两片四步、物理槽与尾轮对照](proxy-data-diagrams/data-ring-simple.svg)
-
-**Simple 的放大顺序**。从首轮八块框出 `bid=1, chunk=2`，放大成两个 `slice` 和四个 `step`，再放大其中一个物理槽，看 512 KiB 如何对应连续的 `float`。图底用同一连接的尾轮对照，橙色片只有 1,712 B，另一个片登记 0 B。 [下一节的原语调用对照](#diagram-simple-device-slices)
+[在第 7.1.3 节与 LL、LL128 一起放大 Ring Simple 的块、两片和物理槽](#diagram-ring-tail-address)。
 
 **这三个量变化时各影响哪一步。** `count` 改变用户数组的有效终点。只看当前算例，若在 4,197,804 的基础上少一个元素、其他输入配置不变，末轮第七块的起点仍为 4,197,376，`nelem` 从 428 变成 427，发送的有效字节从 1,712 变成 1,708。`realChunkSize` 是本轮排各块起点的间距，示例尾轮仍为 512。`loopSize` 确定两个 `gridOffset` 之间的基准步幅；它由基准块容量、通道数与每通道块数决定。把这三个量分别代入，就能分清**这一轮从哪开始、哪个通道的哪块从哪开始、这块实际搬多长**。
 
@@ -342,7 +343,7 @@ Host 的一轮容量为 `2 × 4 × (524,288 × 4) = 16,777,216` 字节。输入�
 
 <a name="proxy-operation-hierarchy"></a>
 
-#### 6.1.1 先认 Proxy 的池、操作编号与子项，再接回数据切分
+#### 6.1.1 Proxy 的共享计划池、本地运行参数池和数据缓冲
 
 [返回第 6 节开头](#6-沿函数追-host-提交gpu-切分和网络传输) · [返回阅读目录](#chapter14-reading-directory)
 
@@ -441,6 +442,27 @@ Host 的一轮容量为 `2 × 4 × (524,288 × 4) = 16,777,216` 字节。输入�
 
 图底再把每个 sub 的最后一个 32 KiB 片放大为协议控制槽与共享数据槽。两条连接各自在控制槽 4 写偏移，但实际数据落到共享区内槽 8 和 9。原共享计划槽在转换后就能归还，协议字节在该片完成后才能复用，参数池中的整条 `args` 要等两项都完成才能归还。[继续看双子项逐格复算](#proxy-two-subs-slicing) · [回到池的分配与容量](#proxy-pool-lifetimes)
 
+<a name="diagram-proxy-pools-and-payload-bridge"></a>
+
+###### 同一条 32 KiB 尾片，从申请池到网络请求
+
+![Proxy 共享计划池、本地参数池和共享数据区在同一逐点尾片中的作用，带字段来源、地址计算和回收顺序](proxy-data-diagrams/proxy-pools-and-payload-bridge.svg)
+
+先读这三个名字对应的所有者。**共享计划池**由目标 Proxy 的服务线程创建，Host 和 Progress 从各自地址映射同一段 CPU 内存，交换的是操作描述符。**本地运行参数池**由 Progress 在需要一个新运行组且空闲链用完时申请，其他进程通过共享记录交付任务。**共享数据区**由 NET 建连时按本机 rank 和连接方向申请，保存 GPU 原语装填后的字节，由 GPU 和网络后端访问。Host 的 `freeOp` 是本地变量，用共享数组里的整数索引串起它已经领到的空闲位置。
+
+| 要回答的问题 | 哪个对象或字段给出答案 | 同一个 32 KiB 尾片中的用法 |
+| --- | --- | --- |
+| Host 到哪个共享数组领槽 | `proxyConn->localRank` 选目标代理的 `proxyOps[目标]`；`comm->localRank` 选该池的 `freeOps[提交者]`。Service 通过 `proxyProgressInit` 创建，提交者收到路径后打开 | 目标 0，提交者 2。典型值每区 1,024 条 64 B，整池计划数组 4 MiB，加同步结构后为 4,194,656 B |
+| 计划在哪，属于哪次工作 | `pool->ops[opIndex]` 是计划的位置；它保存 `connection/channelId/nbytes/nsteps/opCount` 等字段 | A 在 `ops[2048]`。逐点的 `opCount=40` 从通道工作记录序号 `workFifoTail-1` 得到。A 的 `nbytes=800 KiB` 是段长，给出 `nsteps=13`。集合走 `comm->collOpCount`，且 `op.nbytes` 保存每片物理容量预算 |
+| 同一组怎样容纳两个连接 | `connection->proxyAppendPtr` 先选追加链。共享尾组编号相等时检查 Ready 和公共参数，再由 `ncclProxyOpToArgs` 复制。一个 `args` 在本地 `ncclProxyPool.elems[]` 中，内部有 `subs[32]` | 一批有 2,048 条组记录，Linux x86-64 示例为 14,532,616 B。示例 `args->opCount=40`，`nsubs=2`，A 和 B 分别在 `subs[0]` 和 `subs[1]`。每个 `sub` 持自己的连接和预算。不同追加链可以各有一个同编号的 `args` |
+| GPU 从哪里读 32 KiB | 逐点 GPU 工作项的 `buff/count/chunkSize`，以及 `runSend` 的段内 `offset/nelem` | `buff=用户首地址+1536 KiB`、`offset=768 KiB`。`nelem=32 KiB`，对应原始消息 `[2304,2336) KiB`。这里用逐点的 `T=int8_t` 表示字节 |
+| 这 32 KiB 放进哪个共享数据槽 | `sub->connection->transportResources` 指向连接资源。相对步加 `base` 取模得到 `buffSlot`。共享分支再用 `nsubs` 与当前数组位置 `s` 算池内地址，公布到 `offsFifo[buffSlot]` | 8 通道、单向共享数据区为 `8*16*128 KiB=16 MiB`。A 的控制槽 `(0+12)%8=4`，共享区内槽 `(12%8)*2+0=8`，通道 5 的全局槽为 88。GPU 从 `offsFifo[4]` 拿到 11,264 KiB 字节偏移 |
+| 网络实际交付多少字节 | GPU 发布 `sizesFifo/尾部进度`，`sendProxyProgress` 按协议等就绪，用连接映射的基址和已登记长度调用 `ncclNetIsend` | `sizesFifo[4]=32768`。请求带数据区已有的注册句柄和匹配标签，返回的请求句柄入 `sub->requests[buffSlot]`。请求完成、运行组完成、共享计划归还各有自己的条件 |
+
+这一片的地址有两个单位。**应用坐标**是从用户首地址偏移 2,304 KiB。**协议坐标**是从共享协议区基址偏移 11,264 KiB，并经控制槽 4 交接。通信器同时为同一操作生成 GPU 工作项和 Proxy 计划，所以两条路径在**连接、绝对步和协议槽**相遇。第 7 节的 Ring 专用协议对照把共享池寻址换成 `buffSlot*stepSize`，对应的实际长度仍从 `sizesFifo` 读取。
+
+[计划池创建与打开](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L2356-L2418) · [计划池分区](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L2538-L2607) · [运行池申请](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L91-L178) · [转换与合并](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L611-L759) · [数据区大小与地址](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L1102-L1198) · [设置共享偏移和提交](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L2450-L2656) · [三种协议统一对照](#diagram-protocol-slicing-comparison)
+
 <a name="proxy-ring-slicing-bridge"></a>
 
 ##### 三、回到 Ring Simple 的同一块，把两套坐标对齐
@@ -484,7 +506,7 @@ Host 的一轮容量为 `2 × 4 × (524,288 × 4) = 16,777,216` 字节。输入�
 
 在接收端还会多一道组织。普通 NET 先按同一 `netRecvComm` 和 `maxRecvs` 将相邻项分组。一组的 `groupSize` 可以为 2，但一轮只剩一个子项待收时，这次传给 `Irecv` 的 `subCount` 可以为 1。CollNet 使用另一条路径，按 `COLLNET_GROUP_NSUBS=8` 将子项按位置分组，当组员对应的协议片就绪后，把这些通道的片交给一个 `collNetIallreduce`。这两种批处理均发生在已经形成 `args->subs[]` 之后。内置 Socket 的 `ncclSocketRequest.nSubs` 又是另一层，它数单个网络请求切出了几个 `ncclSocketTask`。一个 32 KiB 请求走带数据套接字的路径时，只派一个非空子任务，和 Proxy 示例的 `nsubs=2` 是独立的计数。第 5 节的 Ring 专用 NET 例子对应这里的单子项情形，只需换回两步一片和专用槽公式。
 
-[普通 NET 发送选槽、投递与完成](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L2440-L2710) · [NET 接收重排与分组投递](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L2984-L3205) · [CollNet 分组与网络归约](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/coll_net.cc#L1885-L2044) · [Socket 请求内拆分](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net_socket.cc#L1590-L1675) · [回到第 10.5.3 节的网络后端切分](#chapter14-proxy-request-splitting) · [返回阅读目录](#chapter14-reading-directory)
+[普通 NET 发送选槽、投递与完成](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L2440-L2710) · [NET 接收重排与分组投递](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L2984-L3205) · [CollNet 分组与网络归约](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/coll_net.cc#L1885-L2044) · [Socket 请求内拆分](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net_socket.cc#L1590-L1675) · [回到第 10.5.2 节的网络后端切分](#chapter14-proxy-request-splitting) · [返回阅读目录](#chapter14-reading-directory)
 
 <a name="proxy-publication-and-progress"></a>
 
@@ -716,29 +738,95 @@ sequenceDiagram
 
 <a name="4-换算法或协议后同一段输入怎么切"></a>
 
-## 7. 切换算法或协议后如何计算
+<a name="7-切换算法或协议后如何计算"></a>
+
+## 7. Simple、LL、LL128 统一分析 · 从选块、装填到网络发送
 
 [返回阅读目录](#chapter14-reading-directory)
 
-先沿第 5 节保留输入长度，再改变 Host 选中的算法、协议及必要的拓扑参数。先确定 GPU 每步的有效容量，再看设备怎么排列块，最后才换算运行中的协议行长度和步数。
+这里把三种协议按同一条路径比较。先固定 Ring AllReduce 的输入和拓扑，比较每种协议**怎么得到块地址、连接步数和请求长度**。再固定同一块的有效元素数，对比槽里面**实际摆了哪些字节**。第 7.2 节只改变算法，用前面的协议规则解释 Tree 和 CollNet 另外改变了哪些坐标。
 
-### 7.1 先看协议容量和就绪条件
+<a name="71-先看协议容量和就绪条件"></a>
+
+### 7.1 同一份 Ring 输入，三种协议并排推导
 
 [返回第 7 节开头](#7-切换算法或协议后如何计算) · [返回阅读目录](#chapter14-reading-directory)
 
-缓冲容量都以 `NCCL_STEPS=8` 划物理槽。Simple 的默认缓冲由**主机 CPU 架构**决定。`computeBuffSizes` 从拓扑读 CPU 类型，ARM 主机默认 1 MiB，其余类型默认 4 MiB。环境变量 `NCCL_BUFFSIZE` 可覆盖 Simple，`NCCL_LL_BUFFSIZE` 和 `NCCL_LL128_BUFFSIZE` 分别覆盖另两种。物理槽容量还要同用户数据的有效容量、整片实际发出的字节数分别对照。
+先记住这五层。任何一个字段都要带上所在层和单位，尤其是不同函数里同名的 `chunkSize`、`offset`、`stepSize`。
 
-| 协议 | 默认缓冲和单物理槽 | 一槽有效容量 | 双方如何判断该片就绪 |
+| 看哪一层 | 这一层的变量、来源与下一步 |
+| --- | --- |
+| 用户输入和通道 | 应用给 `sendbuff/recvbuff/count/datatype`。Host 得到 `nBytes=count*sizeof(T)`，调优选 `algorithm/protocol/nChannels/nThreads`。实际通道是 `channelId`，该操作中的逻辑通道是 `bid`。逐点操作额外按 `sendOffset/recvOffset` 切用户地址段，见第 8.2 节。 |
+| Host 规划容量和轮数 | `stepSize=buffSizes[protocol]/NCCL_STEPS` 是专用缓冲的一槽字节数。初始 `computeColl::chunkSize=stepSize*chunkSteps` 是物理字节预算。LL、LL128 从中扣协议标记预算得 `chunkEffectiveSize`。`nChannels*nchunksPerLoop*chunkEffectiveSize`，结果是每轮有效字节，进而算出 `nLoops`。 |
+| GPU 找用户范围 | GPU 的 `chunkSize` 按有效容量除 `sizeof(T)` 转成元素，`loopSize` 是一轮的元素跨度；`gridOffset` 推到本轮起点。尾轮的 `realChunkSize` 决定相邻块间距；`bid` 和 `chunk` 决定选第几格。算出全局元素 `offset` 后，再用 `nelem` 截取有效长度。部分算法按 `lastChunkSize` 取块长，值由 Host 写工作项。 |
+| 原语装填和连接步 | Simple 的 `SlicePerChunk` 决定一块循环几片，`StepPerSlice` 决定每片步宽，块内 `offset` 累加本片有效元素数。LL 的 `EltPerLine` 和 LL128 的 `DataEltPerSlice` 则决定**一个连接步内**要处理几行或几个装填单位。GPU 以绝对 `step%NCCL_STEPS` 找片首槽，写 `sizesFifo` 和对应就绪状态。 |
+| Proxy 找协议数据 | Host 预先计算 `nsteps=nLoops*nstepsPerLoop*chunkSteps`，一条方向任务保存一份预算。运行时从 `sub->base + sub->transmitted` 找发送片首槽，从 `sub->base + sub->posted` 找接收待投槽。专用地址按槽步长计算，共享地址读 `offsFifo[buffSlot]`。网络发送长度取 `sizesFifo[buffSlot]`，请求对象自身另有 ID 和完成状态。 |
+
+`NCCL_STEPS=8` 是每条连接的控制槽数。常用非 ARM 配置 Simple 缓冲为 4 MiB，ARM 默认 1 MiB，环境变量 `NCCL_BUFFSIZE` 可覆盖。LL、LL128 分别可由 `NCCL_LL_BUFFSIZE`、`NCCL_LL128_BUFFSIZE` 覆盖。下面取默认非 ARM 数值和普通 NET 专用缓冲，避免把共享内存的 128 KiB 步长代入协议容量。
+
+<a name="diagram-protocol-slicing-comparison"></a>
+
+#### 7.1.1 同一输入怎样切出不同的实际尾块
+
+![同一 Ring AllReduce 输入对照 Simple LL LL128 的缓冲、轮、通道与块、尾轮地址、片、步、槽、就绪与实际协议字节](proxy-data-diagrams/protocol-slicing-comparison.svg)
+
+三列都从 **4,197,804 个 `float`、4 个 rank、2 个通道**开始。先看同一 `bid=1,chunk=2`。Simple 根据 `bid*nranks+chunk` 选格号 6，LL 和 LL128 根据 `chunk*nChannels+bid` 选格号 5。再看各列的真实尾轮，要跟到最后一个有效块，它们选择的 `chunk` 可以不同。下表的 `gridOffset`、`offset`、`realChunkSize`、`nelem` 都按 **`float` 元素**计。
+
+| 按同一轴对照 | Simple | LL | LL128 |
 | --- | --- | --- | --- |
-| Simple | 常见 x86-64 取 4 MiB，一槽 512 KiB。ARM 取 1 MiB，一槽 128 KiB | 物理容量全用于数据 | 发送 Proxy 等合法长度且 `tail` 已推进。接收 GPU 等接收 `tail` 跨过本片 |
-| LL | 512 KiB，一槽 64 KiB | 32 KiB。`ncclLLFifoLine` 每 16 字节含 `data1`、`flag1`、`data2`、`flag2`，每项 4 字节 | 发送 Proxy 找到有效长度后逐行检查两个 `flag`。接收 GPU 逐行匹配 `NCCL_LL_FLAG(recvStep+1)` |
-| LL128 | 4,800 KiB，一槽 600 KiB | 562.5 KiB。一个 128 字节协议行有 15 个 64 位数据字和 1 个 64 位标记 | 发送 Proxy 等合法长度和 `tail`，主机内存的发送缓冲还逐行查标记，GPU 直达发送缓冲省去 CPU 扫描。接收 GPU 由负责标记的线程核对行标记，warp 判断数据是否需要重读 |
+| 单槽物理、有效字节 | 524,288 / 524,288 | 65,536 / 32,768 | 614,400 / 576,000 |
+| Ring 基准块的物理、有效字节 | 2,097,152 / 2,097,152 | 65,536 / 32,768 | 614,400 / 576,000 |
+| GPU `chunkSize` → `loopSize` | 524,288 → 4,194,304 | 8,192 → 65,536 | 144,000 → 1,152,000 |
+| Host 方向步数 | `2×6×4=48` | `65×6×1=390` | `4×6×1=24` |
+| 尾轮起点、相邻块距 | `gridOffset=4194304`，`realChunkSize=512` | `gridOffset=4194304`，`realChunkSize=1024` | `gridOffset=3456000`，`realChunkSize=96000` |
+| 尾块选择和存放 | rank 3 首发 `chunk=2`，`offset=4197376`，428 元素。片首步 24、26 | rank 2 首发 `chunk=1`，`offset=4197376`，428 元素。片首步 384 | rank 0 首发 `chunk=3`，`offset=4128000`，69,804 元素。片首步 18 |
+| 本次实际登记 | 1,712 B、0 B | 非清理步 214 行，共 3,424 B | 146 个装填单位，共 299,008 B |
 
-LL 一次原语在该方向进 1 step，`EltPerLine` 表示一个有效数据行可放多少个 `T` 类型元素。长度按 `ceil(nelem/EltPerLine)×16` 登记。满足 `NCCL_LL_CLEAN_MASK` 时，可登记整个物理槽用于清理旧标记。LL128 同样一次原语进 1 step，`WireWordPerSlice` 是一个 warp 单次装填 256 个 64 位字的物理单位（2,048 B），`DataEltPerSlice` 是对应的用户元素量（1,920 B，`float` 为 480 个元素）。它们用于在同一个协议 step 内给 warp 分工。`wireOffset` 以 64 位字为单位找该 warp 的放置位置，`flagThread` 标出负责写入或检查标记的线程。LL128 的登记长度为 `ceil(nelem/DataEltPerSlice) × WireWordPerSlice × sizeof(uint64_t)`。
+三列真实尾块的 `base=0` 是各自连接上的演算初值。实际运行时 GPU 和 Proxy 都从本端连接的历史 `step` 进入操作，新的起点按 `chunkSteps` 对齐。看尾轮块距时，LL 例取 512 线程，LL128 取 640 线程。LL 的对齐粒度是 `512*8/4=1024` 元素，LL128 的粒度是 `640*(60/4)/2=4800` 元素。套用 `runRing` 的余量和对齐式，就能复算两个尾轮的 1,024 与 96,000。
 
-[缓冲默认值](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/init.cc#L1053-L1147) · [LL 行结构及标记](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/devcomm.h#L124-L271) · [各协议单步有效容量](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/primitives.h#L42-L215) · [LL 发送登记](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_ll.h#L283-L305) · [LL128 装填](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_ll128.h#L961-L1129) · [发送 Proxy 判定](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L2543-L2649)
+[默认缓冲](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/init.cc#L1059-L1149) · [Host 块长、有效容量和预算](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L1547-L1657) · [各协议的单步有效字节与对齐单位](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/primitives.h#L41-L218) · [Ring 排址、裁尾和发送原语](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_reduce.h#L142-L331)
 
-### 7.2 AllReduce 七种组合，保持输入相同
+<a name="chapter14-gpu-protocol-packing"></a>
+
+#### 7.1.2 固定 428 个 float，把三种槽内布局放大
+
+![固定 428 个 float 比较三种协议，从片和物理槽放大到连续元素、LL 行及标记、LL128 装填单位及行内布局](proxy-data-diagrams/protocol-wire-zoom.svg)
+
+这一小节把 `nelem=428` 固定，只比较原语装填。同一张图里的 LL128 因此是一个对照块。上节 LL128 实际尾块另有 69,804 个元素和 146 个装填单位。
+
+| 协议 | 放大之后怎样算登记长度 | 发送 Proxy 怎样确认这片可读 |
+| --- | --- | --- |
+| Simple | `ProtoSimple<2,2>` 把这块分两片。第一片 `genericOp::offset=0`，有效 428 个，写连续 `428*4=1712 B`。第二片偏移到块末，登记 0 B。两片的 `StepPerSlice` 都是 2。 | `sizesFifo[buffSlot] != -1` 且 `tail > base+transmitted`。Proxy 按登记值发送，接收 GPU 通过本端发布的 `tail` 等待。 |
+| LL | 每行 `data1/flag1/data2/flag2` 均为 4 B，两个数据字正好装两个 `float`。`EltPerLine=2`，写 `ceil(428/2)*16=3424 B`。清理步是特例，会登记整槽并补写剩余标记。 | 发送端逐行看两份标记是否等于 `NCCL_LL_FLAG(base+transmitted+1)`。接收 GPU 检查自己期待的 `NCCL_LL_FLAG(recvStep+1)`。 |
+| LL128 | 一个 warp 装填单位的 `WireWordPerSlice=256` 个 64 位字，即 16 行、2,048 B。数据区 `DataEltPerSlice=480` 个 `float`，每行 15 个数据字和 1 个标记字。此块占一组，1,712 B 有效数据、208 B 数据容量余量、128 B 标记位置。 | 发送端先看长度和 `tail`。缓冲在主机内存时还逐行核对标记；GPUDirect RDMA 发端路径省去 CPU 的额外逐行扫描。GPU 中由 `flagThread` 负责相应标记，`wireOffset` 按 64 位字给 warp 定位。 |
+
+[Simple 两片装填与步进](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L318-L422) · [Simple 片循环](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L542-L698) · [LL 大小与清理](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_ll.h#L285-L383) · [LL 数据装填](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_ll.h#L960-L1025) · [LL128 装填和步进](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_ll128.h#L954-L1127) · [NET 三种就绪检查和提交](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L2543-L2648)
+
+<a name="ring-的两种低延迟协议"></a>
+
+#### 7.1.3 分别复算三张细节图
+
+<a name="diagram-ring-tail-address"></a>
+
+![Ring Simple 逐层放大：首轮八块、一个满块两片四步、物理槽与尾轮对照](proxy-data-diagrams/data-ring-simple.svg)
+
+**Simple 的放大顺序**。从首轮八块框出 `bid=1, chunk=2`，放大成两个 `slice` 和四个 `step`，再放大其中一个物理槽，看 512 KiB 如何对应连续的 `float`。图底用同一连接的尾轮对照，橙色片只有 1,712 B，另一个片登记 0 B。 [第 5.2 节的原语调用对照](#diagram-simple-device-slices)
+
+<a name="diagram-ring-ll-zoom"></a>
+
+![Ring LL 逐层放大：尾轮八块、一个连接槽、214 行和一行的四个字](proxy-data-diagrams/data-ring-ll.svg)
+
+**LL 的放大顺序**。橙框选 `chunk=1, bid=1` 的 428 个有效元素，在 rank 2 发送连接以 `step=384` 进入槽 0。槽内实际使用 3,424 B，拆成 214 行。放大一行即可对上 `ncclLLFifoLine` 的 `data1/flag1/data2/flag2`。
+
+<a name="diagram-ring-ll128-zoom"></a>
+
+![Ring LL128 逐层放大：尾轮八块、一个连接槽、146 组、每组 16 行和每行 16 个字](proxy-data-diagrams/data-ring-ll128.svg)
+
+**LL128 的放大顺序**。橙框选 `chunk=3, bid=1` 的 69,804 个有效元素，在 rank 0 发送连接以 `step=18` 进入槽 2。有效数据分成 146 个装填单位，最后一组只有 204 个有效元素；它仍占 2,048 B，整个块登记 299,008 B。图继续把这一组展开为 16 行，再把其中一行展开为 15 个数据字和 1 个标记字。
+
+<a name="72-allreduce-七种组合保持输入相同"></a>
+
+### 7.2 换算法时怎样切 · Ring 基准、Tree 和 CollNet
 
 [返回第 7 节开头](#7-切换算法或协议后如何计算) · [返回阅读目录](#chapter14-reading-directory)
 
@@ -775,27 +863,6 @@ LL 一次原语在该方向进 1 step，`EltPerLine` 表示一个有效数据行
 | Tree LL | 4,194,304 | 8,192 | 3,500，0，每个 `bid` 一块 |
 | Tree LL128 | 4,176,000 | 18,000 | 18,000，3,804，每个 `bid` 一块 |
 | CollNet Simple | 4,194,304 | 32,768 | 3,500，0，0，0，每个 `bid` 两个 `headRank` |
-
-#### Ring 的两种低延迟协议
-
-Ring Simple 在一轮里按 `bid×nranks+chunk` 排列。Ring LL 和 LL128 采用 `chunk×nChannels+bid`。把 `bid=1,chunk=2` 代进去，三个系数分别是 6、5、5，得到的用户数组起点还要乘各自的 `realChunkSize`。
-
-- **Ring LL**。64 KiB 槽除去协议标记剩 32 KiB，可放 8,192 个 `float`。尾轮 `gridOffset=4,194,304`，线程对齐粒度为 `512 × 8/4 = 1,024` 元素。尾轮八个按地址排列的有效块长为 1,024、1,024、1,024、428、0、0、0、0。GPU 的 Ring AllReduce 用当前轮剩余元素求这个对齐后的块长。
-- **Ring LL128**。600 KiB 槽除标记剩 576,000 字节，等于 144,000 个 `float`。尾轮 `gridOffset=3,456,000`，对齐粒度为 `640 × (60/4) / 2 = 4,800`，`realChunkSize=96,000`，末块 69,804 个元素。首轮完整块有 `144000/480=300` 个装填单位，登记 `300×2048=614,400` 字节。
-
-[Ring 的两种排址和对齐公式](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_reduce.h#L168-L250)
-
-<a name="diagram-ring-ll-zoom"></a>
-
-![Ring LL 逐层放大：尾轮八块、一个连接槽、214 行和一行的四个字](proxy-data-diagrams/data-ring-ll.svg)
-
-**LL 的放大顺序**。橙框选 `chunk=1, bid=1` 的 428 个有效元素，经一个连接步进入槽 0。槽内实际使用 3,424 B，拆成 214 行。放大一行即可对上 `ncclLLFifoLine` 的 `data1/flag1/data2/flag2`。
-
-<a name="diagram-ring-ll128-zoom"></a>
-
-![Ring LL128 逐层放大：尾轮八块、一个连接槽、146 组、每组 16 行和每行 16 个字](proxy-data-diagrams/data-ring-ll128.svg)
-
-**LL128 的放大顺序**。橙框选 `chunk=3, bid=1` 的 69,804 个有效元素，经一个连接步进入槽 2。有效数据分成 146 个装填单位，最后一组只有 204 个有效元素；它仍占 2,048 B。图继续把这一组展开为 16 行，再把其中一行展开为 15 个数据字和 1 个标记字。
 
 #### Tree 怎样切，再怎样走父子边
 
@@ -1035,13 +1102,15 @@ flowchart TD
 
 假设通道 5 的发送连接从绝对 `base=0` 开始。`ProtoSimple<1,1>` 一次原语是一片、推进一步，所以第 2 次用槽 `1 % 8=1`，最后一次用槽 `12 % 8=4`。GPU 分别写 `sizesFifo[1]=65536` 与 `sizesFifo[4]=32768`。专用缓冲按 `buf+slot*512 KiB` 寻址，槽 4 的基址是 `buf+2048 KiB`；这片用户数据来自 `2304 KiB`。同一槽在上一圈使用过，发送端等可复用进度允许后才使用它。
 
-若这条连接走 NET 共享缓冲，空间地址从 `offsFifo` 取。单个子任务的例子中，`maxDepth=8`，末片的 `sharedBuffSlot=12%8=4`。假设发送 Proxy 此次只有 `nsubs=1`、子项序号 `s=0`，`sharedBuffersGet` 里的 `slot` 为 4，`globalSlot=5*16+4=84`，共享池偏移为 `84*128 KiB=10752 KiB`。三个坐标分别是**用户段内 768 KiB、协议槽号 4、共享池内 10,752 KiB**。发送 Proxy 在收到就绪进度后用长度登记调用 `ncclNetIsend`。接收 Proxy 的 `Irecv` 为本槽准备的容量取 `min(物理槽字节数*sliceSteps, sub->nbytes)`，实际发送仍只有 32 KiB。两端地址相对于各自的用户缓冲和协议缓冲独立计算。[GPU 循环](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/sendrecv.h#L59-L189) · [共享池偏移](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L1184-L1198) · [GPU 选槽并登记长度](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L318-L388) · [Proxy 读取地址与送出长度](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L2495-L2577) · [接收容量](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L3133-L3170)
+若这条连接走 NET 共享缓冲，空间地址从 `offsFifo` 取。单个子任务的例子中，`maxDepth=8`，末片的 `sharedBuffSlot=12%8=4`。假设发送 Proxy 此次只有 `nsubs=1`、子项序号 `s=0`，`sharedBuffersGet` 里的 `slot` 为 4，`globalSlot=5*16+4=84`，共享池偏移为 `84*128 KiB=10752 KiB`。三个坐标分别是**用户段内 768 KiB、协议槽号 4、共享池内 10,752 KiB**。发送 Proxy 在收到就绪进度后用长度登记调用 `ncclNetIsend`。接收 Proxy 的 `Irecv` 为本槽准备的容量取 `min((resources->buffSizes[p]/NCCL_STEPS)*sliceSteps, sub->nbytes)`，实际发送仍只有 32 KiB。两端地址相对于各自的用户缓冲和协议缓冲独立计算。[GPU 循环](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/sendrecv.h#L59-L189) · [共享池偏移](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L1184-L1198) · [GPU 选槽并登记长度](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L318-L388) · [Proxy 读取地址与送出长度](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L2495-L2577) · [接收容量](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L3133-L3170)
 
 <a name="diagram-p2p-slices"></a>
 
 ![逐点 Send/Recv 逐层放大：整条消息、800 KiB 通道段、32 KiB 尾片和两种网络缓冲布局](proxy-data-diagrams/p2p-channel-slice-map.svg)
 
 **逐点收发的放大顺序**。从 2,336 KiB 用户消息框出 800 KiB 的通道段，再展开成 12 个 64 KiB 满片与 1 个 32 KiB 尾片。图底按比例对照这 32 KiB 在专用槽和共享池中的占用，并注明同机 `P2P` Transport 的默认块长和地址来源。
+
+此算例的共享计划槽、本地运行记录和 `offsFifo` 坐标在 [第 6.1.1 节的 32 KiB 尾片全过程](#diagram-proxy-pools-and-payload-bridge) 对照。
 
 <a name="p2p-gpu-path"></a>
 
@@ -1165,7 +1234,7 @@ CPU 侧和 GPU 侧都参与切分。CPU 提交线程先算每个通道处理多�
 
 <a name="chapter14-cpu-gpu-slicing"></a>
 
-### 10.5 三层切分对照 · Host 预算、GPU 装填和网络请求
+### 10.5 对照 Host 步数预算和网络后端请求
 
 [返回第 10 节开头](#chapter14-end-to-end) · [返回阅读目录](#chapter14-reading-directory)
 
@@ -1196,27 +1265,11 @@ CPU 侧和 GPU 侧都参与切分。CPU 提交线程先算每个通道处理多�
 
 [集合容量与预算](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L1541-L1662) · [运行任务的字段复制](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L615-L655) · [逐点通道划分](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/group.cc#L1132-L1216) · [逐点块大小](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L1249-L1289) · [逐点步数](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L1326-L1344) · [GPU 逐点循环](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/sendrecv.h#L59-L189)
 
-<a name="chapter14-gpu-protocol-packing"></a>
-
-#### 10.5.2 GPU 怎样把块装成 Simple、LL、LL128 协议数据
-
-[返回第 10 节开头](#chapter14-end-to-end) · [返回阅读目录](#chapter14-reading-directory)
-
-设备算法先求用户范围。比如 Ring Simple 由 `gridOffset + (bid × nranks + chunk) × realChunkSize` 定块起点；Ring LL/LL128 在一轮内改用 `gridOffset + (chunk × nChannels + bid) × realChunkSize`。算法再把 `offset` 和实际 `nelem` 交给此次选定的原语。下面固定传入 `nelem=428` 个 `float` 来比较装填规则，三种协议的实际 Ring 尾轮地址见第 7.2 节。
-
-| 协议和源码 | GPU 怎样切、写什么 | 同样 428 个 `float` 登记的协议长度 | 发送 Proxy 怎样确认本地数据可读 |
-| --- | --- | --- | --- |
-| Simple，`prims_simple.h::genericOp` | 从算法的块起点再加块内 `offset`。先算 `sliceSize`，每片按剩余元素截短。Ring Simple 每块两片、每片推进 2 step。数据写进 `conn.buffs[SIMPLE]` 对应槽，写入长度后搬运，完成再发布 `tail`。 | 本例候选 8,192 元素，第一片实际 428 元素，登记 **1,712 B**；第二片登记 **0 B**，仍推进两步。 | 检查 `sizesFifo[slot] != -1` 且 `tail` 越过该片起始步。 |
-| LL，`prims_ll.h` 的 LL 原语 | `EltPerLine=8/sizeof(T)`。GPU 每行放 8 B 数据和两个 4 B 标记；对 `float` 每行放 2 个元素。一次原语占 1 step，槽中写入对应步的行标记。 | `ceil(428/2) × 16 = 3,424 B`，共 214 行。清理步单独按整槽字节登记，并补写余下的行标记。 | 长度合法后检查每行两个标记是否都等于 `NCCL_LL_FLAG(base + transmitted + 1)`。 |
-| LL128，`prims_ll128.h` 的 LL128 原语 | 每行 128 B，其中 120 B 数据加 8 B 标记。一个 warp 的装填单位有 16 行、有效 1,920 B，可容纳 480 个 `float`。`wireOffset` 指示 warp 在协议缓冲中的位置，`flagThread` 承担相应标记。一次原语占 1 step。 | `ceil(428/480) × 2,048 = 2,048 B`，共 1 个 warp 装填单位。 | 先检查合法长度和 `tail`。协议缓冲在主机内存时还逐行核对标记；发送侧使用 GPUDirect RDMA 时跳过 CPU 的额外逐行扫描。 |
-
-GPU 发送登记的是协议缓冲里供后端读取的字节数。对应端在各自 GPU 原语中按自己的工作项和连接进度消费，Simple 依据已发布的接收进度，LL 和 LL128 按各自标记识别新数据。设备依 `nelem` 保留有效元素，做复制或归约，最终在应用 `recvbuff` 的对应地址写结果。
-
-[Ring 用户区间](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_reduce.h#L209-L283) · [Simple 分片](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L542-L698) · [LL 清理与长度登记](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_ll.h#L283-L381) · [LL 装填](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_ll.h#L971-L1071) · [LL128 装填](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_ll128.h#L933-L1129) · [Proxy 就绪检查](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L2543-L2648)
+GPU 在协议槽内如何装填，统一放在 [第 7.1.2 节 Simple、LL、LL128 对照](#chapter14-gpu-protocol-packing)。下面继续跟踪 Proxy 何时取槽、网络后端怎样拆请求。
 
 <a name="chapter14-proxy-request-splitting"></a>
 
-#### 10.5.3 Proxy 如何按协议槽提交，网络后端又切哪一段
+#### 10.5.2 Proxy 如何按协议槽提交，网络后端又切哪一段
 
 [返回第 10 节开头](#chapter14-end-to-end) · [返回阅读目录](#chapter14-reading-directory)
 
@@ -1226,7 +1279,7 @@ GPU 发送登记的是协议缓冲里供后端读取的字节数。对应端在�
 
 | 运行节点 | 源码怎样按片组织地址和长度 | 输出给谁 |
 | --- | --- | --- |
-| 接收 Proxy 可以预投递 | 用 `(base+posted)%8` 算槽号，专用模式用槽号乘物理槽步长，共享模式计算地址并把池内偏移写入 `offsFifo[slot]`。容量为 `min(物理槽字节数 × sliceSteps, sub->nbytes)`。 | `ncclNetIrecv` 取得接收地址、容量、标签和注册句柄。独立于对端 GPU 什么时候写好该片。 |
+| 接收 Proxy 可以预投递 | 用 `(base+posted)%8` 算槽号，专用模式用槽号乘物理槽步长，共享模式计算地址并把池内偏移写入 `offsFifo[slot]`。容量为 `min((resources->buffSizes[p]/NCCL_STEPS)*sliceSteps, sub->nbytes)`。 | `ncclNetIrecv` 取得接收地址、容量、标签和注册句柄。独立于对端 GPU 什么时候写好该片。 |
 | 发送 Proxy 等数据就绪 | 用 `(base+transmitted)%8` 算槽号，按专用或共享模式选源地址，实际长度取 `sizesFifo[slot]`，然后按协议检查就绪。 | `ncclNetIsend` 取得已经装填的协议片及实际字节数。请求被接受后清除长度登记并推进 `transmitted`，完成后再回收对应资源。 |
 | 内置 InfiniBand 按队列对拆分 | `ncclIbMultiSend` 用 `roundUp(ceil(req->send.size / nqps), 128)` 算每队列对的目标长，随后按请求内剩余长度裁尾。每次前进时更新 `req->send.offset` 以及本端和远端地址。 | 以已经建立 4 个队列对为例，Simple 的 1,712 B 拆为 `512 + 512 + 512 + 176` B，LL 的 3,424 B 为 `896 + 896 + 896 + 736` B，LL128 的 2,048 B 为 `512 × 4` B。这是后端提交的字节区间。 |
 | 内置 Socket 可按数据套接字拆分 | 交换实际大小后，有数据套接字时按 `max(64 KiB, ceil(size / nSocks))` 建子任务，最后一段取剩余字节。无子任务则在控制套接字继续推进数据。 | 一个 1 MiB 请求在 4 个数据套接字的配置下可切 4 个 256 KiB 子任务；1,712 B 只生成一个非空子任务。 |
@@ -2406,11 +2459,15 @@ CPU 侧先用字节计算轮次和方向步数，GPU 才按元素计算实际块
 </details>
 
 <details>
-<summary>4.3 Simple 块、片与缓冲槽变量</summary>
+<summary>4.3 三种协议的片、控制槽与行内标记</summary>
+
+[先看第 7 节三种协议放大图](#diagram-protocol-slicing-comparison)。
 
 <a name="43-原语小片协议槽和网络请求"></a>
 
-### 4.3 Simple 的块、片和缓冲槽
+<a name="43-simple-的块片和缓冲槽"></a>
+
+#### Simple 的块、片和缓冲槽
 
 [返回字段查阅区](#chapter14-reference) · [返回阅读目录](#chapter14-reading-directory)
 
@@ -2432,12 +2489,9 @@ CPU 侧先用字节计算轮次和方向步数，GPU 才按元素计算实际块
 
 例如逐点案例第二段在整条消息的 1,536 KiB 起，最后一块的原语索引是距段起点 768 KiB。把这次原语拆片时 `genericOp::offset` 还是从 0 起。对应绝对步若为 12，协议槽是 4。三个偏移分别回答**段在消息哪里、块在段哪里、字节放进哪一个协议槽**。[Simple 等槽和地址选择](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L318-L425) · [片循环及空片](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L542-L698) · [逐点尾块算例](#p2p-worked-example)
 
-</details>
+<a name="44-两种低延迟协议的行标记和搬运成员"></a>
 
-<details>
-<summary>4.4 LL、LL128 的协议行、标记与装填量</summary>
-
-### 4.4 两种低延迟协议的行、标记和搬运成员
+#### LL、LL128 的协议行、标记与装填量
 
 [返回字段查阅区](#chapter14-reference) · [返回阅读目录](#chapter14-reading-directory)
 

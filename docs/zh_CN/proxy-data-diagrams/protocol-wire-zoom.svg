@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1055" viewBox="0 0 1200 1055" role="img" aria-labelledby="title desc">
+<title id="title">固定 428 个 float，放大三种协议在槽里写了什么</title><desc id="desc">只对比装填 · 共同输入 nelem=428，即 1,712 B · Ring 原语 · LL 取非清理步</desc>
+<defs><marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path fill="#55738d" d="M0 0L10 4L0 8Z"/></marker></defs>
+<rect width="1200" height="1055" fill="#eff5fa"/><g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
+<text x="37" y="48" font-size="32" font-weight="700" text-anchor="start" fill="#172e45">固定 428 个 float，放大三种协议在槽里写了什么</text>
+<text x="37" y="80" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">只对比装填 · 共同输入 nelem=428，即 1,712 B · Ring 原语 · LL 取非清理步</text>
+<rect x="37" y="111" width="366" height="48" rx="0" fill="#e8f3ff" stroke="#a6c7e3"/>
+<text x="220" y="141" font-size="21" font-weight="700" text-anchor="middle" fill="#153f68">Simple</text>
+<rect x="417" y="111" width="366" height="48" rx="0" fill="#f2ebff" stroke="#c6b8eb"/>
+<text x="600" y="141" font-size="21" font-weight="700" text-anchor="middle" fill="#514181">LL</text>
+<rect x="797" y="111" width="366" height="48" rx="0" fill="#e8f7ef" stroke="#a4cdb9"/>
+<text x="980" y="141" font-size="21" font-weight="700" text-anchor="middle" fill="#215440">LL128</text>
+<rect x="37" y="173" width="30" height="28" rx="7" fill="#fff" stroke="#bfcfe0"/>
+<text x="52" y="194" font-size="16" font-weight="700" text-anchor="middle" fill="#172e45">1</text>
+<text x="82" y="194" font-size="21" font-weight="700" text-anchor="start" fill="#172e45">从原语输入放大到片 · 连接步与槽容量</text>
+<rect x="37" y="213" width="366" height="121" rx="9" fill="#e8f3ff" stroke="#a6c7e3"/>
+<text x="52" y="241" font-size="19" font-weight="700" text-anchor="start" fill="#153f68">一次块推进 4 step</text>
+<text x="52" y="267" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">2 片 × 2 step，每片跨度 1 MiB</text>
+<text x="52" y="290" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">第 0 片裁成 428 元素</text>
+<text x="52" y="313" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">第 1 片没有元素，仍推进</text>
+<rect x="417" y="213" width="366" height="121" rx="9" fill="#f2ebff" stroke="#c6b8eb"/>
+<text x="432" y="241" font-size="19" font-weight="700" text-anchor="start" fill="#514181">一次块推进 1 step</text>
+<text x="432" y="267" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">一个 64 KiB 专用物理槽</text>
+<text x="432" y="290" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">EltPerLine=8/4=2 个 float</text>
+<text x="432" y="313" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">ceil(428/2)=214 行</text>
+<rect x="797" y="213" width="366" height="121" rx="9" fill="#e8f7ef" stroke="#a4cdb9"/>
+<text x="812" y="241" font-size="19" font-weight="700" text-anchor="start" fill="#215440">一次块推进 1 step</text>
+<text x="812" y="267" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">一个 600 KiB 专用物理槽</text>
+<text x="812" y="290" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">DataEltPerSlice=480 个 float</text>
+<text x="812" y="313" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">ceil(428/480)=1 个 warp 装填单位</text>
+<rect x="37" y="377" width="30" height="28" rx="7" fill="#fff" stroke="#bfcfe0"/>
+<text x="52" y="398" font-size="16" font-weight="700" text-anchor="middle" fill="#172e45">2</text>
+<text x="82" y="398" font-size="21" font-weight="700" text-anchor="start" fill="#172e45">放大槽里实际组织 · 每列的横条按本层内部比例示意</text>
+<rect x="53" y="424" width="167" height="52" rx="0" fill="#fff2dc" stroke="#e3c18a"/>
+<text x="136.5" y="456" font-size="15" font-weight="700" text-anchor="middle" fill="#795111">slice 0 · 1,712 B</text>
+<rect x="220" y="424" width="167" height="52" rx="0" fill="#edf2f8" stroke="#bdcfe1"/>
+<text x="303.5" y="456" font-size="15" font-weight="700" text-anchor="middle" fill="#31495f">slice 1 · 0 B</text>
+<rect x="433" y="424" width="111" height="52" rx="0" fill="#f2ebff" stroke="#c6b8eb"/>
+<text x="488.5" y="456" font-size="15" font-weight="700" text-anchor="middle" fill="#514181">第 0 行</text>
+<rect x="544" y="424" width="112" height="52" rx="0" fill="#edf2f8" stroke="#bdcfe1"/>
+<text x="600" y="456" font-size="15" font-weight="700" text-anchor="middle" fill="#31495f">第 1…212 行</text>
+<rect x="656" y="424" width="111" height="52" rx="0" fill="#f2ebff" stroke="#c6b8eb"/>
+<text x="711.5" y="456" font-size="15" font-weight="700" text-anchor="middle" fill="#514181">第 213 行</text>
+<rect x="813" y="424" width="110" height="52" rx="0" fill="#e8f7ef" stroke="#a4cdb9"/>
+<text x="868" y="456" font-size="15" font-weight="700" text-anchor="middle" fill="#215440">第 0 行</text>
+<rect x="923" y="424" width="113" height="52" rx="0" fill="#edf2f8" stroke="#bdcfe1"/>
+<text x="979.5" y="456" font-size="15" font-weight="700" text-anchor="middle" fill="#31495f">第 1…14 行</text>
+<rect x="1036" y="424" width="110" height="52" rx="0" fill="#e8f7ef" stroke="#a4cdb9"/>
+<text x="1091" y="456" font-size="15" font-weight="700" text-anchor="middle" fill="#215440">第 15 行</text>
+<path d="M137 477v44" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)" stroke-dasharray="5 5"/>
+<path d="M488 477v44" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)" stroke-dasharray="5 5"/>
+<path d="M866 477v44" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)" stroke-dasharray="5 5"/>
+<rect x="37" y="533" width="30" height="28" rx="7" fill="#fff" stroke="#bfcfe0"/>
+<text x="52" y="554" font-size="16" font-weight="700" text-anchor="middle" fill="#172e45">3</text>
+<text x="82" y="554" font-size="21" font-weight="700" text-anchor="start" fill="#172e45">继续放大 · 连续元素、LL 的 16 B 行、LL128 的 128 B 行</text>
+<rect x="53" y="579" width="167" height="56" rx="0" fill="#e8f3ff" stroke="#a6c7e3"/>
+<text x="136.5" y="613" font-size="14" font-weight="700" text-anchor="middle" fill="#153f68">float[0] … float[427]</text>
+<rect x="220" y="579" width="167" height="56" rx="0" fill="#edf2f8" stroke="#bdcfe1"/>
+<text x="303.5" y="613" font-size="14" font-weight="700" text-anchor="middle" fill="#31495f">片首单独登记长度</text>
+<rect x="433" y="579" width="83.5" height="56" rx="0" fill="#f2ebff" stroke="#c6b8eb"/>
+<text x="474.75" y="613" font-size="14" font-weight="700" text-anchor="middle" fill="#514181">data1</text>
+<rect x="516.5" y="579" width="83.5" height="56" rx="0" fill="#fff2dc" stroke="#e3c18a"/>
+<text x="558.25" y="613" font-size="14" font-weight="700" text-anchor="middle" fill="#795111">flag1</text>
+<rect x="600" y="579" width="83.5" height="56" rx="0" fill="#f2ebff" stroke="#c6b8eb"/>
+<text x="641.75" y="613" font-size="14" font-weight="700" text-anchor="middle" fill="#514181">data2</text>
+<rect x="683.5" y="579" width="83.5" height="56" rx="0" fill="#fff2dc" stroke="#e3c18a"/>
+<text x="725.25" y="613" font-size="14" font-weight="700" text-anchor="middle" fill="#795111">flag2</text>
+<rect x="813" y="579" width="266" height="56" rx="0" fill="#e8f7ef" stroke="#a4cdb9"/>
+<text x="946" y="613" font-size="16" font-weight="700" text-anchor="middle" fill="#215440">15 × 8 B 数据字</text>
+<rect x="1079" y="579" width="67" height="56" rx="0" fill="#fff2dc" stroke="#e3c18a"/>
+<text x="1112.5" y="613" font-size="12" font-weight="700" text-anchor="middle" fill="#795111">8 B 标记</text>
+<text x="53" y="669" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">Simple 在此没有行内标记。</text>
+<text x="433" y="669" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">四个 32 位字，每字 4 B。</text>
+<text x="813" y="669" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">图中标记格加宽以显示名称。</text>
+<rect x="37" y="716" width="30" height="28" rx="7" fill="#fff" stroke="#bfcfe0"/>
+<text x="52" y="737" font-size="16" font-weight="700" text-anchor="middle" fill="#172e45">4</text>
+<text x="82" y="737" font-size="21" font-weight="700" text-anchor="start" fill="#172e45">回到一个请求 · GPU 登记长度，发送 Proxy 核对就绪</text>
+<rect x="37" y="755" width="366" height="126" rx="9" fill="#e8f3ff" stroke="#a6c7e3"/>
+<text x="52" y="783" font-size="19" font-weight="700" text-anchor="start" fill="#153f68">sizesFifo 写 1,712、0 B</text>
+<text x="52" y="809" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">片内有效元素数 × sizeof(float)</text>
+<text x="52" y="832" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">发送看合法长度和 tail</text>
+<text x="52" y="855" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">片宽仍是 2 step</text>
+<rect x="417" y="755" width="366" height="126" rx="9" fill="#f2ebff" stroke="#c6b8eb"/>
+<text x="432" y="783" font-size="19" font-weight="700" text-anchor="start" fill="#514181">sizesFifo 写 3,424 B</text>
+<text x="432" y="809" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">214×16；每行至少两份标记匹配</text>
+<text x="432" y="832" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">清理步可特例登记整槽</text>
+<text x="432" y="855" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">一片占 1 step</text>
+<rect x="797" y="755" width="366" height="126" rx="9" fill="#e8f7ef" stroke="#a4cdb9"/>
+<text x="812" y="783" font-size="19" font-weight="700" text-anchor="start" fill="#215440">sizesFifo 写 2,048 B</text>
+<text x="812" y="809" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">1×16×128；另有 208 B 有效区余量</text>
+<text x="812" y="832" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">tail 先就绪；主机缓冲另核对标记</text>
+<text x="812" y="855" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">一片占 1 step</text>
+<rect x="37" y="918" width="1126" height="97" rx="9" fill="#fff" stroke="#bfcfe0"/>
+<text x="52" y="946" font-size="19" font-weight="700" text-anchor="start" fill="#172e45">428 个 float 在三列相同 · 大小差异来自装填方式</text>
+<text x="52" y="972" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">Simple 有两次片推进；LL 的行和 LL128 的 warp 装填单位都在各自的一个协议 step 里。</text>
+</g></svg>

@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1340" viewBox="0 0 1200 1340" role="img" aria-labelledby="title desc">
+<title id="title">同一条逐点尾片：共享计划、运行参数和数据字节在哪里</title><desc id="desc">发送 A · 通道 5 · Host 交给目标 Proxy 0 · 本机提交者 2 · 取已建好的普通 NET 共享 Simple 连接</desc>
+<defs><marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path fill="#55738d" d="M0 0L10 4L0 8Z"/></marker></defs>
+<rect width="1200" height="1340" fill="#eff5fa"/><g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
+<text x="37" y="48" font-size="32" font-weight="700" text-anchor="start" fill="#172e45">同一条逐点尾片：共享计划、运行参数和数据字节在哪里</text>
+<text x="37" y="80" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">发送 A · 通道 5 · Host 交给目标 Proxy 0 · 本机提交者 2 · 取已建好的普通 NET 共享 Simple 连接</text>
+<rect x="37" y="102" width="30" height="28" rx="7" fill="#fff" stroke="#bfcfe0"/>
+<text x="52" y="123" font-size="16" font-weight="700" text-anchor="middle" fill="#172e45">1</text>
+<text x="82" y="123" font-size="21" font-weight="700" text-anchor="start" fill="#172e45">建连先得到三块内存 · 大小由三个不同的初始化路径决定</text>
+<rect x="37" y="143" width="366" height="155" rx="9" fill="#e8f3ff" stroke="#a6c7e3"/>
+<text x="52" y="171" font-size="19" font-weight="700" text-anchor="start" fill="#153f68">共享 CPU 计划池</text>
+<text x="52" y="197" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">Service 调 proxyProgressInit</text>
+<text x="52" y="220" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">/dev/shm 文件用 MAP_SHARED 映射</text>
+<text x="52" y="243" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">64×1024×64 B=4 MiB 计划数组</text>
+<text x="52" y="266" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">每提交者 1,024 条，槽里只放描述符</text>
+<rect x="417" y="143" width="366" height="155" rx="9" fill="#f2ebff" stroke="#c6b8eb"/>
+<text x="432" y="171" font-size="19" font-weight="700" text-anchor="start" fill="#514181">Progress 本地参数池</text>
+<text x="432" y="197" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">allocateArgs 空闲用完才扩批</text>
+<text x="432" y="220" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">每批 2,048 个 ncclProxyArgs</text>
+<text x="432" y="243" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">每条记录内嵌 32 个 sub</text>
+<text x="432" y="266" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">Linux x86-64 示例一批 14,532,616 B</text>
+<rect x="797" y="143" width="366" height="155" rx="9" fill="#e8f7ef" stroke="#a4cdb9"/>
+<text x="812" y="171" font-size="19" font-weight="700" text-anchor="start" fill="#215440">NET 共享协议数据区</text>
+<text x="812" y="197" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">sharedBuffersInit 按 rank 和方向建</text>
+<text x="812" y="220" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">8 通道 × 16 槽 × 128 KiB = 16 MiB</text>
+<text x="812" y="243" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">GPU 的 conn.buffs[SIMPLE] 引用映射</text>
+<text x="812" y="266" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">NIC 用该数据区的注册句柄</text>
+<rect x="37" y="333" width="30" height="28" rx="7" fill="#fff" stroke="#bfcfe0"/>
+<text x="52" y="354" font-size="16" font-weight="700" text-anchor="middle" fill="#172e45">2</text>
+<text x="82" y="354" font-size="21" font-weight="700" text-anchor="start" fill="#172e45">Host 排程通道 5 · 同一个通道段生成两份并列的描述</text>
+<rect x="37" y="375" width="540" height="132" rx="9" fill="#e8f3ff" stroke="#a6c7e3"/>
+<text x="52" y="403" font-size="19" font-weight="700" text-anchor="start" fill="#153f68">给 GPU 写 ncclWorkElemP2p</text>
+<text x="52" y="429" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">buff=用户首地址+1536 KiB；count=800 KiB</text>
+<text x="52" y="452" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">chunkSize=64 KiB，供 runSend 在通道段内逐块取数据</text>
+<text x="52" y="475" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">这是 GPU 最终计算用户读地址的一份任务描述</text>
+<rect x="621" y="375" width="542" height="132" rx="9" fill="#f2ebff" stroke="#c6b8eb"/>
+<text x="636" y="403" font-size="19" font-weight="700" text-anchor="start" fill="#514181">给 Proxy 写共享 ops[2048]</text>
+<text x="636" y="429" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">连接 A、channelId=5、nbytes=800 KiB、nsteps=13</text>
+<text x="636" y="452" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">workFifoTail−1=40 写入 opCount</text>
+<text x="636" y="475" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">freeOp 是领取共享描述符索引后留下的本地链头</text>
+<path d="M307 508v52" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M892 508v52" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="37" y="531" width="30" height="28" rx="7" fill="#fff" stroke="#bfcfe0"/>
+<text x="52" y="552" font-size="16" font-weight="700" text-anchor="middle" fill="#172e45">3</text>
+<text x="82" y="552" font-size="21" font-weight="700" text-anchor="start" fill="#172e45">分别放大 GPU 的最后一个块和 Progress 正在执行的同一个子项</text>
+<rect x="37" y="575" width="540" height="147" rx="9" fill="#e8f3ff" stroke="#a6c7e3"/>
+<text x="52" y="603" font-size="19" font-weight="700" text-anchor="start" fill="#153f68">GPU · 从用户数组选原语块</text>
+<text x="52" y="629" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">前 12 块各 64 KiB；当前段内 offset=12×64=768 KiB</text>
+<text x="52" y="652" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">nelem=min(64,800−768) KiB=32 KiB</text>
+<text x="52" y="675" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">用户区间 [2304,2336) KiB；该块对应一片、一步</text>
+<rect x="621" y="575" width="542" height="147" rx="9" fill="#f2ebff" stroke="#c6b8eb"/>
+<text x="636" y="603" font-size="19" font-weight="700" text-anchor="start" fill="#514181">Proxy · 从计划记录转换出 args / subs</text>
+<text x="636" y="629" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">共享追加条件满足，A 在本地 args-&gt;subs[0]，组内 nsubs=2</text>
+<text x="636" y="652" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">组里保存 opCount=40、chunkSteps=1、sliceSteps=1</text>
+<text x="636" y="675" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">A 的 sub 保存 connection / nsteps=13 / nbytes=800 KiB</text>
+<text x="636" y="698" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">复制后可归还 ops[2048]；现在推进的是 sub</text>
+<path d="M307 723v38h292" fill="none" stroke="#55738d" stroke-width="2"/>
+<path d="M892 723v38H599v15" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="37" y="762" width="30" height="28" rx="7" fill="#fff" stroke="#bfcfe0"/>
+<text x="52" y="783" font-size="16" font-weight="700" text-anchor="middle" fill="#172e45">4</text>
+<text x="82" y="783" font-size="21" font-weight="700" text-anchor="start" fill="#172e45">两路会合 · 同一个连接方向、同一个控制槽和实际字节地址</text>
+<rect x="37" y="803" width="1126" height="186" rx="9" fill="#e8f7ef" stroke="#a4cdb9"/>
+<text x="52" y="831" font-size="19" font-weight="700" text-anchor="start" fill="#215440">A 的尾片如何落到共享池里</text>
+<text x="52" y="857" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">相对步 12，base=0，协议控制槽 buffSlot=(0+12)%8=4。nsubs=2、s=0，窗口 maxDepth=min(8,16/2)=8。</text>
+<text x="52" y="880" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">Proxy 按共享区计算 slotInChannel=(12%8)*2+0=8，globalSlot=5*16+8=88。</text>
+<text x="52" y="903" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">Proxy 把偏移 88×128 KiB=11264 KiB 写到 offsFifo[4]；GPU 取这个偏移，往共享基址对应位置写 32 KiB。</text>
+<text x="52" y="926" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">GPU 登记 sizesFifo[4]=32768，发端 Progress 以同一槽查长度，交给网络后端的请求长度只有 32768 B。</text>
+<path d="M600 990v38" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="37" y="1023" width="30" height="28" rx="7" fill="#fff" stroke="#bfcfe0"/>
+<text x="52" y="1044" font-size="16" font-weight="700" text-anchor="middle" fill="#172e45">5</text>
+<text x="82" y="1044" font-size="21" font-weight="700" text-anchor="start" fill="#172e45">读回变量层级 · 三类槽各自有归还条件</text>
+<rect x="37" y="1065" width="366" height="154" rx="9" fill="#e8f3ff" stroke="#a6c7e3"/>
+<text x="52" y="1093" font-size="19" font-weight="700" text-anchor="start" fill="#153f68">共享 plans：先归还</text>
+<text x="52" y="1119" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">计划已复制进 args/sub 后，</text>
+<text x="52" y="1142" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">接回共享 freeOps[2]。</text>
+<text x="52" y="1165" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">同一个索引以后可装新的 opCount。</text>
+<rect x="417" y="1065" width="366" height="154" rx="9" fill="#e8f7ef" stroke="#a4cdb9"/>
+<text x="432" y="1093" font-size="19" font-weight="700" text-anchor="start" fill="#215440">共享数据区：逐片归还</text>
+<text x="432" y="1119" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">发送 Test 完成，A 的 done 变为 13。</text>
+<text x="432" y="1142" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">收端按本端 GPU 消费进度归还。</text>
+<text x="432" y="1165" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">数据偏移由当前 sub 和进度决定。</text>
+<rect x="797" y="1065" width="366" height="154" rx="9" fill="#f2ebff" stroke="#c6b8eb"/>
+<text x="812" y="1093" font-size="19" font-weight="700" text-anchor="start" fill="#514181">本地 args：整组归还</text>
+<text x="812" y="1119" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">B 也做完，args-&gt;done==nsubs。</text>
+<text x="812" y="1142" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">removeOp 回收 args 到 state-&gt;pool。</text>
+<text x="812" y="1165" font-size="16" font-weight="400" text-anchor="start" fill="#172e45">同一追加链下一组可接手。</text>
+<text x="37" y="1270" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">专用 NET 的协议地址用 buffSlot × stepSize。共享 NET 用 offsFifo[buffSlot]。两者的实际发出长度都看 sizesFifo。</text>
+</g></svg>
