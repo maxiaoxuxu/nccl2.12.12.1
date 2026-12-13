@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1036" viewBox="0 0 1200 1036" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1254" viewBox="0 0 1200 1254" role="img" aria-labelledby="title desc">
 <title id="title">Ring Simple｜用户数组怎样划成轮与块</title><desc id="desc">从 ncclWorkElem 读总长度和通道数，以整轮跨度定位尾轮，再按逻辑通道和环内块号计算有效元素。</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#1a4a77"/></marker></defs>
 <g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
@@ -92,5 +92,14 @@
 <text x="54" y="839" font-size="20" fill="#85500a" font-weight="700" text-anchor="start">有效元素区间 [4,197,376, 4,197,804)，共 428 元素。第 8 格已越界，原语按空块处理。</text>
 <text x="54" y="872" font-size="18" fill="#405c74" font-weight="400" text-anchor="start">首轮与尾轮的每格采用相同示意宽度，实际间距分别是 524,288 与 512 个元素。</text>
 </g>
+</g>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" aria-label="顺着式子读变量：物理槽 → 名义块 → 本轮实际块">
+<rect x="0" y="1036" width="1200" height="218" fill="#edf4fa"/>
+<rect x="24" y="1048" width="1152" height="181" rx="10" fill="#fff" stroke="#c8d7e7"/>
+<text x="41" y="1078" fill="#244a68" font-size="21" font-weight="700">顺着式子读变量：物理槽 → 名义块 → 本轮实际块</text>
+<text x="41" y="1108" fill="#172d46" font-size="18">Host：4 MiB ÷ 8 = stepSize 524,288 B。GPU Simple：再除 sizeof(float) 得 131,072 元素。</text>
+<text x="41" y="1139" fill="#172d46" font-size="18">GPU：chunkSize = 4 × 131,072；loopSize = 2 × 4 × chunkSize；循环每轮 gridOffset += loopSize。</text>
+<text x="41" y="1170" fill="#172d46" font-size="18">同一个 bid=1、chunk=2：首轮用 6 × 524,288 得 3,145,728；尾轮用 6 × 512 + 4,194,304 得 4,197,376。</text>
+<text x="41" y="1201" fill="#172d46" font-size="18">realChunkSize 调整本轮相邻块的间距，最后用 count − offset 裁 nelem；协议区的 stepSize 保持 131,072 元素。</text>
 </g>
 </svg>

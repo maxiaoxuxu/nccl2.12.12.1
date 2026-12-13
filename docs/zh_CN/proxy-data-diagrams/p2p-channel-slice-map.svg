@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1209" viewBox="0 0 1200 1209" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1427" viewBox="0 0 1200 1427" role="img" aria-labelledby="title desc">
 <title id="title">Send/Recv｜从一次发送算到某个通道的最后一片</title>
 <desc id="desc">沿用第 8 节跨节点发送算例。通道 1 和 5 分到不同长度，通道 5 的第 13 片有 32 KiB 有效数据。</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#253f5c"/></marker></defs>
@@ -105,5 +105,14 @@
 <line x1="884" y1="850" x2="884" y2="860" stroke="#253f5c" stroke-width="2" marker-end="url(#arrow)" />
 <text x="55" y="1040" fill="#415973" font-size="19" font-weight="400" text-anchor="start">两条缓冲路径中，GPU 都在第 13 片写大小并推进 tail = 13，Proxy 看到尾片实际只有 32 KiB。</text>
 </g>
+</g>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" aria-label="逐点的两个 stepSize 和两个切分层次">
+<rect x="0" y="1209" width="1200" height="218" fill="#edf4fa"/>
+<rect x="24" y="1221" width="1152" height="181" rx="10" fill="#fff" stroke="#c8d7e7"/>
+<text x="41" y="1251" fill="#244a68" font-size="21" font-weight="700">逐点的两个 stepSize 和两个切分层次</text>
+<text x="41" y="1281" fill="#172d46" font-size="18">group.cc 的 stepSize = 4 MiB ÷ 8 = 512 KiB，控制 CPU 通道段的对齐和门槛。</text>
+<text x="41" y="1312" fill="#172d46" font-size="18">ncclProxyComputeP2p 的 stepSize = 512 KiB ÷ 4 = 128 KiB；800 KiB 通道段按规则取 chunkSize=64 KiB。</text>
+<text x="41" y="1343" fill="#172d46" font-size="18">runSend 让段内 offset 每次 += 64 KiB。通道 5 末块位置为 12 × 64 KiB，剩 32 KiB；一块一片一步。</text>
+<text x="41" y="1374" fill="#172d46" font-size="18">第 13 片从连接 step=12 开始，映射到 slot=4。这个循环使用通道段 count 和 chunkSize。</text>
 </g>
 </svg>

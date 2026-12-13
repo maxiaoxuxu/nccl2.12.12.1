@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 815" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 1033" role="img" aria-labelledby="title desc">
 <title id="title">同一总数据量下，四个 Ring API 怎么取地址</title><desc id="desc">用 Simple 协议。只看首轮 gridOffset = 0、通道逻辑编号 bid = 1。</desc>
 <defs><marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#145c9e"/></marker><marker id="t" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#087562"/></marker><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#8b4c09"/></marker><marker id="g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#435a72"/></marker></defs>
 <g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
@@ -34,5 +34,14 @@
 <text x="520.0" y="705.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">一轮跨度 loopSize = 262,144 元素（整个输入内）。</text>
 <text x="520.0" y="728.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">通道块起点 offset = 131,072 元素，区间 [131,072, 262,144)。</text>
 <text x="520.0" y="751.5" font-size="16" font-weight="500" fill="#122740" text-anchor="middle">只有一片 sliceSize = 131,072 元素（524,288 字节），占 1 step。</text>
+</g>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" aria-label="同一物理步长，四种 API 在各自的用户坐标中跨轮">
+<rect x="0" y="815" width="1040" height="218" fill="#edf4fa"/>
+<rect x="24" y="827" width="992" height="181" rx="10" fill="#fff" stroke="#c8d7e7"/>
+<text x="41" y="857" fill="#244a68" font-size="21" font-weight="700">同一物理步长，四种 API 在各自的用户坐标中跨轮</text>
+<text x="41" y="887" fill="#172d46" font-size="17">Simple 物理槽都是 524,288 B。AllGather/Broadcast 用字节作为设备元素，ReduceScatter/Reduce 用 float。</text>
+<text x="41" y="918" fill="#172d46" font-size="17">AllGather/ReduceScatter 每块 4 step，Broadcast/Reduce 每块 1 step；均用 loopSize = nChannels × chunkSize。</text>
+<text x="41" y="949" fill="#172d46" font-size="17">AllGather/ReduceScatter 在一段内推进 gridOffset；rankDest × size 只加到有多段的那一侧。</text>
+<text x="41" y="980" fill="#172d46" font-size="17">Broadcast/Reduce 对整个消息推进 gridOffset，由 root 定角色，各 rank 的 user offset 使用同一坐标。</text>
 </g>
 </svg>

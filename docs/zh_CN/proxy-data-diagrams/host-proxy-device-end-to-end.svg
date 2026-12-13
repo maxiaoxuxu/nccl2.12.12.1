@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1452" viewBox="0 0 1200 1452" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1670" viewBox="0 0 1200 1670" role="img" aria-labelledby="title desc">
 <title id="title">从应用缓冲到 GPU 结果</title><desc id="desc">以第 5 节的四 rank 两通道 Ring Simple 为例，沿连接准备、任务提交和运行期追踪同一个尾片。</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#274967"/></marker></defs>
 <g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
@@ -109,5 +109,14 @@
 <text x="818" y="1285" text-anchor="start" font-size="19" font-weight="700" fill="#142b44">实际网络长度</text>
 <text x="818" y="1312" text-anchor="start" font-size="17" font-weight="400" fill="#142b44">428 × 4 = 1,712 B</text>
 <text x="50" y="1383" text-anchor="start" font-size="18" font-weight="400" fill="#435f78">步骤 9 的 irecv 可在步骤 7、8 之前投递。图中从 8 到 9 的箭头表示数据从发送槽到接收槽。</text>
+</g>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" aria-label="把主图中的工作项、协议容量和运行进度连接起来">
+<rect x="0" y="1452" width="1200" height="218" fill="#edf4fa"/>
+<rect x="24" y="1464" width="1152" height="181" rx="10" fill="#fff" stroke="#c8d7e7"/>
+<text x="41" y="1494" fill="#244a68" font-size="21" font-weight="700">把主图中的工作项、协议容量和运行进度连接起来</text>
+<text x="41" y="1524" fill="#172d46" font-size="18">连接准备提供物理槽距 524,288 B。Host 用字节预算：chunkSize=2,097,152 B，每轮 16,777,216 B。</text>
+<text x="41" y="1555" fill="#172d46" font-size="18">GPU 用元素：stepSize=131,072，chunkSize=524,288，loopSize=4,194,304；尾轮改用 realChunkSize=512。</text>
+<text x="41" y="1586" fill="#172d46" font-size="18">rank 3 的尾轮首发块从元素 4,197,376 开始，原语写第 1 片 1,712 B，第 2 片 0 B。</text>
+<text x="41" y="1617" fill="#172d46" font-size="18">协议步按 24 → 26 → 28 推进，槽号回绕为 0 和 2。第 5 节层级图展开完整推导。</text>
 </g>
 </svg>

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 620" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 807" role="img" aria-labelledby="title desc">
 <title id="title">Simple 的一片数据怎样交接</title><desc id="desc">主线使用专用 NET 缓冲。时间向下，虚线为请求或进度，绿线为 NIC DMA。</desc>
 <defs><marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#145c9e"/></marker><marker id="t" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#087562"/></marker><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#8b4c09"/></marker><marker id="g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#435a72"/></marker></defs>
 <g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
@@ -36,5 +36,13 @@
 <circle cx="650" cy="578" r="3.5" fill="#435a72"/>
 <circle cx="920" cy="578" r="3.5" fill="#435a72"/>
 <text x="520" y="601" font-size="17" font-weight="600" fill="#122740" text-anchor="middle">两端 Test 的完成先后独立。发送端等发送完成，接收端等 GPU 消费后再复用。</text>
+</g>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" aria-label="按图读每片的起始步与结束步">
+<rect x="0" y="620" width="1040" height="187" fill="#edf4fa"/>
+<rect x="24" y="632" width="992" height="150" rx="10" fill="#fff" stroke="#c8d7e7"/>
+<text x="41" y="662" fill="#244a68" font-size="21" font-weight="700">按图读每片的起始步与结束步</text>
+<text x="41" y="692" fill="#172d46" font-size="17">Ring Simple 的 StepPerSlice=2，所以一个切片若起始 step=24，发布时 tail=26。</text>
+<text x="41" y="723" fill="#172d46" font-size="17">slot=24 % 8=0。GPU 先登记当前有效字节再发布 tail；Proxy 读登记的字节数提交网络。</text>
+<text x="41" y="754" fill="#172d46" font-size="17">同一块第二片起始 step=26、slot=2；即使尾块没有剩余数据，连接时间轴还是推进至 28。</text>
 </g>
 </svg>

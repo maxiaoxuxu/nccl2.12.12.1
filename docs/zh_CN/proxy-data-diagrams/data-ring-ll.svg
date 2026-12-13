@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1142" role="img" aria-labelledby="title summary">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1360" role="img" aria-labelledby="title summary">
 <title id="title">Ring AllReduce · LL 怎样切输入数据</title><desc id="summary">每 rank 输入 4,197,804 个 float，4 个 rank、2 个通道。下标以元素计，右端点不包含。</desc>
 <defs>
 <pattern id="out-of-range" patternUnits="userSpaceOnUse" width="8" height="8"><rect width="8" height="8" fill="#eef3f7"/><path d="M0 8L8 0" stroke="#a7b4c0" stroke-width="1.5"/></pattern>
@@ -104,5 +104,14 @@
 <text x="53" y="1026" font-size="19" fill="#884909" font-weight="700" text-anchor="start">nelem = min(1,024, 4,197,804 − 4,197,376) = 428 个元素。GPU 只读橙色这一段。</text>
 <text x="53" y="1056" font-size="17" fill="#3f586e" font-weight="400" text-anchor="start">斜线区在输入末尾之外，用来标出计划块还剩多少位置。</text>
 <text x="53" y="1090" font-size="17" fill="#3f586e" font-weight="400" text-anchor="start">按协议行或分组装填，这块登记长度通常为 3,424 字节。</text>
+</g>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" aria-label="LL 从一物理槽推到一轮及尾块">
+<rect x="0" y="1142" width="1200" height="218" fill="#edf4fa"/>
+<rect x="24" y="1154" width="1152" height="181" rx="10" fill="#fff" stroke="#c8d7e7"/>
+<text x="41" y="1184" fill="#244a68" font-size="21" font-weight="700">LL 从一物理槽推到一轮及尾块</text>
+<text x="41" y="1214" fill="#172d46" font-size="18">Host 物理 stepSize=65,536 B。LL 半数为标记，GPU 每步有效 32,768 B → chunkSize=8,192 个 float。</text>
+<text x="41" y="1245" fill="#172d46" font-size="18">loopSize=8 × 8,192=65,536 元素，末轮是从第 64 个跨度处开始，gridOffset=4,194,304。</text>
+<text x="41" y="1276" fill="#172d46" font-size="18">minChunkSize=1,024 元素，尾轮 realChunkSize=1,024；地址位置为 chunk × nChannels + bid。</text>
+<text x="41" y="1307" fill="#172d46" font-size="18">有效 428 个 float 用 214 个 16 B 行，非清理步登记 3,424 B。此原语推进 1 个连接 step。</text>
 </g>
 </svg>

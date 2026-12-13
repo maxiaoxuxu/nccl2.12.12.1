@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 420" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 607" role="img" aria-labelledby="title desc">
 <title id="title">跨机 NET/IB 的数据经过哪些缓冲</title><desc id="desc">绿线跟着 payload 走，蓝色虚线表示 CPU 提交网络请求。</desc>
 <defs><marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#145c9e"/></marker><marker id="t" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#087562"/></marker><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#8b4c09"/></marker><marker id="g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#435a72"/></marker></defs>
 <g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
@@ -34,5 +34,13 @@
 <path d="M823,268L851,268" fill="none" stroke="#087562" stroke-width="2.5" marker-end="url(#t)"/>
 <text x="33" y="352" font-size="20" font-weight="500" fill="#122740" text-anchor="start">GPU 原语负责在用户张量与协议缓冲之间复制、归约或继续转发。</text>
 <text x="33" y="383" font-size="18" font-weight="500" fill="#435a72" text-anchor="start">专用 NET 发送端的 LL 缓冲在 host memory，接收端的缓冲位置独立判断。</text>
+</g>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" aria-label="两端的槽距固定，每次搬运长度来自当前原语">
+<rect x="0" y="420" width="1040" height="187" fill="#edf4fa"/>
+<rect x="24" y="432" width="992" height="150" rx="10" fill="#fff" stroke="#c8d7e7"/>
+<text x="41" y="462" fill="#244a68" font-size="21" font-weight="700">两端的槽距固定，每次搬运长度来自当前原语</text>
+<text x="41" y="492" fill="#172d46" font-size="17">本例 Simple 每端有 4 MiB 的协议区，每端独立划为 8 槽，物理 stepSize 为 524,288 B。</text>
+<text x="41" y="523" fill="#172d46" font-size="17">专用缓冲用本端 slot × stepSize 找地址；GPU 用 sizesFifo 写实际传输字节，Proxy 用地址和长度发请求。</text>
+<text x="41" y="554" fill="#172d46" font-size="17">两端设备各从自己的连接取得协议地址，数据从发送端槽经网络写到接收端槽。</text>
 </g>
 </svg>

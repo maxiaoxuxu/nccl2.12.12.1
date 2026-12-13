@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 783" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 970" role="img" aria-labelledby="title desc">
 <title id="title">同一份数据怎样从 Host 准备到网络发送</title><desc id="desc">普通非 Group、非 CUDA Graph 调用。蓝色走 GPU，绿色走 Proxy。两支在协议缓冲交接。</desc>
 <defs><marker id="arrow-145c9e" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L9 5 L0 10 z" fill="#145c9e"/></marker><marker id="arrow-087562" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L9 5 L0 10 z" fill="#087562"/></marker><marker id="arrow-8b4c09" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L9 5 L0 10 z" fill="#8b4c09"/></marker><marker id="arrow-435a72" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L9 5 L0 10 z" fill="#435a72"/></marker></defs>
 <g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
@@ -39,5 +39,13 @@
 <text x="520.0" y="671.0" font-size="19" fill="#435a72" font-weight="700" text-anchor="middle">两份参数在 Host 上准备好，GPU 和 Proxy 分别推进</text>
 <text x="520.0" y="697.0" font-size="17" fill="#122740" font-weight="500" text-anchor="middle">用户张量的 offset、nelem 由 GPU 算。普通 NET 的 Proxy 从对应槽取得本次发送长度。</text>
 <text x="520.0" y="723.0" font-size="17" fill="#122740" font-weight="500" text-anchor="middle">本次进度预算早在 computeColl 写好，代理在处理请求时逐步累计完成进度。</text>
+</g>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" aria-label="Host 与 GPU 从同一个协议缓冲容量导出两套数">
+<rect x="0" y="783" width="1040" height="187" fill="#edf4fa"/>
+<rect x="24" y="795" width="992" height="150" rx="10" fill="#fff" stroke="#c8d7e7"/>
+<text x="41" y="825" fill="#244a68" font-size="21" font-weight="700">Host 与 GPU 从同一个协议缓冲容量导出两套数</text>
+<text x="41" y="855" fill="#172d46" font-size="17">Host 以 524,288 B 的 stepSize 预算一个块和整轮，再以 nLoops × nstepsPerLoop × chunkSteps 算 48 step。</text>
+<text x="41" y="886" fill="#172d46" font-size="17">GPU 以 131,072 个 float 的 Simple stepSize 得 chunkSize=524,288，并以 loopSize 在用户数组跨轮。</text>
+<text x="41" y="917" fill="#172d46" font-size="17">Proxy 消费的是起始槽、实际登记的片字节数和连接进度。用户数组 offset 在 GPU 算法内确定。</text>
 </g>
 </svg>

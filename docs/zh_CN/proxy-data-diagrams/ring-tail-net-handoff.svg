@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1102" viewBox="0 0 1200 1102" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1289" viewBox="0 0 1200 1289" role="img" aria-labelledby="title desc">
 <title id="title">Ring Simple｜尾片怎样穿过两个网络代理</title>
 <desc id="desc">例子从 rank 3 的逻辑通道 1 的 chunk 2取 428 个元素，经专用 Simple 网络缓冲到 rank 0。</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#253f5c"/></marker></defs>
@@ -78,5 +78,13 @@
 <rect x="32" y="975" width="1136" height="96" rx="15" fill="#fff" stroke="#c7d6e5"/>
 <text x="54" y="1009" fill="#142841" font-size="24" font-weight="700" text-anchor="start">计数口径</text>
 <text x="55" y="1046" fill="#142841" font-size="20" font-weight="400" text-anchor="start">本原语两片共走 4 step。整条连接的 ncclProxyOp.nsteps = 48，本例尾轮开始前已走 24 step。</text>
+</g>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" aria-label="上一张切片图提供这里需要的三个坐标">
+<rect x="0" y="1102" width="1200" height="187" fill="#edf4fa"/>
+<rect x="24" y="1114" width="1152" height="150" rx="10" fill="#fff" stroke="#c8d7e7"/>
+<text x="41" y="1144" fill="#244a68" font-size="21" font-weight="700">上一张切片图提供这里需要的三个坐标</text>
+<text x="41" y="1174" fill="#172d46" font-size="18">用户块：loop 1 的 gridOffset=4,194,304，加 (1 × 4 + 2) × 512 得 offset=4,197,376。</text>
+<text x="41" y="1205" fill="#172d46" font-size="18">片 1 只有 428 个 float，起始 step=24，slot=0。协议区仍按 524,288 B 的物理槽距取地址。</text>
+<text x="41" y="1236" fill="#172d46" font-size="18">Proxy 发送 1,712 B，收到通知后对端 GPU 按其原语计算的 nelem 取数；片 2 空走到 step=28。</text>
 </g>
 </svg>

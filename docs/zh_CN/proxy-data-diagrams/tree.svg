@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 475" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 662" role="img" aria-labelledby="title desc">
 <title id="title">Tree 上下行处理同一个张量地址段</title><desc id="desc">示例以 rank 0 为根，rank 1 和 rank 3 的父节点为 rank 2。</desc>
 <defs><marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#145c9e"/></marker><marker id="t" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#087562"/></marker><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#8b4c09"/></marker><marker id="g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 9 5 L 0 10 z" fill="#435a72"/></marker></defs>
 <g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
@@ -25,5 +25,13 @@
 <path d="M590,311L793,366" fill="none" stroke="#087562" stroke-width="2.5" marker-end="url(#t)"/>
 <text x="280" y="209" font-size="19" font-weight="700" fill="#145c9e" text-anchor="start">上行 · 加本地贡献</text>
 <text x="573" y="209" font-size="19" font-weight="700" fill="#087562" text-anchor="start">下行 · 保存并转发</text>
+</g>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" aria-label="同一块地址贯穿 Tree 上行和下行">
+<rect x="0" y="475" width="1040" height="187" fill="#edf4fa"/>
+<rect x="24" y="487" width="992" height="150" rx="10" fill="#fff" stroke="#c8d7e7"/>
+<text x="41" y="517" fill="#244a68" font-size="21" font-weight="700">同一块地址贯穿 Tree 上行和下行</text>
+<text x="41" y="547" fill="#172d46" font-size="17">Tree Simple 本例 GPU 读 lastChunkSize=131,072；两通道使 loopSize=262,144 元素。</text>
+<text x="41" y="578" fill="#172d46" font-size="17">每次先用 gridOffset + bid × chunkSize 确定本地块，图中箭头传归约或分发的同一地址段。</text>
+<text x="41" y="609" fill="#172d46" font-size="17">上下行线程组可并行服务不同方向，连接进度按各自的 step 计。</text>
 </g>
 </svg>

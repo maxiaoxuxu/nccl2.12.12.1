@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1142" role="img" aria-labelledby="title summary">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1329" role="img" aria-labelledby="title summary">
 <title id="title">Tree AllReduce · LL 怎样切输入数据</title><desc id="summary">每 rank 输入 4,197,804 个 float，4 个 rank、2 个通道。下标以元素计，右端点不包含。</desc>
 <defs>
 <pattern id="out-of-range" patternUnits="userSpaceOnUse" width="8" height="8"><rect width="8" height="8" fill="#eef3f7"/><path d="M0 8L8 0" stroke="#a7b4c0" stroke-width="1.5"/></pattern>
@@ -67,5 +67,13 @@
 <text x="53" y="1026" font-size="19" fill="#884909" font-weight="700" text-anchor="start">nelem = min(8,192, 4,197,804 − 4,194,304) = 3,500 个元素。GPU 只读橙色这一段。</text>
 <text x="53" y="1056" font-size="17" fill="#3f586e" font-weight="400" text-anchor="start">斜线区在输入末尾之外，用来标出计划块还剩多少位置。</text>
 <text x="53" y="1090" font-size="17" fill="#3f586e" font-weight="400" text-anchor="start">按协议行或分组装填，这块登记长度通常为 28,000 字节。</text>
+</g>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" aria-label="Tree LL 的单通道跨度怎样从协议容量得出">
+<rect x="0" y="1142" width="1200" height="187" fill="#edf4fa"/>
+<rect x="24" y="1154" width="1152" height="150" rx="10" fill="#fff" stroke="#c8d7e7"/>
+<text x="41" y="1184" fill="#244a68" font-size="21" font-weight="700">Tree LL 的单通道跨度怎样从协议容量得出</text>
+<text x="41" y="1214" fill="#172d46" font-size="18">物理 stepSize=65,536 B → LL 有效 32,768 B → GPU chunkSize=8,192 个 float。</text>
+<text x="41" y="1245" fill="#172d46" font-size="18">loopSize=2 × 8,192=16,384；末轮 gridOffset=256 × 16,384，按 bid 乘块长取起点。</text>
+<text x="41" y="1276" fill="#172d46" font-size="18">通道 0 剩 3,500 个 float，非清理步装 1,750 行 × 16 B=28,000 B；一块推进 1 step。</text>
 </g>
 </svg>

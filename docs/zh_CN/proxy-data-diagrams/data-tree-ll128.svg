@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1142" role="img" aria-labelledby="title summary">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1329" role="img" aria-labelledby="title summary">
 <title id="title">Tree AllReduce · LL128 怎样切输入数据</title><desc id="summary">每 rank 输入 4,197,804 个 float，4 个 rank、2 个通道。下标以元素计，右端点不包含。</desc>
 <defs>
 <pattern id="out-of-range" patternUnits="userSpaceOnUse" width="8" height="8"><rect width="8" height="8" fill="#eef3f7"/><path d="M0 8L8 0" stroke="#a7b4c0" stroke-width="1.5"/></pattern>
@@ -64,5 +64,13 @@
 <text x="53" y="1026" font-size="19" fill="#884909" font-weight="700" text-anchor="start">nelem = min(18,000, 4,197,804 − 4,194,000) = 3,804 个元素。GPU 只读橙色这一段。</text>
 <text x="53" y="1056" font-size="17" fill="#3f586e" font-weight="400" text-anchor="start">斜线区在输入末尾之外，用来标出计划块还剩多少位置。</text>
 <text x="53" y="1090" font-size="17" fill="#3f586e" font-weight="400" text-anchor="start">按协议行或分组装填，这块登记长度通常为 16,384 字节。</text>
+</g>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" aria-label="Tree LL128 的 Host 定块与物理槽继续独立">
+<rect x="0" y="1142" width="1200" height="187" fill="#edf4fa"/>
+<rect x="24" y="1154" width="1152" height="150" rx="10" fill="#fff" stroke="#c8d7e7"/>
+<text x="41" y="1184" fill="#244a68" font-size="21" font-weight="700">Tree LL128 的 Host 定块与物理槽继续独立</text>
+<text x="41" y="1214" fill="#172d46" font-size="18">物理 stepSize=614,400 B；本例 Host 将名义物理块缩到 76,800 B，再按 15/16 折为 18,000 个 float。</text>
+<text x="41" y="1245" fill="#172d46" font-size="18">GPU 读 lastChunkSize → loopSize=2 × 18,000=36,000；末轮 gridOffset=116 × 36,000。</text>
+<text x="41" y="1276" fill="#172d46" font-size="18">末轮 bid=1 的 offset=4,194,000，余 3,804 个 float；ceil(3,804 ÷ 480) × 2,048 = 16,384 B。</text>
 </g>
 </svg>

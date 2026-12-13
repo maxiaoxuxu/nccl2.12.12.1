@@ -21,6 +21,7 @@
 
 先看 [10 端到端总图](#chapter14-end-to-end)，再看第 5.1、5.2 和 6.2 节的局部图。三处沿用同一尾块，从用户地址算到协议槽和网络请求。
 
+- [5.0 数据切分总图 · 对齐轮、块、片和连接步](#diagram-slicing-hierarchy)
 - [5.1 先切用户数组，再算尾轮块起点](#diagram-ring-tail-address)
 - [5.2 满块、尾块和空片如何写协议槽](#diagram-simple-device-slices)
 - [6.2 同一尾片如何交给网络 Proxy](#diagram-ring-tail-net)
@@ -1313,6 +1314,29 @@ Tree 的 `loopSize` 还有一个细节：`runTreeSplit` 先保存 `nChannels*chu
 
 [AllReduce 的参数入口](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/all_reduce.cc#L42-L60) · [参数检查换算字节数](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/misc/argcheck.cc#L155-L180) · [工作项和代理计划赋值](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L1501-L1662) · [实际通道号和逻辑通道号](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L3012-L3034)
 
+<a name="diagram-slicing-hierarchy"></a>
+
+### 5.0 数据切分总图 · 对齐轮、块、片和连接步
+
+这张图跟踪 **同一个 `bid=1` 的 rank 3 发送方向**。两轮都以 `chunk=2` 首发。沿图可以先从协议槽算到用户数组的 `loopSize`，再从 `gridOffset` 和实际块宽算出两轮的 `offset`，最后把两轮实际切出的片映射回同一条连接的 `step`、`slot` 和发送长度。
+
+![Ring Simple 数据切分总图，从物理 stepSize 推到 chunkSize 和 loopSize，首轮尾轮排块、片内地址与连接时间轴](proxy-data-diagrams/data-slicing-hierarchy.svg)
+
+`loop` 在图中表示一次循环迭代。`runRing` 以 `gridOffset` 作为循环变量，从 0 开始按 `loopSize` 递增。`nLoops` 是 Host 计算的总轮数。下面表格给出每一层的起点、单位和它驱动的下一步。
+
+| 层次 | 这个值从哪里来 | 单位及下一步用途 |
+| --- | --- | --- |
+| 协议缓冲 `stepSize` | Host 用 `buffSizes[protocol] / NCCL_STEPS`。Simple 原语再除 `sizeof(T)`，得到一个物理槽在设备上能容纳的元素数。 | 单槽容量。此例为 524,288 B 或 131,072 个 `float`。在专用缓冲用槽号乘容量找位置。 |
+| 名义块长 `chunkSize` | Ring Simple 用 `Proto::calcBytePerStep() / sizeof(T) × ALLREDUCE_CHUNKSTEPS`。两个低延迟协议先在 `calcBytePerStep()` 里扣除标记，Ring 再按一次连接步算块。 | 用户元素。此例基准为 524,288。与通道数、每通道块数相乘形成 `loopSize`。 |
+| 第几轮和轮起点 | GPU 用 `loopSize` 从 `gridOffset=0` 向前跨轮。Host 用总字节除以一轮有效字节，再向上取整得 `nLoops`。 | `loopSize` 是跨度，`gridOffset` 是当前位置，`nLoops` 是轮数。首轮起点 0，尾轮起点 4,194,304。 |
+| 轮内块 `chunk` 与实际块距 `realChunkSize` | 本例首发 `chunk=(ringIx+nranks−1)%nranks`。算法用 `bid` 和 `chunk` 选轮内第几格，再乘本轮 `realChunkSize`。 | `chunk` 是编号。`realChunkSize` 是元素间距，首轮 524,288，尾轮 512。`nelem` 由输入终点裁出有效元素。 |
+| 块内 `sliceSize` 与 `offset` | 算法的 `offset` 进入 `prims.send` 成为源起点；Simple 原语从块内 `offset=0` 开始，按候选 `sliceSize` 和余量逐片读取。 | 源数据按元素寻址；登记长度为 `sliceSize × sizeof(T)`。短尾块写 1,712 B 和 0 B 两片。 |
+| 连接 `step`、`slot` 与方向预算 | 原语每片 `step += StepPerSlice`，以 `step % NCCL_STEPS` 选槽。Host 给 Proxy 另算每条连接方向的 `nsteps`。 | 绝对起始步分别为 24、26，映射到槽 0、2。CPU 预算 `2 × 6 × 4=48` 步，Proxy 用实际登记长度发请求。 |
+
+第 5.1～5.3 节逐项替换图上的数。第 7 节在各协议和算法原图标注块长来源以及 `loopSize` 的变化。第 8.2 节回到逐点收发，CPU 先得到地址段，GPU 的循环使用段内 `offset += chunkSize`；原语和 Proxy 仍分别推进自己的连接状态。
+
+[Host 步宽、容量与方向预算](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L1541-L1657) · [GPU 轮跨度、尾轮与轮内地址](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_reduce.h#L142-L283) · [Simple 原语的片与搬运](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L542-L698) · [GPU 的 stepSize 初始化](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L1235-L1251) · [Proxy 取槽和发送长度](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L2543-L2648)
+
 ### 5.1 先从物理缓冲换算到用户数组
 
 | 计算项 | 公式 | 本例 |
@@ -1972,6 +1996,8 @@ CPU 侧和 GPU 侧都参与切分。CPU 提交线程先算每个通道处理多�
 <a name="chapter14-cpu-gpu-slicing"></a>
 
 ### 10.5 CPU 侧先切哪部分，GPU 随后从哪里接手
+
+切分总图先把 `stepSize`、`chunkSize`、`loopSize`、`realChunkSize`、`sliceSize`、绝对 `step` 与物理 `slot` 放在同一算例中。回到第 5 节可查每个量的公式、变化位置和使用者。 [5.0 数据切分总图 · 对齐轮、块、片和连接步](#diagram-slicing-hierarchy)
 
 切分要从应用的 `count × sizeof(T)` 看起。集合通信先规划轮、通道和连接步数；逐点收发还会在 CPU 上切出每通道的用户地址段。下图同时跟踪这两条入口，在 GPU 装填、Proxy 取槽和网络后端三个位置标明新的切分单位。
 

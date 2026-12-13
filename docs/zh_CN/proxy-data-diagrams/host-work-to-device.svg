@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1044" role="img" aria-labelledby="title summary">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1231" role="img" aria-labelledby="title summary">
 <title id="title">Host 提交任务字段，GPU 在哪里读到</title><desc id="summary">普通非 Group、非 CUDA Graph。以 Ring AllReduce + Simple 为例，应用提前准备 GPU 缓冲。</desc>
 <defs>
 <pattern id="out-of-range" patternUnits="userSpaceOnUse" width="8" height="8"><rect width="8" height="8" fill="#eef3f7"/><path d="M0 8L8 0" stroke="#a7b4c0" stroke-width="1.5"/></pattern>
@@ -90,5 +90,13 @@
 <rect x="616" y="918" width="537" height="76" rx="9" fill="#eef3f7" stroke="#3f586e" stroke-width="1.4"/>
 <text x="631" y="947" font-size="20" fill="#3f586e" font-weight="700" text-anchor="start">当前通道 ncclShmem.channel</text>
 <text x="631" y="974" font-size="16" fill="#172e45" font-weight="400" text-anchor="start">ring.index 选当前首发块号，ring.prev 和 ring.next 选邻居。</text>
+</g>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" aria-label="领取工作项之后，GPU 才计算用户数组区间">
+<rect x="0" y="1044" width="1200" height="187" fill="#edf4fa"/>
+<rect x="24" y="1056" width="1152" height="150" rx="10" fill="#fff" stroke="#c8d7e7"/>
+<text x="41" y="1086" fill="#244a68" font-size="21" font-weight="700">领取工作项之后，GPU 才计算用户数组区间</text>
+<text x="41" y="1116" fill="#172d46" font-size="18">实际通道由 blockIdx.x 选择；工作项中的 bid 是本次操作分工，配合 count/nChannels 决定用户排布。</text>
+<text x="41" y="1147" fill="#172d46" font-size="18">Ring Simple 中 GPU 计算 chunkSize 和 loopSize，再在每轮由 gridOffset 与 chunk 算 offset。</text>
+<text x="41" y="1178" fill="#172d46" font-size="18">设备连接描述 conn 提供缓冲基址和控制指针，Simple 原语用物理槽的 stepSize 定写入位置。</text>
 </g>
 </svg>

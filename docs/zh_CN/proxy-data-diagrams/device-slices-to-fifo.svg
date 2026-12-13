@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1243" viewBox="0 0 1200 1243" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1461" viewBox="0 0 1200 1461" role="img" aria-labelledby="title desc">
 <title id="title">Ring Simple｜满块与短尾块怎样变成两片</title><desc id="desc">一片的用户范围、协议步、协议槽和有效字节分别计算。对比两条连接从进度零推算的样例。</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#1a4a77"/></marker></defs>
 <g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
@@ -101,5 +101,14 @@
 <text x="54" y="1047" font-size="20" fill="#142c45" font-weight="400" text-anchor="start">用户指针按元素加块起点和块内偏移；协议指针按槽号乘物理槽容量。两组地址各自计算。</text>
 <text x="54" y="1077" font-size="18" fill="#405c74" font-weight="400" text-anchor="start">上方是不同 rank 和通道的两个例子，各自假定连接初始 step = 0。</text>
 </g>
+</g>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" aria-label="把这张图接回上游的 loop、chunk 和连接时钟">
+<rect x="0" y="1243" width="1200" height="218" fill="#edf4fa"/>
+<rect x="24" y="1255" width="1152" height="181" rx="10" fill="#fff" stroke="#c8d7e7"/>
+<text x="41" y="1285" fill="#244a68" font-size="21" font-weight="700">把这张图接回上游的 loop、chunk 和连接时钟</text>
+<text x="41" y="1315" fill="#172d46" font-size="18">满块来自 loop 0 的 bid=0、chunk=0；短块来自 loop 1 的 bid=1、chunk=2，示例是两条连接。</text>
+<text x="41" y="1346" fill="#172d46" font-size="18">sliceSize 候选 = max(ceil(nelem / 32) × 16, stepSize × StepPerSlice / 32)。本例右项恒为 8,192 元素。</text>
+<text x="41" y="1377" fill="#172d46" font-size="18">块内 offset 初始为 0，每消费一片累加实际 sliceSize。发送一片后绝对 step 加 2，槽号由 step % 8 回绕。</text>
+<text x="41" y="1408" fill="#172d46" font-size="18">4 个 step / chunk = 2 片 / chunk × 2 个 step / 片；随后 Proxy 读取每片起始槽的 sizesFifo。</text>
 </g>
 </svg>
