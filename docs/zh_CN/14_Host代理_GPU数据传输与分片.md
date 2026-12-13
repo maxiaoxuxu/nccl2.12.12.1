@@ -162,51 +162,96 @@ flowchart TD
 
 <a name="51-先从物理缓冲换算到用户数组"></a>
 
-### 5.1 先算容量和地址 · 2 轮，每轮 8 个块位置
+### 5.1 先区分算例输入、源码常量和计算结果
 
-| 这一层 | 源码和值从哪里来 | 接到哪一层 |
+#### 5.1.1 这次调用给了什么
+
+| 图上的值 | 它表示什么 | 本例怎样得到 |
 | --- | --- | --- |
-| API 输入 | `ncclAllReduce` 构造 `ncclInfo`，参数检查将 `count=4197804` 个 `float` 换成 `nBytes=16791216`。同一个调用还传进 `ALLREDUCE_CHUNKSTEPS`、`ALLREDUCE_SLICESTEPS`。 | Host 把地址和元素数写入 GPU 工作项，使用字节数做 Proxy 预算。 |
-| 协议槽和名义满块 | `NCCL_STEPS=8`。Host 的 `stepSize=4 MiB/8=524288 B`，`chunkSteps=8/2=4`，`sliceSteps=8/4=2`。Ring Simple 每名义块为 `524288*4=2097152 B`，`chunkEffectiveSize` 在 Simple 中保留这个值。 | GPU 用 `sizeof(float)=4` 换成单槽物理容量 131,072 个元素、名义 `chunkSize=524288` 个元素。`ProtoSimple<2,2>` 将四步安排为两片，每片两步。 |
-| 一轮的块布局 | `getLoopInfo` 设置 `nchunksPerLoop=nRanks=4`，两通道各排四块。GPU 的 `loopSize=2*4*524288=4194304` 个元素。 | 一轮有效容量 16,777,216 B，Host 算 `nLoops=ceil(16791216/16777216)=2`。GPU 首轮 `gridOffset=0`，尾轮 `gridOffset=4194304`，剩余 3,500 个元素。 |
+| `sendbuff` 与 `recvbuff` | 当前 rank 的本地 GPU 输入、输出基址 | 应用先准备这两份缓冲。各 rank 的地址和输入值可以不同，本例跟踪其中一个地址区间。 |
+| `count=4,197,804`、`datatype=ncclFloat32` | 每个 rank 的元素数与元素类型。4,197,804 的单位是元素，`float` 每个占 4 B | 这是本节选定的 API 输入。选 `4,194,304+3,500` 个元素是为了同时观察后面算出的一个满轮和一个短尾轮。参数检查在 `ncclInfo.nBytes` 中保存 `4,197,804*4=16,791,216 B`。 |
+| `comm->nRanks=4`、环顺序 `0 → 1 → 2 → 3 → 0` | 前者是通信器内的参与者数，后者决定本通道上谁发给谁 | 算例设定一个四 rank 的通信器和这条通道的环顺序。从 rank 0 数环位置，得到 rank 3 的 `ring->index=3`。GPU 的 `runRing` 把它读到 `ringIx`，把通信器的参与者数读到 `nranks`。 |
+| `algorithm=Ring`、`protocol=Simple`、`nChannels=2`、`nThreads=288` | Host 选择的算法、协议、本次使用的通道数和每通道线程块的线程数 | 本例把它们设为 Host 选择后的结果。源码在 `getAlgoInfo` 写入选择结果，`computeColl` 以 `nThreads/WARP_SIZE=288/32=9` 写 `work->header.nWarps`，GPU 在 `runRing` 恢复 `nthreads=9*32=288`。 |
+| `bid=1`、`channelId` | `bid` 是这次操作内的逻辑通道编号，`channelId` 是通信器里实际通道的下标 | 两个通道的 `bid` 分别是 0、1。算例选 `bid=1`。Host 入队把逻辑编号写进 GPU 的工作项，把实际通道号写进 `proxyOp->channelId`，各自用于算用户地址和定位连接。 |
+| `buffSizes[SIMPLE]=4 MiB`、`NCCL_STEPS=8`、连接初始进度 0 | 协议缓冲总容量、环形协议槽多少、这次连接从哪个逻辑步继续 | 4 MiB 取 `computeBuffSizes` 的非 ARM 默认值，允许由 `NCCL_BUFFSIZE` 覆盖。8 是 `devcomm.h` 常量。连接进度 0 是本例的新连接起点，用来让图里的绝对步易于复算。 |
 
-一轮用户地址上有八个块位置。`bid` 是工作项里的逻辑通道号，`channelId` 是 Proxy 计划定位实际通道的下标。GPU 用 `bid` 和 `chunk` 查这一轮的块地址，Proxy 以 `channelId` 找相应连接。`loopSize` 计元素，`nLoops` 计轮。
+[API 参数与步宽常量](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/all_reduce.cc#L42-L60) · [换算输入字节](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/misc/argcheck.cc#L155-L180) · [环位置初始化](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/init.cc#L798-L828) · [协议缓冲默认值及覆盖](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/init.cc#L1059-L1147) · [协议槽常量与 warp 宽度](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/devcomm.h#L119-L178) · [Host 选择后的字段](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L1215-L1250) · [GPU 获取工作项字段](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_reduce.h#L137-L183) · [通道和工作项入队](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L3012-L3034)
 
-[AllReduce 入口](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/all_reduce.cc#L42-L60) · [参数字节换算](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/misc/argcheck.cc#L155-L180) · [Simple 步宽常量](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/collectives.h#L225-L234) · [Host 计算容量和预算](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L1547-L1657) · [通道下标与逻辑编号](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L3012-L3034) · [设备原语模板](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_reduce.h#L920-L930)
+#### 5.1.2 由输入推到每轮有多少元素
+
+| 推导 | 式子里的每个量 | 结果交给谁 |
+| --- | --- | --- |
+| Host 的 `stepSize = 4 MiB / 8` | 4 MiB 是当前协议缓冲的总字节数，8 是 `NCCL_STEPS`，专用缓冲按相同容量划为 8 槽 | `524,288 B` 是一槽的物理容量。GPU Simple 原语再除以 `sizeof(float)=4`，以同名 `stepSize` 保存 131,072 **个元素**。 |
+| `chunkSteps=8/2=4`、`sliceSteps=8/4=2` | 分子都取 `NCCL_STEPS=8`。分母分别来自 `ALLREDUCE_CHUNKSTEPS`、`ALLREDUCE_SLICESTEPS` 的源码定义。Ring + Simple 分支沿用 API 传入的这两个值 | 一次块级原语推进 4 步，每片推进 2 步。两者相除得到 `SlicePerChunk=2`，每片的 `StepPerSlice=2`，对应 GPU 的 `ProtoSimple<2,2>`。 |
+| Host 的 `chunkSize=524,288*4` | 前者是一槽 524,288 B，后者是每块协议步数 `chunkSteps=4` | 每个名义满块 2,097,152 B。Simple 没有额外行内标记，Host 的 `chunkEffectiveSize` 仍为 2,097,152 B。GPU 对应的名义 `chunkSize=524,288` 个 `float`。 |
+| GPU 的 `loopSize=2*4*524,288` | 2 是本次操作使用的 `nChannels`，4 是 Ring 每通道每轮的 `nchunksPerLoop=nRanks`，524,288 是一个名义块的元素数 | 一轮有 8 个用户块位置，跨度 4,194,304 个元素，对应 16,777,216 B。Host 按相同的通道数、块数和有效块字节数得出这个字节容量。 |
+| Host 的 `nLoops=DIVUP(16,791,216,16,777,216)` | 分子为本 rank 的输入字节数，分母为一轮名义有效字节容量，`DIVUP` 向上取整以保留短尾轮 | 共 2 轮。GPU 的 `gridOffset` 是本轮起始元素下标，先为 0，再加 `loopSize` 到 4,194,304。尾轮元素余量为 `4,197,804-4,194,304=3,500`。 |
+
+[AllReduce 步宽宏](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/collectives.h#L225-L234) · [Host 容量和轮数](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L1547-L1657) · [GPU 原语模板](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_reduce.h#L920-L930) · [设备端每槽的元素数](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L1235-L1253)
 
 <a name="diagram-connection-step-zoom"></a>
 <a name="53-为何-host-算出-48而-gpu-数组只走两轮"></a>
 
-### 5.2 顺着四个 rank 的环数一遍 · 6 次动作和 48 步
+### 5.2 把图上的 `2×(4−1)=6` 按源码拆开
 
-先看图中同一个 `chunk=2` 沿整条环怎么走。归约时它从 rank 3 发出，沿 **3 → 0 → 1 → 2** 走三跳，rank 2 得到最终结果。分发时结果从 rank 2 沿 **2 → 3 → 0 → 1** 再走三跳。推广到所有块，固定 **rank 3 → rank 0** 一条有向连接，归约阶段发送三个块，分发阶段再发送三个块。Host 的 `getPatternInfo` 给这次 Ring AllReduce 选 `ncclPatternRingTwice`，`getLoopInfo` 因此写 **`nstepsPerLoop=2*(nRanks-1)=6`**。
+Host 的 `getPatternInfo` 看 `info->coll` 和 `info->algorithm`。本例经过 Ring AllReduce 的分支，写 `info->pattern=ncclPatternRingTwice`。随后 `getLoopInfo` 在对应的 `case` 里写 `info->nstepsPerLoop=2*(info->comm->nRanks-1)`。这条公式的输入如下。
 
-| rank 3 在一轮里执行的发送原语 | 发送的 `chunk` | 第 1 轮起始 `step` | 第 2 轮起始 `step` |
-| --- | --- | --- | --- |
-| `send`，首发本地块 | 2 | 0 | 24 |
-| `recvReduceSend`，收到部分结果、归约后转发，两次 | 1、0 | 4、8 | 28、32 |
-| `directRecvReduceCopySend`，完成本 rank 所负责块的归约，写出并开始分发 | 3 | 12 | 36 |
-| `directRecvCopySend`，保存最终结果后转发，两次 | 2、1 | 16、20 | 40、44 |
+| 算式里的量 | 来自哪里 | 放到本例里数什么 |
+| --- | --- | --- |
+| `2` | `ncclPatternRingTwice` 分支的字面常量 | 一轮有**归约分散、结果分发**两个阶段。它正好与本例的轮数、通道数相同，这三个 2 分别出自不同的计算。 |
+| `4 = comm->nRanks` | 本次操作的 `info->comm` 指向四 rank 通信器 | 参与者为 rank 0、1、2、3。GPU 对应的是 `nranks=ncclShmem.comm.nRanks`。 |
+| `−1` | Ring 每个阶段只沿环跨到另外 `nRanks−1` 个 rank | 归约对一个块从首发 rank 已有的本地贡献开始，再到另外三个 rank 累加。分发从已持有最终结果的 rank 开始，将结果交给其余三个。 |
+| `6 = nstepsPerLoop` | `getLoopInfo` 将计算值存进 `ncclInfo` | 固定 **一个通道、一条发送方向**，每轮依次执行六次块级发送。再乘 `chunkSteps` 才得到连接协议步数。 |
 
-图中六列对应上表的 `1+2+1+2` 次发送。末尾的第七个原语 `directRecv` 只推进接收方向。一个块在整环中的三跳，与固定边上依次处理三个不同块，是读这一阶段的两个角度。固定边每轮推进 `6*4=24` 步，两轮覆盖 `[0,24)` 和 `[24,48)`。因此 `computeColl` 给这个方向的 `ncclProxyOp.nsteps` 填 **`2*6*4=48`**，Progress 转成运行项时把它放进对应的 `sub->nsteps`。发端与收端各有自己的方向进度。
+图里跟踪的 `chunk=2` 在归约阶段走 **3 → 0 → 1 → 2**，在分发阶段走 **2 → 3 → 0 → 1**。固定其中一条边 **rank 3 → rank 0** 来看整轮，则轮转发送多个不同块。下面直接把 `runRing` 的原语和循环下标代进去。它的 `modRanks` 在参数达到 `nranks` 时减去 `nranks`，在这些表达式的取值范围内等价于对 4 取模。
 
-[Host 选择 RingTwice](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L1287-L1302) · [一轮的块数和动作数](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L1348-L1366) · [设备侧六次发送和末尾接收](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_reduce.h#L273-L331) · [Host 写总步数](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L1633-L1657) · [Proxy 转换字段](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L611-L657)
+| 阶段和原语 | `chunk` 怎样得到 | 固定边上的次数 | 首轮起始 `step` → 尾轮起始 `step` |
+| --- | --- | ---: | --- |
+| 归约分散，`send` | `modRanks(ringIx+nranks-1)=modRanks(3+4-1)=2` | 1 | `0 → 24` |
+| 归约分散，`recvReduceSend` | 循环 `2 <= j < nranks` 取 `j=2、3`。代入 `modRanks(ringIx+nranks-j)` 得 `1、0` | 2 | `4、8 → 28、32` |
+| 开始分发，`directRecvReduceCopySend` | `chunk=ringIx=3`。收到此块做最后一次归约，同时写本地结果并发给下一 rank | 1 | `12 → 36` |
+| 继续分发，`directRecvCopySend` | 循环 `1 <= j < nranks-1` 取 `j=1、2`。同一取模式给出 `2、1` | 2 | `16、20 → 40、44` |
+| 末尾接收，`directRecv` | `modRanks(ringIx+1)=modRanks(4)=0`，写本地结果后结束 | 0 | 只推进接收方向 |
+
+因此固定发送方向的次数是 `(1+2)+(1+2)=6`。一轮在该方向走 `6 次块级发送 * 4 步/次 = 24 步`，两轮按半开区间记作 `[0,24)`、`[24,48)`。最终 `nsteps=nstepsPerLoop*nLoops*chunkSteps=6*2*4=48`。Host 存入 `ncclProxyOp.nsteps`，Progress 再复制到这条连接的 `ncclProxySubArgs.nsteps`。`chunkSteps/sliceSteps` 同时写到运行组的公共字段，发送进度按 2 步一片推进。
+
+[Ring AllReduce 选择 RingTwice](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L1287-L1302) · [`getLoopInfo` 的分支与算式](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L1348-L1366) · [设备原语循环](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_reduce.h#L244-L331) · [Host 写方向预算和步宽](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc#L1633-L1657) · [Proxy 复制任务字段](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc#L611-L657)
 
 <a name="52-跟踪两次实际的原语调用"></a>
 <a name="diagram-simple-device-slices"></a>
 
-### 5.3 同一发送位置在首轮和尾轮怎么切片
+### 5.3 把同一个块从用户数组找到物理槽
 
-在两轮的第一次 `send` 中，`ringIx=3` 都通过 `modRanks(3+4-1)` 选出 `chunk=2`。在 Simple 中，位置号为 `bid*nRanks+chunk=6`。因此两轮均用 `offset=gridOffset+6*realChunkSize`。首轮块距等于名义块长 524,288 个元素。尾轮先按 `ceil(3500/8)=438` 求候选，再按 `(288-WARP_SIZE)*sizeof(uint64_t)/sizeof(float)=512` 对齐，得到块距 512。选中第七格后，`offset=4197376`，剩余 428 个元素。`nelem` 的裁尾在算法中计算，负值进入 Simple 原语后钳为 0。
+#### 5.3.1 `offset=4,194,304+6*512` 的三个输入
 
-`runRing::offset` 传给 `prims.send`，成为用户块的本地起始元素 `srcIx`。原语内部的 `offset` 从 0 起，累加已经处理的本片元素，读地址按 `sendbuff+srcIx+片内offset` 算。Simple 先取以下候选，再按每片剩余元素裁短。
+| 式子里的量 | 计算过程 | 本例结果 |
+| --- | --- | --- |
+| `gridOffset` | `runRing` 外层循环从 0 开始，每轮增加 `loopSize` | 首轮 0，尾轮 4,194,304。 |
+| 位置号 `bid*nranks+chunk` | Simple 每通道前面有 `bid` 组、每组 `nranks` 块，再加当前块号。`bid=1`，`nranks=4`，首发 `chunk=2` 已由上一节的 `modRanks` 得到 | `1*4+2=6`，从零编号的第七格。这里的 6 是用户数组里的位置号。上一节的 6 数连接一轮发送几次。 |
+| `realChunkSize` | 候选取 `min(chunkSize, ceil((size-gridOffset)/(nChannels*nranks)))`，再按 `(nthreads-WARP_SIZE)*sizeof(uint64_t)/sizeof(T)` 向上对齐。`size=args->count`；8 个位置来自两通道各四块。 | 首轮候选和对齐结果都是 524,288。尾轮候选 `ceil(3500/8)=438`。对齐粒度是 `(288-32)*8/4=512` 个元素，32 是一个 warp 的线程数，8 和 4 是两个类型的字节数。尾轮的块距因此是 512。 |
+| `offset`、`nelem` | 先用 `gridOffset + 位置号*realChunkSize` 求用户起点。再用 `min(realChunkSize,size-offset)` 按输入终点裁有效元素数；负值进入 Simple 原语后钳为 0 | 首轮 `offset=3,145,728`、`nelem=524,288`。尾轮 `offset=4,194,304+6*512=4,197,376`，`nelem=min(512,4,197,804-4,197,376)=428`。 |
+
+[GPU 的 `loopSize`、对齐与地址公式](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_reduce.h#L142-L283) · [Simple 对负的元素数钳位](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L562-L578)
+
+#### 5.3.2 候选片长怎样变成实际写入长度
+
+`runRing::offset` 通过 `prims.send(offset, nelem)` 变成用户块的起点 `srcIx`。原语内部还有一个从 0 起的片内 `offset`，用已经处理的元素数找到下一片。用户读地址按 `sendbuff+srcIx+片内offset` 计算。原语选片宽时先算候选，再以 `nelem-片内offset` 裁出实际这一片的元素量。
 
 ```text
-sliceSize = max(ceil(nelem / (16 * SlicePerChunk)) * 16,
-                (stepSize * StepPerSlice) / 32)
+候选 sliceSize = max(ceil(nelem / (16 * SlicePerChunk)) * 16,
+                    (stepSize * StepPerSlice) / 32)
 ```
 
-这里原语的 `stepSize=131072` 按元素算，`SlicePerChunk=2`、`StepPerSlice=2`。首轮的候选为 262,144 个元素。尾轮算出 `max(224,8192)=8192`，第一片裁成 428，第二片为空。图里的两列同时用本地发送连接的绝对步找协议槽。
+| 算式里的量 | 具体来源与本例 |
+| --- | --- |
+| `SlicePerChunk=2`、`StepPerSlice=2` | 两者是 `ProtoSimple<2,2>` 的模板参数。前者数一个块的片数，后者数一片消耗的连接步数。 |
+| `nelem`、`16` | `nelem` 是刚裁出的块内有效元素。源码的 16 元素粒度用于把均分候选向上对齐。首轮 `ceil(524288/(16*2))*16=262144`，尾轮 `ceil(428/(16*2))*16=224`。 |
+| `stepSize=131072`、`32` | 原语的 `stepSize` 是一槽容纳的 `float` 元素数。第二项用一片的槽容量 `131072*2` 除以源码里的常量 32，作候选下限，结果是 8,192 个元素。 |
+| 实际片长及长度登记 | 首轮候选取最大值 262,144，两片都写满。尾轮候选取 8,192，第 0 片遇到用户数组终点，只剩 428 个，第 1 片余量为 0。发送原语向 `sizesFifo[buffSlot]` 写 **本片实际元素数乘 `sizeof(T)`**。 |
+
+[Simple 候选、真实片长与片循环](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L566-L698) · [连接等槽、长度登记](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L318-L387)
+
+#### 5.3.3 片首步、物理槽和 GPU / Proxy 的交接
 
 | 同一位置的原语调用 | GPU 用户读区间，单位为元素 | 片首 `step → slot` | `sizesFifo[slot]` | 发布后的 `tail` |
 | --- | --- | --- | --- | --- |
@@ -215,9 +260,12 @@ sliceSize = max(ceil(nelem / (16 * SlicePerChunk)) * 16,
 | 尾轮片 0 | `[4197376,4197804)` | `24 → 0` | 1,712 B | 26 |
 | 尾轮片 1 | 空，0 个元素 | `26 → 2` | 0 B | 28 |
 
-**第 6 层放大的是尾片的槽 0。** GPU 用 `step%8` 算片首槽，等待空位后登记 `sizesFifo[0]=1712`，从用户区间读 428 个 `float`，写入专用缓冲槽 0 的首部，完成搬运与同步后发布 `tail=26`。Proxy 用 `(base+transmitted)%8=(0+24)%8=0` 找同一个槽。它用协议基址加 `slot*512 KiB` 算网络源地址，等长度已登记且 `tail>24` 后提交当前片；当前发送实际读 1,712 B。空片仍按步宽推进，所以一块消耗的四步与 Host 的预算吻合。
+1. **`step` 从哪来。** GPU 发送侧从连接的历史 `step` 进入本次原语，按 `SlicePerChunk*StepPerSlice=4` 对齐。本例以 0 开始。一轮走 24 步，所以尾轮片 0 从 24 起，下一片从 `24+StepPerSlice=26` 起。
+2. **`slot` 从哪来。** 协议缓冲只有 `NCCL_STEPS=8` 个可复用物理位置，所以用 `step%8` 选片首。尾轮第 0 片 `24%8=0`，第 1 片 `26%8=2`。GPU 在专用路径按 `connEltsFifo+slot*stepSize` 求目的地址，这里的指针和 `stepSize` 都按元素计算。
+3. **`sizesFifo` 与 `tail` 何时写。** GPU 等到有空位，在槽 0 登记 `428*4=1,712 B`，完成搬运与同步以后发布 `tail=24+2=26`。下一片为空，登记 0 B，仍按 `StepPerSlice` 把 `tail` 发布到 28。
+4. **Proxy 怎样定位同一片。** `sub->base=ROUNDUP(resources->step,args->chunkSteps)` 来自发送连接保存的历史进度，本例为 0。`sub->transmitted` 是本次子任务已提交的相对步数，从 0 开始，每片取得请求后加 `args->sliceSteps=2`。轮到尾轮第 0 片时它为 24，`buffSlot=(0+24)%8=0`。Proxy 按协议缓冲基址加 `slot*524288 B` 求网络源地址，在其他队列条件满足且长度有效、`tail>24` 时，用 `sizesFifo[0]=1712` 提交这片。
 
-[GPU 的轮、块距与裁尾](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_reduce.h#L142-L283) · [Simple 连接槽和登记长度](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L318-L423) · [片循环和空片](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L566-L698) · [设备端每槽元素数](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L1235-L1253) · [Proxy 找槽和网络提交](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L2543-L2656)
+[GPU 连接步对齐和 `tail` 指针](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L1105-L1125) · [GPU 发布步](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/prims_simple.h#L415-L424) · [Proxy 初始化 `base/transmitted`](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L2411-L2437) · [Proxy 取槽、判就绪、提交与推进](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/transport/net.cc#L2543-L2656)
 
 [继续看同一尾片怎样经 Proxy 过网](#diagram-ring-tail-net) · [查看该发送计划在 Proxy 池里的位置](#proxy-ring-slicing-bridge) · [返回第 5.0 节总图](#diagram-slicing-hierarchy) · [返回阅读目录](#chapter14-reading-directory)
 

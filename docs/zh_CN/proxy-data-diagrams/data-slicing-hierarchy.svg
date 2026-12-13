@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="2560" viewBox="0 0 1200 2560" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="2669" viewBox="0 0 1200 2669" role="img" aria-labelledby="title desc">
 <title id="title">同一次 Ring AllReduce 从用户输入推到协议槽</title>
 <desc id="desc">固定 rank 3 到 rank 0 的发送连接，从 API 输入推导轮和连接步数，并沿放大框展开首尾轮的同一个块、两片、四个协议槽及槽首的实际字节和 float。</desc>
 <defs><marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path fill="#527087" d="M0 0L10 4L0 8Z"/></marker></defs>
-<rect width="1200" height="2560" fill="#eff5fa"/><g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
+<rect width="1200" height="2669" fill="#eff5fa"/><g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
 <text x="36" y="50" font-size="34" font-weight="700" text-anchor="start" fill="#19344c">从一次 AllReduce 输入走到同一条发送连接的协议槽</text>
 <text x="36" y="82" font-size="18" font-weight="400" text-anchor="start" fill="#19344c">NCCL 2.12.12 · Ring + Simple · 固定 bid=1 上的 rank 3 → rank 0 · 图中区间左闭右开</text>
 <rect x="36" y="104" width="32" height="30" rx="7" fill="#ffffff" stroke="#bfcedd"/>
@@ -10,24 +10,24 @@
 <text x="83" y="125" font-size="22" font-weight="700" text-anchor="start" fill="#19344c">先拿 API 输入和配置 · 由它们算块、槽和发送步宽</text>
 <rect x="36" y="144" width="550" height="143" rx="9" fill="#e8f3ff" stroke="#a7c7e4"/>
 <text x="51" y="172" font-size="19" font-weight="700" text-anchor="start" fill="#17466b">每个 rank 的 API 输入</text>
-<text x="51" y="199" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">ncclAllReduce：count=4,197,804 个 float</text>
-<text x="51" y="222" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">sizeof(float)=4 B；nBytes=16,791,216 B</text>
+<text x="51" y="199" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">count=4,197,804 · API 给出的本 rank 元素数</text>
+<text x="51" y="222" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">float 每个 4 B，nBytes=4,197,804×4=16,791,216 B</text>
 <text x="51" y="245" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">环顺序 0 → 1 → 2 → 3 → 0，nRanks=4</text>
-<text x="51" y="268" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">nChannels=2，nthreads=288，初始 base=0</text>
+<text x="51" y="268" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">算例选 2 通道、288 线程，初始 base=0</text>
 <rect x="614" y="144" width="550" height="143" rx="9" fill="#fff0d8" stroke="#deb478"/>
 <text x="629" y="172" font-size="19" font-weight="700" text-anchor="start" fill="#754a18">Simple 缓冲与 AllReduce 的步宽</text>
-<text x="629" y="199" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">4 MiB ÷ NCCL_STEPS=8 → stepSize=512 KiB</text>
-<text x="629" y="222" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">ALLREDUCE_CHUNKSTEPS=8÷2=4</text>
-<text x="629" y="245" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">ALLREDUCE_SLICESTEPS=8÷4=2</text>
-<text x="629" y="268" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">满块 4×512 KiB=2 MiB，即 524,288 个 float</text>
-<text x="36" y="322" font-size="18" font-weight="400" text-anchor="start" fill="#19344c">Host 的 stepSize / chunkSize 按字节算。GPU 用 sizeof(float) 换成 131,072 / 524,288 个元素。</text>
+<text x="629" y="199" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">4 MiB 缓冲 ÷ 8 槽（NCCL_STEPS）=512 KiB/槽</text>
+<text x="629" y="222" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">ALLREDUCE_CHUNKSTEPS=8÷2=4，每块 4 步</text>
+<text x="629" y="245" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">ALLREDUCE_SLICESTEPS=8÷4=2，每片 2 步</text>
+<text x="629" y="268" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">名义满块 4 步 × 512 KiB/步 = 2 MiB</text>
+<text x="36" y="322" font-size="18" font-weight="400" text-anchor="start" fill="#19344c">Host 的 stepSize / chunkSize 按字节算。各除以 4 B/元素，得到 GPU 的 131,072 / 524,288 个元素。</text>
 <path d="M600 330v15" fill="none" stroke="#527087" stroke-width="2" marker-end="url(#arrow)"/>
 <rect x="36" y="346" width="32" height="30" rx="7" fill="#ffffff" stroke="#bfcedd"/>
 <text x="52" y="367" font-size="17" font-weight="700" text-anchor="middle" fill="#19344c">2</text>
 <text x="83" y="367" font-size="22" font-weight="700" text-anchor="start" fill="#19344c">从用户数组推出两轮 · 每轮在地址上有 2 通道 × 4 块 = 8 个位置</text>
 <rect x="36" y="389" width="887" height="58" rx="0" fill="#e8f3ff" stroke="#a7c7e4"/>
-<text x="479.5" y="414" font-size="16" font-weight="700" text-anchor="middle" fill="#19344c">第 1 轮 · loopSize=2×4×524,288=4,194,304 元素</text>
-<text x="479.5" y="437" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">gridOffset=0，名义轮容量 16,777,216 B</text>
+<text x="479.5" y="414" font-size="16" font-weight="700" text-anchor="middle" fill="#19344c">loopSize=2 通道 × 4 块/通道 × 524,288 元素/块</text>
+<text x="479.5" y="437" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">首轮 gridOffset=0，跨度 4,194,304 元素，即 16,777,216 B</text>
 <rect x="923" y="389" width="241" height="58" rx="0" fill="#fff0d8" stroke="#deb478"/>
 <text x="1043.5" y="414" font-size="16" font-weight="700" text-anchor="middle" fill="#19344c">第 2 轮 · 尾轮（示意放大）</text>
 <text x="1043.5" y="437" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">从 4,194,304 起，余 3,500 元素</text>
@@ -72,8 +72,20 @@
 <text x="629" y="718" font-size="19" font-weight="700" text-anchor="start" fill="#235845">同一块 chunk=2 · 分发结果</text>
 <text x="629" y="745" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">rank 2 → 3 → 0 → 1，再经过 3 条有向边</text>
 <text x="629" y="768" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">其余 rank 保存这个块的最终结果</text>
-<text x="36" y="833" font-size="18" font-weight="400" text-anchor="start" fill="#19344c">固定同一条 rank 3 → 0 发送边，每阶段轮转不同块，各发送 nRanks−1=3 次。</text>
-<text x="36" y="860" font-size="18" font-weight="700" text-anchor="start" fill="#19344c">Host：getPatternInfo 选 ncclPatternRingTwice；getLoopInfo 写 nstepsPerLoop=2×(4−1)=6。</text>
+<rect x="36" y="819" width="364" height="112" rx="10" fill="#e8f3ff" stroke="#a7c7e4"/>
+<text x="52" y="848" font-size="19" font-weight="700" fill="#17466b">2 · 一轮有两个阶段</text>
+<text x="52" y="877" font-size="17" fill="#19344c">归约分散、结果分发各一段。</text>
+<text x="52" y="903" font-size="17" fill="#19344c">getPatternInfo 选 RingTwice 模式。</text>
+<rect x="418" y="819" width="364" height="112" rx="10" fill="#e7f6ee" stroke="#a6ccba"/>
+<text x="434" y="848" font-size="19" font-weight="700" fill="#235845">4 · comm-&gt;nRanks</text>
+<text x="434" y="877" font-size="17" fill="#19344c">来自本次通信器的参与者数。</text>
+<text x="434" y="903" font-size="17" fill="#19344c">本例为 rank 0、1、2、3，共 4 个。</text>
+<rect x="800" y="819" width="364" height="112" rx="10" fill="#fff0d8" stroke="#cc9954"/>
+<text x="816" y="848" font-size="19" font-weight="700" fill="#754a18">−1 · 每阶段走到其余 rank</text>
+<text x="816" y="877" font-size="17" fill="#19344c">首发方已有本地贡献或最终结果。</text>
+<text x="816" y="903" font-size="17" fill="#19344c">沿环跨到另外 4−1=3 个 rank。</text>
+<text x="36" y="966" font-size="19" font-weight="700" fill="#19344c">getLoopInfo 写入 nstepsPerLoop=2×(4−1)=6。下方固定 rank 3 → 0，只数该发送方向。</text>
+<g transform="translate(0 109)">
 <rect x="36" y="880" width="564" height="52" rx="0" fill="#e8f3ff" stroke="#a7c7e4"/>
 <text x="318" y="905" font-size="16" font-weight="700" text-anchor="middle" fill="#19344c">归约阶段 · 固定方向上的 3 次发送</text>
 <rect x="600" y="880" width="564" height="52" rx="0" fill="#e7f6ee" stroke="#a6ccba"/>
@@ -106,7 +118,7 @@
 <path d="M600 1068v15" fill="none" stroke="#527087" stroke-width="2" marker-end="url(#arrow)"/>
 <rect x="36" y="1085" width="32" height="30" rx="7" fill="#ffffff" stroke="#bfcedd"/>
 <text x="52" y="1106" font-size="17" font-weight="700" text-anchor="middle" fill="#19344c">4</text>
-<text x="83" y="1106" font-size="22" font-weight="700" text-anchor="start" fill="#19344c">两轮 × 每轮六次 × 每次四步，得到这一条连接的 nsteps=48</text>
+<text x="83" y="1106" font-size="22" font-weight="700" text-anchor="start" fill="#19344c">nsteps=48 = 2 轮（nLoops）× 6 次/轮（nstepsPerLoop）× 4 步/次（chunkSteps）</text>
 <rect x="36" y="1127" width="564" height="63" rx="0" fill="#e8f3ff" stroke="#a7c7e4"/>
 <text x="318" y="1152" font-size="16" font-weight="700" text-anchor="middle" fill="#19344c">首轮区间 [0,24)</text>
 <text x="318" y="1175" font-size="15" font-weight="400" text-anchor="middle" fill="#19344c">选其中第一个 send，[0,4)</text>
@@ -126,10 +138,10 @@
 <text x="51" y="1412" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">候选 sliceSize=262,144 元素，实际各一半</text>
 <rect x="614" y="1288" width="550" height="143" rx="9" fill="#fff0d8" stroke="#deb478"/>
 <text x="629" y="1316" font-size="19" font-weight="700" text-anchor="start" fill="#754a18">尾轮 · 选中同位置的短块</text>
-<text x="629" y="1343" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">余 3,500 元素；ceil(3,500/8)=438</text>
-<text x="629" y="1366" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">对齐单位 (288−32)×8/4=512；块距=512</text>
-<text x="629" y="1389" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">offset=4,194,304+6×512=4,197,376</text>
-<text x="629" y="1412" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">nelem=428；候选 8,192 元素，按余量裁尾</text>
+<text x="629" y="1343" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">count−gridOffset=3,500；除以 8 个块位置，候选 438</text>
+<text x="629" y="1366" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">(线程数 288−warp 宽度 32)×8/4=512 元素对齐</text>
+<text x="629" y="1389" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">offset=轮起点 4,194,304+位置号 6×块距 512</text>
+<text x="629" y="1412" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">offset=4,197,376；count−offset 只剩 428 元素</text>
 <text x="36" y="1464" font-size="18" font-weight="700" text-anchor="start" fill="#19344c">首轮 8 格 · 框出位置号 6</text>
 <path d="M448.5 1525H517.25L586 1604H36Z" fill="#e8f3ff" fill-opacity=".56"/>
 <path d="M448.5 1525L36 1604 M517.25 1525L586 1604" fill="none" stroke="#17466b" stroke-width="1.7" stroke-dasharray="6 5"/>
@@ -276,8 +288,8 @@
 <text x="51" y="2478" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">下一片即使为空，也发布 tail=28。</text>
 <rect x="614" y="2377" width="550" height="137" rx="8" fill="#eeeafb" stroke="#c8bce9"/>
 <text x="629" y="2405" font-size="19" font-weight="700" text-anchor="start" fill="#51417a">Proxy · 按步和长度提交一片</text>
-<text x="629" y="2432" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">base=0、transmitted=24，计算 slot=0。</text>
-<text x="629" y="2455" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">sizesFifo[0] 有效且 tail&gt;24 后提交 1,712 B。</text>
+<text x="629" y="2432" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">连接从 base=0 开始，已提交 transmitted=24 步。</text>
+<text x="629" y="2455" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">slot=(0+24)%8=0；长度有效且 tail&gt;24 后发 1,712 B。</text>
 <text x="629" y="2478" font-size="17" font-weight="400" text-anchor="start" fill="#19344c">sub 总预算 48 步，包含两轮共 24 片。</text>
 <path d="M587 2442h25" fill="none" stroke="#527087" stroke-width="2" marker-end="url(#arrow)"/>
-</g></svg>
+</g></g></svg>
