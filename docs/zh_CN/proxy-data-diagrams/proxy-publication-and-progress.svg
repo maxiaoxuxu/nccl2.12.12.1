@@ -74,7 +74,7 @@
 <text x="287" y="1262" font-size="19" font-weight="700" fill="#142c46" text-anchor="start">内置 InfiniBand · 还要匹配对端已发布的一组接收</text>
 <text x="287" y="1291" font-size="16" font-weight="400" fill="#142c46" text-anchor="start">收到期望 FIFO 序号，按 tag 匹配；组内 reqs[] 全有请求后才 ncclIbMultiSend</text>
 <text x="287" y="1315" font-size="16" font-weight="400" fill="#142c46" text-anchor="start">单接收一项即可。Ring Simple 的 1,712 B 与 0 B 各走自己的片步骤</text>
-<text x="33" y="1391" font-size="18" font-weight="400" fill="#47637d" text-anchor="start">maxDepth = min(8, 16 ÷ nsubs)，控制在途步数。它和 Host 暂存链的 1,024 条计划分别计数。</text>
+<text x="33" y="1391" font-size="18" font-weight="400" fill="#47637d" text-anchor="start">maxDepth = min(8, 16 ÷ nsubs)，控制在途步数。它和 Host 暂存链分别计数。下一批计划与下一片的循环见第 6.1.2 节。</text>
 </g>
 <g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" aria-label="选中一个已发布任务的一个片，检查哪些槽现在可提交">
 <rect x="0" y="1457" width="1200" height="420" rx="0" fill="#edf4fa" stroke="none" stroke-width="1"/>

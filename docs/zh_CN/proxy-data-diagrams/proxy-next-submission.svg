@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1232" viewBox="0 0 1200 1232" role="img" aria-labelledby="title desc">
+<title id="title">Proxy 发布后怎样再次提交</title><desc id="desc">展示计划描述符回收和网络协议槽回收的两个循环，逐步解释提前发布、继续取任务和槽回绕。</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#234b6b"/></marker></defs>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
+<rect x="0" y="0" width="1200" height="1232" rx="0" fill="#edf4fa" stroke="none"/>
+<text x="34" y="53" font-size="35" font-weight="700" fill="#142d46" text-anchor="start">Proxy 发布后怎样回到下一次提交</text>
+<text x="35" y="87" font-size="20" font-weight="400" fill="#456079" text-anchor="start">NCCL 2.12.12 · 上面循环复用计划描述符，下面循环复用一个连接上的协议槽</text>
+<rect x="33" y="116" width="1134" height="39" rx="7" fill="#234b6b" stroke="none"/>
+<text x="49" y="143" font-size="21" font-weight="700" fill="#fff" text-anchor="start">一  Host 与 Progress · 发布一批计划，回收槽，再发布</text>
+<rect x="55" y="180" width="343" height="125" rx="8" fill="#deecff" stroke="#bdcfe2"/>
+<text x="69" y="208" font-size="20" font-weight="700" fill="#142d46" text-anchor="start">Host 暂存 1,024 条</text>
+<text x="69" y="235" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">前 1,020 条属于较早各组</text>
+<text x="69" y="259" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">尾部 4 条带同一个 opCount</text>
+<text x="69" y="283" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">只发布前缀，count 变成 4</text>
+<rect x="423" y="180" width="343" height="125" rx="8" fill="#ede4ff" stroke="#bdcfe2"/>
+<text x="437" y="208" font-size="20" font-weight="700" fill="#142d46" text-anchor="start">Progress 取已发布链</text>
+<text x="437" y="235" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">ProxyAppend 转为 args / subs</text>
+<text x="437" y="259" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">送回原计划描述符到 freeOps[]</text>
+<text x="437" y="283" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">活动任务继续由回调推进</text>
+<rect x="791" y="180" width="343" height="125" rx="8" fill="#deecff" stroke="#bdcfe2"/>
+<text x="805" y="208" font-size="20" font-weight="700" fill="#142d46" text-anchor="start">Host 取得归还的计划槽</text>
+<text x="805" y="235" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">freeOp 耗尽就查共享 freeOps[]</text>
+<text x="805" y="259" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">CAS 领取空闲链，继续追加</text>
+<text x="805" y="283" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">暂存链达门槛时可再发前缀</text>
+<path d="M400 242H420" fill="none" stroke="#234b6b" stroke-width="2.25" marker-end="url(#arrow)"/>
+<path d="M768 242H788" fill="none" stroke="#234b6b" stroke-width="2.25" marker-end="url(#arrow)"/>
+<path d="M963 306V353H222V308" fill="none" stroke="#234b6b" stroke-width="2.25" marker-end="url(#arrow)"/>
+<text x="588" y="343" font-size="16" font-weight="700" fill="#142d46" text-anchor="middle">复用描述符；同一轮入队可反复触发，也可在提交点发布</text>
+<rect x="55" y="382" width="539" height="120" rx="8" fill="#deecff" stroke="#bdcfe2"/>
+<text x="69" y="410" font-size="20" font-weight="700" fill="#142d46" text-anchor="start">本次调用收尾 · ncclProxyStart</text>
+<text x="69" y="437" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">例如保留 4 条后再加入 2 条，count=6</text>
+<text x="69" y="461" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">提交点发布该非空链，随后清 count 与本地链首尾</text>
+<rect x="617" y="382" width="517" height="120" rx="8" fill="#ede4ff" stroke="#bdcfe2"/>
+<text x="631" y="410" font-size="20" font-weight="700" fill="#142d46" text-anchor="start">新计划来了，进度线程继续</text>
+<text x="631" y="437" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">发布链空转非空时发条件变量信号</text>
+<text x="631" y="461" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">有活跃项时继续轮询，空闲的一轮取已发布链</text>
+<path d="M597 443H614" fill="none" stroke="#234b6b" stroke-width="2.25" marker-end="url(#arrow)"/>
+<rect x="33" y="529" width="1134" height="39" rx="7" fill="#234b6b" stroke="none"/>
+<text x="49" y="556" font-size="21" font-weight="700" fill="#fff" text-anchor="start">二  同一个运行任务 · 发送完成与接收消费归还窗口</text>
+<rect x="55" y="593" width="539" height="147" rx="8" fill="#d9f3eb" stroke="#bdcfe2"/>
+<text x="69" y="621" font-size="20" font-weight="700" fill="#142d46" text-anchor="start">发端 · 一片提交后继续到下片</text>
+<text x="69" y="648" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">Isend 返回非空 → 清 sizesFifo，transmitted += 2</text>
+<text x="69" y="672" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">Test 完成 → done += 2；专用缓冲更新 head</text>
+<text x="69" y="696" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">有新空间时再次 posted；槽取绝对步 % 8</text>
+<rect x="617" y="593" width="517" height="147" rx="8" fill="#d9f3eb" stroke="#bdcfe2"/>
+<text x="631" y="621" font-size="20" font-weight="700" fill="#142d46" text-anchor="start">收端 · 消费后再投递 Irecv</text>
+<text x="631" y="648" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">Irecv 接纳 → posted；Test 完成 → received</text>
+<text x="631" y="672" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">数据可读后发布 tail，transmitted 前进</text>
+<text x="631" y="696" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">GPU 写 head → done 前进；下轮补投接收</text>
+<path d="M322 742V777H77V743" fill="none" stroke="#234b6b" stroke-width="2.25" marker-end="url(#arrow)"/>
+<path d="M874 742V777H641V743" fill="none" stroke="#234b6b" stroke-width="2.25" marker-end="url(#arrow)"/>
+<text x="108" y="765" font-size="17" font-weight="700" fill="#142d46" text-anchor="start">本端再次发</text>
+<text x="674" y="765" font-size="17" font-weight="700" fill="#142d46" text-anchor="start">本端再次收</text>
+<rect x="33" y="807" width="1134" height="39" rx="7" fill="#234b6b" stroke="none"/>
+<text x="49" y="834" font-size="21" font-weight="700" fill="#fff" text-anchor="start">三  Ring Simple 实例 · 8 步窗口怎样绕回 slot 0</text>
+<rect x="56" y="874" width="261" height="65" rx="5" fill="#ffedb3" stroke="#bdcfe2"/>
+<text x="186.5" y="902.1666666666666" font-size="17" font-weight="700" fill="#142d46" text-anchor="middle">第 1 片</text>
+<text x="186.5" y="922.1666666666666" font-size="17" font-weight="400" fill="#142d46" text-anchor="middle">step 0 · slot 0</text>
+<rect x="327" y="874" width="261" height="65" rx="5" fill="#e9eff6" stroke="#bdcfe2"/>
+<text x="457.5" y="902.1666666666666" font-size="17" font-weight="700" fill="#142d46" text-anchor="middle">第 2 片</text>
+<text x="457.5" y="922.1666666666666" font-size="17" font-weight="400" fill="#142d46" text-anchor="middle">step 2 · slot 2</text>
+<rect x="598" y="874" width="261" height="65" rx="5" fill="#e9eff6" stroke="#bdcfe2"/>
+<text x="728.5" y="902.1666666666666" font-size="17" font-weight="700" fill="#142d46" text-anchor="middle">第 3 片</text>
+<text x="728.5" y="922.1666666666666" font-size="17" font-weight="400" fill="#142d46" text-anchor="middle">step 4 · slot 4</text>
+<rect x="869" y="874" width="261" height="65" rx="5" fill="#e9eff6" stroke="#bdcfe2"/>
+<text x="999.5" y="902.1666666666666" font-size="17" font-weight="700" fill="#142d46" text-anchor="middle">第 4 片</text>
+<text x="999.5" y="922.1666666666666" font-size="17" font-weight="400" fill="#142d46" text-anchor="middle">step 6 · slot 6</text>
+<text x="56" y="969" font-size="18" font-weight="400" fill="#142d46" text-anchor="start">若 posted=8、done=0，窗口已满。第 1 片完成后 done=2，便可给 step 8～10 预留空间。</text>
+<rect x="56" y="991" width="528" height="62" rx="5" fill="#ffedb3" stroke="#bdcfe2"/>
+<text x="320" y="1018" font-size="18" font-weight="700" fill="#142d46" text-anchor="middle">第 5 片 · step 8 % 8 = slot 0</text>
+<text x="320" y="1038" font-size="18" font-weight="400" fill="#142d46" text-anchor="middle">绝对进度增加，物理槽回绕</text>
+<rect x="609" y="991" width="525" height="62" rx="5" fill="#d9f3eb" stroke="#bdcfe2"/>
+<text x="871.5" y="1017.6666666666666" font-size="17" font-weight="700" fill="#142d46" text-anchor="middle">一次任务完成后，持久 step 仍然保留</text>
+<text x="871.5" y="1037.6666666666665" font-size="17" font-weight="400" fill="#142d46" text-anchor="middle">下一任务以对齐后的 resources-&gt;step 作为 base</text>
+<path d="M586 1021H606" fill="none" stroke="#234b6b" stroke-width="2.25" marker-end="url(#arrow)"/>
+<rect x="55" y="1084" width="1079" height="100" rx="8" fill="#ede4ff" stroke="#bdcfe2"/>
+<text x="69" y="1112" font-size="20" font-weight="700" fill="#142d46" text-anchor="start">这两个循环的归还时机分别由谁决定</text>
+<text x="69" y="1139" font-size="19" font-weight="400" fill="#142d46" text-anchor="start">计划槽：Progress 把描述符转换成运行项后归还。数据槽：发端等网络完成，收端等 GPU 消费。</text>
+</g>
+</svg>

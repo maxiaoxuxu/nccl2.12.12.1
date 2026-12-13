@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1290" viewBox="0 0 1200 1290" role="img" aria-labelledby="title desc">
+<title id="title">同一块跨两轮后怎样继续发送</title><desc id="desc">同一个逻辑块在首轮和尾轮的地址、切片长度、协议槽和网络收发，连接到窗口归还条件。</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#234b6b"/></marker></defs>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
+<rect x="0" y="0" width="1200" height="1290" rx="0" fill="#edf4fa" stroke="none"/>
+<text x="34" y="51" font-size="32" font-weight="700" fill="#142d46" text-anchor="start">同一块跨两轮：从用户地址、GPU 切片到 Proxy 续发</text>
+<text x="35" y="86" font-size="20" font-weight="400" fill="#456079" text-anchor="start">Ring AllReduce + Simple · rank 3 → rank 0 · 同一实际通道中的逻辑 bid=1 · 首发 chunk=2</text>
+<rect x="33" y="116" width="1134" height="39" rx="7" fill="#234b6b" stroke="none"/>
+<text x="49" y="143" font-size="21" font-weight="700" fill="#fff" text-anchor="start">① 一个应用输入，CPU 规划与 GPU 用户地址各有单位</text>
+<rect x="55" y="173" width="527" height="120" rx="8" fill="#deecff" stroke="#bdcfe2"/>
+<text x="69" y="201" font-size="18" font-weight="700" fill="#142d46" text-anchor="start">Host · 把地址、元素数和预算交给两边</text>
+<text x="69" y="228" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">ncclWorkElem 记录 count、用户指针和 bid</text>
+<text x="69" y="252" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">每代理连接方向：2 轮 × 6 次 × 4 step = 48</text>
+<rect x="618" y="173" width="527" height="120" rx="8" fill="#d9f3eb" stroke="#bdcfe2"/>
+<text x="632" y="201" font-size="18" font-weight="700" fill="#142d46" text-anchor="start">runRing · 在用户数组上定位同一个块号</text>
+<text x="632" y="228" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">loopSize=4,194,304 个 float，gridOffset 每轮加它</text>
+<text x="632" y="252" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">块号 chunk=2，位置系数 bid×4+chunk=6</text>
+<path d="M584 232H615" fill="none" stroke="#234b6b" stroke-width="2.25" marker-end="url(#arrow)"/>
+<rect x="33" y="320" width="1134" height="39" rx="7" fill="#234b6b" stroke="none"/>
+<text x="49" y="347" font-size="21" font-weight="700" fill="#fff" text-anchor="start">② 从两轮各框出同一个块，再放大成两片</text>
+<path d="M450.25 508H516.125L582 624H55Z" fill="#e0edf8" stroke="none"/>
+<path d="M450.25 508L55 624 M516.125 508L582 624" fill="none" stroke="#234b6b" stroke-width="2.25" stroke-dasharray="7 5"/>
+<text x="55" y="387" font-size="21" font-weight="700" fill="#142d46" text-anchor="start">首轮 · gridOffset=0</text>
+<text x="55" y="417" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">realChunkSize=524,288；每格起点相隔 524,288 元素</text>
+<rect x="55" y="452" width="65.875" height="56" rx="5" fill="#d9f3eb" stroke="#bdcfe2"/>
+<text x="87.9375" y="474.8333333333333" font-size="14.5" font-weight="700" fill="#142d46" text-anchor="middle">格 1</text>
+<text x="87.9375" y="494.8333333333333" font-size="14.5" font-weight="400" fill="#142d46" text-anchor="middle">满块</text>
+<rect x="120.875" y="452" width="65.875" height="56" rx="5" fill="#d9f3eb" stroke="#bdcfe2"/>
+<text x="153.8125" y="474.8333333333333" font-size="14.5" font-weight="700" fill="#142d46" text-anchor="middle">格 2</text>
+<text x="153.8125" y="494.8333333333333" font-size="14.5" font-weight="400" fill="#142d46" text-anchor="middle">满块</text>
+<rect x="186.75" y="452" width="65.875" height="56" rx="5" fill="#d9f3eb" stroke="#bdcfe2"/>
+<text x="219.6875" y="474.8333333333333" font-size="14.5" font-weight="700" fill="#142d46" text-anchor="middle">格 3</text>
+<text x="219.6875" y="494.8333333333333" font-size="14.5" font-weight="400" fill="#142d46" text-anchor="middle">满块</text>
+<rect x="252.625" y="452" width="65.875" height="56" rx="5" fill="#d9f3eb" stroke="#bdcfe2"/>
+<text x="285.5625" y="474.8333333333333" font-size="14.5" font-weight="700" fill="#142d46" text-anchor="middle">格 4</text>
+<text x="285.5625" y="494.8333333333333" font-size="14.5" font-weight="400" fill="#142d46" text-anchor="middle">满块</text>
+<rect x="318.5" y="452" width="65.875" height="56" rx="5" fill="#d9f3eb" stroke="#bdcfe2"/>
+<text x="351.4375" y="474.8333333333333" font-size="14.5" font-weight="700" fill="#142d46" text-anchor="middle">格 5</text>
+<text x="351.4375" y="494.8333333333333" font-size="14.5" font-weight="400" fill="#142d46" text-anchor="middle">满块</text>
+<rect x="384.375" y="452" width="65.875" height="56" rx="5" fill="#d9f3eb" stroke="#bdcfe2"/>
+<text x="417.3125" y="474.8333333333333" font-size="14.5" font-weight="700" fill="#142d46" text-anchor="middle">格 6</text>
+<text x="417.3125" y="494.8333333333333" font-size="14.5" font-weight="400" fill="#142d46" text-anchor="middle">满块</text>
+<rect x="450.25" y="452" width="65.875" height="56" rx="5" fill="#ffedb3" stroke="#bdcfe2"/>
+<text x="483.1875" y="474.8333333333333" font-size="14.5" font-weight="700" fill="#142d46" text-anchor="middle">格 7</text>
+<text x="483.1875" y="494.8333333333333" font-size="14.5" font-weight="400" fill="#142d46" text-anchor="middle">满块</text>
+<rect x="516.125" y="452" width="65.875" height="56" rx="5" fill="#d9f3eb" stroke="#bdcfe2"/>
+<text x="549.0625" y="474.8333333333333" font-size="14.5" font-weight="700" fill="#142d46" text-anchor="middle">格 8</text>
+<text x="549.0625" y="494.8333333333333" font-size="14.5" font-weight="400" fill="#142d46" text-anchor="middle">满块</text>
+<text x="55" y="541" font-size="18" font-weight="700" fill="#142d46" text-anchor="start">用户区间 [3,145,728, 3,670,016)</text>
+<text x="55" y="568" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">满块，nelem=524,288</text>
+<rect x="55" y="624" width="263.5" height="73" rx="5" fill="#ffedb3" stroke="#bdcfe2"/>
+<text x="186.75" y="656.1666666666666" font-size="17" font-weight="700" fill="#142d46" text-anchor="middle">片 0 · 262,144 元素</text>
+<text x="186.75" y="676.1666666666666" font-size="17" font-weight="400" fill="#142d46" text-anchor="middle">登记 1,048,576 B</text>
+<rect x="318.5" y="624" width="263.5" height="73" rx="5" fill="#e9eff6" stroke="#bdcfe2"/>
+<text x="450.25" y="656.1666666666666" font-size="17" font-weight="700" fill="#142d46" text-anchor="middle">片 1 · 262,144 元素</text>
+<text x="450.25" y="676.1666666666666" font-size="17" font-weight="400" fill="#142d46" text-anchor="middle">登记 1,048,576 B</text>
+<text x="55" y="731" font-size="17" font-weight="700" fill="#142d46" text-anchor="start">首发块 step 0 → 2 → 4 · 起始槽 0、2</text>
+<path d="M1013.25 508H1079.125L1145 624H618Z" fill="#e0edf8" stroke="none"/>
+<path d="M1013.25 508L618 624 M1079.125 508L1145 624" fill="none" stroke="#234b6b" stroke-width="2.25" stroke-dasharray="7 5"/>
+<text x="618" y="387" font-size="21" font-weight="700" fill="#142d46" text-anchor="start">尾轮 · gridOffset=4,194,304</text>
+<text x="618" y="417" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">realChunkSize=512；只剩 3,500 元素</text>
+<rect x="618" y="452" width="65.875" height="56" rx="5" fill="#d9f3eb" stroke="#bdcfe2"/>
+<text x="650.9375" y="474.8333333333333" font-size="14.5" font-weight="700" fill="#142d46" text-anchor="middle">格 1</text>
+<text x="650.9375" y="494.8333333333333" font-size="14.5" font-weight="400" fill="#142d46" text-anchor="middle">512</text>
+<rect x="683.875" y="452" width="65.875" height="56" rx="5" fill="#d9f3eb" stroke="#bdcfe2"/>
+<text x="716.8125" y="474.8333333333333" font-size="14.5" font-weight="700" fill="#142d46" text-anchor="middle">格 2</text>
+<text x="716.8125" y="494.8333333333333" font-size="14.5" font-weight="400" fill="#142d46" text-anchor="middle">512</text>
+<rect x="749.75" y="452" width="65.875" height="56" rx="5" fill="#d9f3eb" stroke="#bdcfe2"/>
+<text x="782.6875" y="474.8333333333333" font-size="14.5" font-weight="700" fill="#142d46" text-anchor="middle">格 3</text>
+<text x="782.6875" y="494.8333333333333" font-size="14.5" font-weight="400" fill="#142d46" text-anchor="middle">512</text>
+<rect x="815.625" y="452" width="65.875" height="56" rx="5" fill="#d9f3eb" stroke="#bdcfe2"/>
+<text x="848.5625" y="474.8333333333333" font-size="14.5" font-weight="700" fill="#142d46" text-anchor="middle">格 4</text>
+<text x="848.5625" y="494.8333333333333" font-size="14.5" font-weight="400" fill="#142d46" text-anchor="middle">512</text>
+<rect x="881.5" y="452" width="65.875" height="56" rx="5" fill="#d9f3eb" stroke="#bdcfe2"/>
+<text x="914.4375" y="474.8333333333333" font-size="14.5" font-weight="700" fill="#142d46" text-anchor="middle">格 5</text>
+<text x="914.4375" y="494.8333333333333" font-size="14.5" font-weight="400" fill="#142d46" text-anchor="middle">512</text>
+<rect x="947.375" y="452" width="65.875" height="56" rx="5" fill="#d9f3eb" stroke="#bdcfe2"/>
+<text x="980.3125" y="474.8333333333333" font-size="14.5" font-weight="700" fill="#142d46" text-anchor="middle">格 6</text>
+<text x="980.3125" y="494.8333333333333" font-size="14.5" font-weight="400" fill="#142d46" text-anchor="middle">512</text>
+<rect x="1013.25" y="452" width="65.875" height="56" rx="5" fill="#ffedb3" stroke="#bdcfe2"/>
+<text x="1046.1875" y="474.8333333333333" font-size="14.5" font-weight="700" fill="#142d46" text-anchor="middle">格 7</text>
+<text x="1046.1875" y="494.8333333333333" font-size="14.5" font-weight="400" fill="#142d46" text-anchor="middle">428</text>
+<rect x="1079.125" y="452" width="65.875" height="56" rx="5" fill="#e9eff6" stroke="#bdcfe2"/>
+<text x="1112.0625" y="474.8333333333333" font-size="14.5" font-weight="700" fill="#142d46" text-anchor="middle">格 8</text>
+<text x="1112.0625" y="494.8333333333333" font-size="14.5" font-weight="400" fill="#142d46" text-anchor="middle">0</text>
+<text x="618" y="541" font-size="18" font-weight="700" fill="#142d46" text-anchor="start">用户区间 [4,197,376, 4,197,804)</text>
+<text x="618" y="568" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">名义 512，实际 nelem=428</text>
+<rect x="618" y="624" width="263.5" height="73" rx="5" fill="#ffedb3" stroke="#bdcfe2"/>
+<text x="749.75" y="656.1666666666666" font-size="17" font-weight="700" fill="#142d46" text-anchor="middle">片 0 · 428 元素</text>
+<text x="749.75" y="676.1666666666666" font-size="17" font-weight="400" fill="#142d46" text-anchor="middle">登记 1,712 B</text>
+<rect x="881.5" y="624" width="263.5" height="73" rx="5" fill="#e9eff6" stroke="#bdcfe2"/>
+<text x="1013.25" y="656.1666666666666" font-size="17" font-weight="700" fill="#142d46" text-anchor="middle">片 1 · 0 元素</text>
+<text x="1013.25" y="676.1666666666666" font-size="17" font-weight="400" fill="#142d46" text-anchor="middle">登记 0 B</text>
+<text x="618" y="731" font-size="17" font-weight="700" fill="#142d46" text-anchor="start">首发块 step 24 → 26 → 28 · 起始槽仍是 0、2</text>
+<text x="56" y="770" font-size="18" font-weight="400" fill="#456079" text-anchor="start">每块安排两片，每片 2 step。尾轮开始相对首轮多走 6×4=24 step；槽号按绝对步取模 8。</text>
+<rect x="33" y="795" width="1134" height="39" rx="7" fill="#234b6b" stroke="none"/>
+<text x="49" y="822" font-size="21" font-weight="700" fill="#fff" text-anchor="start">③ 选中尾轮第 0 片，沿两个本地槽看发送、接收和空间归还</text>
+<rect x="55" y="857" width="354" height="150" rx="8" fill="#d9f3eb" stroke="#bdcfe2"/>
+<text x="69" y="885" font-size="18" font-weight="700" fill="#142d46" text-anchor="start">发送 GPU · 本地 slot 0</text>
+<text x="69" y="912" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">源：用户元素 4,197,376 起</text>
+<text x="69" y="936" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">写 428 × 4 B，登记 1,712 B</text>
+<text x="69" y="960" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">开始 step 24，完成 tail=26</text>
+<text x="69" y="984" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">片 1 此后从 slot 2 继续</text>
+<rect x="423" y="857" width="354" height="150" rx="8" fill="#ede4ff" stroke="#bdcfe2"/>
+<text x="437" y="885" font-size="18" font-weight="700" fill="#142d46" text-anchor="start">两端 Proxy · 网络请求</text>
+<text x="437" y="912" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">发端见到 tail 和长度后 Isend</text>
+<text x="437" y="936" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">收端可先挂 Irecv 到本地 slot 0</text>
+<text x="437" y="960" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">这次实际经过网络的是 1,712 B</text>
+<text x="437" y="984" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">双方分别检查自己的请求完成</text>
+<rect x="791" y="857" width="354" height="150" rx="8" fill="#d9f3eb" stroke="#bdcfe2"/>
+<text x="805" y="885" font-size="18" font-weight="700" fill="#142d46" text-anchor="start">接收 GPU · 本地 slot 0</text>
+<text x="805" y="912" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">收端 Proxy 发布可读 tail</text>
+<text x="805" y="936" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">rank 0 读取并归约，再向下游发</text>
+<text x="805" y="960" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">消费后更新本端 head</text>
+<text x="805" y="984" font-size="17" font-weight="400" fill="#142d46" text-anchor="start">接收 Proxy 看到后补投下一片</text>
+<path d="M411 931H420" fill="none" stroke="#234b6b" stroke-width="2.25" marker-end="url(#arrow)"/>
+<path d="M779 931H788" fill="none" stroke="#234b6b" stroke-width="2.25" marker-end="url(#arrow)"/>
+<rect x="55" y="1048" width="1090" height="159" rx="8" fill="#fff" stroke="#bdcfe2"/>
+<text x="69" y="1076" font-size="20" font-weight="700" fill="#142d46" text-anchor="start">下一次继续的条件要看两端各自的进度</text>
+<text x="69" y="1103" font-size="18" font-weight="400" fill="#142d46" text-anchor="start">发端确认发送完成后更新 done；专用缓冲按新 head 让 GPU 再写该槽。收端则以 GPU 消费后的 head 为准。</text>
+<text x="69" y="1127" font-size="18" font-weight="400" fill="#142d46" text-anchor="start">该块首跳的用户区间保持不变。沿环继续归约和分发以后，最终结果写回各自同一范围的 recvbuff。</text>
+<text x="69" y="1151" font-size="18" font-weight="400" fill="#142d46" text-anchor="start">Host 提前发布和回收计划描述符的循环见 6.1.2；这里复用的是协议数据区的槽。</text>
+</g>
+</svg>
