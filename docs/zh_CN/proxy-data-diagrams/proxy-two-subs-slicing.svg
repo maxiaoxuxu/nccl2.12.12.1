@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1080" viewBox="0 0 1200 1080" role="img" aria-labelledby="title description">
+<title id="title">放大同一工作记录下的两个 NET 发送子项</title><desc id="description">逐点算例 · 通道 5、同一共享追加位置、opCount=40，A 和 B 各有自己的用户缓冲和连接计数</desc>
+<defs><marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path fill="#55738d" d="M0 0L10 4L0 8Z"/></marker></defs>
+<rect width="1200" height="1080" rx="16" fill="#fff"/>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" fill="#19324b">
+<text x="36" y="48" font-size="33" font-weight="700" fill="#19324b" text-anchor="start">放大同一工作记录下的两个 NET 发送子项</text>
+<text x="36" y="79" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">逐点算例 · 通道 5、同一共享追加位置、opCount=40，A 和 B 各有自己的用户缓冲和连接计数</text>
+<rect x="36" y="103" width="32" height="30" rx="8" fill="#f0f5f9" stroke="#cbd9e5"/>
+<text x="52" y="125" font-size="17" font-weight="700" fill="#19324b" text-anchor="middle">1</text>
+<text x="82" y="125" font-size="22" font-weight="700" fill="#19324b" text-anchor="start">定位两个用户段 · 选中相应的通道区间</text>
+<text x="44" y="166" font-size="19" font-weight="700" fill="#19324b" text-anchor="start">A · 整条消息 2,336 KiB</text>
+<text x="650" y="166" font-size="19" font-weight="700" fill="#19324b" text-anchor="start">B · 只跟踪它自己的 288 KiB 通道段</text>
+<rect x="44" y="179" width="544" height="56" rx="0" fill="#f0f5f9" stroke="#cbd9e5"/>
+<rect x="402" y="179" width="186" height="56" rx="0" fill="#eaf4ff" stroke="#afd0f1"/>
+<rect x="650" y="179" width="514" height="56" rx="0" fill="#f0edff" stroke="#d1c5f6"/>
+<text x="63" y="213" font-size="18" font-weight="400" fill="#19324b" text-anchor="start">[0,1536) KiB</text>
+<text x="417" y="213" font-size="18" font-weight="700" fill="#19324b" text-anchor="start">[1536,2336) KiB</text>
+<text x="668" y="213" font-size="18" font-weight="700" fill="#19324b" text-anchor="start">[0,288) KiB</text>
+<path d="M495 236v25H316v22" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M907 236v47" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="36" y="291" width="32" height="30" rx="8" fill="#f0f5f9" stroke="#cbd9e5"/>
+<text x="52" y="313" font-size="17" font-weight="700" fill="#19324b" text-anchor="middle">2</text>
+<text x="82" y="313" font-size="22" font-weight="700" fill="#19324b" text-anchor="start">在运行组内展开每个 sub 的原语块 · chunkSize 均为 64 KiB</text>
+<text x="44" y="348" font-size="19" font-weight="700" fill="#19324b" text-anchor="start">subs[0] → nbytes=800 KiB，nsteps=13</text>
+<text x="650" y="348" font-size="19" font-weight="700" fill="#19324b" text-anchor="start">subs[1] → nbytes=288 KiB，nsteps=5</text>
+<rect x="44" y="362" width="43" height="52" rx="0" fill="#eaf4ff" stroke="#afd0f1"/>
+<text x="65.5" y="394" font-size="14" font-weight="400" fill="#19324b" text-anchor="middle">0</text>
+<rect x="87" y="362" width="43" height="52" rx="0" fill="#eaf4ff" stroke="#afd0f1"/>
+<text x="108.5" y="394" font-size="14" font-weight="400" fill="#19324b" text-anchor="middle">1</text>
+<rect x="130" y="362" width="43" height="52" rx="0" fill="#eaf4ff" stroke="#afd0f1"/>
+<text x="151.5" y="394" font-size="14" font-weight="400" fill="#19324b" text-anchor="middle">2</text>
+<rect x="173" y="362" width="43" height="52" rx="0" fill="#eaf4ff" stroke="#afd0f1"/>
+<text x="194.5" y="394" font-size="14" font-weight="400" fill="#19324b" text-anchor="middle">3</text>
+<rect x="216" y="362" width="43" height="52" rx="0" fill="#eaf4ff" stroke="#afd0f1"/>
+<text x="237.5" y="394" font-size="14" font-weight="400" fill="#19324b" text-anchor="middle">4</text>
+<rect x="259" y="362" width="43" height="52" rx="0" fill="#eaf4ff" stroke="#afd0f1"/>
+<text x="280.5" y="394" font-size="14" font-weight="400" fill="#19324b" text-anchor="middle">5</text>
+<rect x="302" y="362" width="43" height="52" rx="0" fill="#eaf4ff" stroke="#afd0f1"/>
+<text x="323.5" y="394" font-size="14" font-weight="400" fill="#19324b" text-anchor="middle">6</text>
+<rect x="345" y="362" width="43" height="52" rx="0" fill="#eaf4ff" stroke="#afd0f1"/>
+<text x="366.5" y="394" font-size="14" font-weight="400" fill="#19324b" text-anchor="middle">7</text>
+<rect x="388" y="362" width="43" height="52" rx="0" fill="#eaf4ff" stroke="#afd0f1"/>
+<text x="409.5" y="394" font-size="14" font-weight="400" fill="#19324b" text-anchor="middle">8</text>
+<rect x="431" y="362" width="43" height="52" rx="0" fill="#eaf4ff" stroke="#afd0f1"/>
+<text x="452.5" y="394" font-size="14" font-weight="400" fill="#19324b" text-anchor="middle">9</text>
+<rect x="474" y="362" width="43" height="52" rx="0" fill="#eaf4ff" stroke="#afd0f1"/>
+<text x="495.5" y="394" font-size="14" font-weight="400" fill="#19324b" text-anchor="middle">10</text>
+<rect x="517" y="362" width="43" height="52" rx="0" fill="#eaf4ff" stroke="#afd0f1"/>
+<text x="538.5" y="394" font-size="14" font-weight="400" fill="#19324b" text-anchor="middle">11</text>
+<rect x="560" y="362" width="21.5" height="52" rx="0" fill="#fff4e5" stroke="#e6c294"/>
+<text x="570.75" y="394" font-size="14" font-weight="700" fill="#19324b" text-anchor="middle">12</text>
+<rect x="650" y="362" width="100" height="52" rx="0" fill="#f0edff" stroke="#d1c5f6"/>
+<text x="700" y="394" font-size="15" font-weight="400" fill="#19324b" text-anchor="middle">0</text>
+<rect x="750" y="362" width="100" height="52" rx="0" fill="#f0edff" stroke="#d1c5f6"/>
+<text x="800" y="394" font-size="15" font-weight="400" fill="#19324b" text-anchor="middle">1</text>
+<rect x="850" y="362" width="100" height="52" rx="0" fill="#f0edff" stroke="#d1c5f6"/>
+<text x="900" y="394" font-size="15" font-weight="400" fill="#19324b" text-anchor="middle">2</text>
+<rect x="950" y="362" width="100" height="52" rx="0" fill="#f0edff" stroke="#d1c5f6"/>
+<text x="1000" y="394" font-size="15" font-weight="400" fill="#19324b" text-anchor="middle">3</text>
+<rect x="1050" y="362" width="50" height="52" rx="0" fill="#fff4e5" stroke="#e6c294"/>
+<text x="1075" y="394" font-size="15" font-weight="700" fill="#19324b" text-anchor="middle">4</text>
+<text x="44" y="440" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">12 个 64 KiB 块 + 32 KiB 尾块，格内是相对步</text>
+<text x="650" y="440" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">4 个 64 KiB 块 + 32 KiB 尾块，格内是相对步</text>
+<path d="M571 415v37h-255v27" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M1075 415v37H907v27" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="36" y="483" width="32" height="30" rx="8" fill="#f0f5f9" stroke="#cbd9e5"/>
+<text x="52" y="505" font-size="17" font-weight="700" fill="#19324b" text-anchor="middle">3</text>
+<text x="82" y="505" font-size="22" font-weight="700" fill="#19324b" text-anchor="start">放大带颜色的尾块 · 一块 = 一片 = 一步，两个尾块各有自己的时间线</text>
+<rect x="44" y="521" width="542" height="119" rx="10" fill="#eaf4ff" stroke="#afd0f1"/>
+<text x="60" y="551" font-size="20" font-weight="700" fill="#174978" text-anchor="start">A · 第 13 次原语将 32 KiB 写入协议缓冲</text>
+<text x="60" y="581" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">用户读 [2304,2336) KiB；相对步 12，base=0</text>
+<text x="60" y="606" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">控制槽 (0+12)%8=4；当前发送项 s=0</text>
+<rect x="650" y="521" width="514" height="119" rx="10" fill="#f0edff" stroke="#d1c5f6"/>
+<text x="666" y="551" font-size="20" font-weight="700" fill="#503e89" text-anchor="start">B · 第 5 次原语将 32 KiB 写入协议缓冲</text>
+<text x="666" y="581" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">用户读 [256,288) KiB；相对步 4，base=0</text>
+<text x="666" y="606" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">控制槽 (0+4)%8=4；当前发送项 s=1</text>
+<path d="M316 641v21" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M907 641v21" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="36" y="666" width="32" height="30" rx="8" fill="#f0f5f9" stroke="#cbd9e5"/>
+<text x="52" y="688" font-size="17" font-weight="700" fill="#19324b" text-anchor="middle">4</text>
+<text x="82" y="688" font-size="22" font-weight="700" fill="#19324b" text-anchor="start">共享区为两条连接分开存数据 · maxDepth=min(8,16/2)=8</text>
+<rect x="44" y="705" width="542" height="130" rx="10" fill="#e8f8f1" stroke="#9dceba"/>
+<text x="60" y="735" font-size="20" font-weight="700" fill="#155941" text-anchor="start">A 的 offsFifo[4] ← 共享数据偏移</text>
+<text x="60" y="765" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">通道内共享槽 (12%8)×2+0=8</text>
+<text x="60" y="790" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">池内全局槽 5×16+8=88</text>
+<text x="60" y="815" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">偏移 88×128 KiB=11264 KiB</text>
+<rect x="650" y="705" width="514" height="130" rx="10" fill="#e8f8f1" stroke="#9dceba"/>
+<text x="666" y="735" font-size="20" font-weight="700" fill="#155941" text-anchor="start">B 的 offsFifo[4] ← 共享数据偏移</text>
+<text x="666" y="765" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">通道内共享槽 (4%8)×2+1=9</text>
+<text x="666" y="790" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">池内全局槽 5×16+9=89</text>
+<text x="666" y="815" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">偏移 89×128 KiB=11392 KiB</text>
+<path d="M316 836v22" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M907 836v22" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="36" y="860" width="32" height="30" rx="8" fill="#f0f5f9" stroke="#cbd9e5"/>
+<text x="52" y="882" font-size="17" font-weight="700" fill="#19324b" text-anchor="middle">5</text>
+<text x="82" y="882" font-size="22" font-weight="700" fill="#19324b" text-anchor="start">各提交一个 32 KiB 尾片 · 发送方向分别读各自的 sizesFifo[4]</text>
+<rect x="44" y="900" width="542" height="88" rx="10" fill="#fff4e5" stroke="#e6c294"/>
+<text x="60" y="930" font-size="20" font-weight="700" fill="#784817" text-anchor="start">A · 共享基址 + 11264 KiB</text>
+<text x="60" y="960" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">Isend 读取 32768 B；A.done 最终到 13</text>
+<rect x="650" y="900" width="514" height="88" rx="10" fill="#fff4e5" stroke="#e6c294"/>
+<text x="666" y="930" font-size="20" font-weight="700" fill="#784817" text-anchor="start">B · 共享基址 + 11392 KiB</text>
+<text x="666" y="960" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">Isend 读取 32768 B；B.done 最终到 5</text>
+<text x="44" y="1036" font-size="18" font-weight="400" fill="#19324b" text-anchor="start">两个子项都做完后 args-&gt;done=2，运行组才归还。子项提前完成期间，nsubs 仍为 2。</text>
+</g></svg>

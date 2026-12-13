@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="904" viewBox="0 0 1200 904" role="img" aria-labelledby="title description">
+<title id="title">Proxy 的池按对象分工，按不同事件循环</title><desc id="description">从建连到运行完成 · 计划槽、运行组、数据槽和后端请求在不同时间归还</desc>
+<defs><marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path fill="#55738d" d="M0 0L10 4L0 8Z"/></marker></defs>
+<rect width="1200" height="904" rx="16" fill="#fff"/>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" fill="#19324b">
+<text x="36" y="48" font-size="33" font-weight="700" fill="#19324b" text-anchor="start">Proxy 的池按对象分工，按不同事件循环</text>
+<text x="36" y="79" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">从建连到运行完成 · 计划槽、运行组、数据槽和后端请求在不同时间归还</text>
+<text x="47" y="129" font-size="20" font-weight="700" fill="#19324b" text-anchor="start">存放的对象</text>
+<text x="348" y="129" font-size="20" font-weight="700" fill="#19324b" text-anchor="start">申请、取出与使用</text>
+<text x="818" y="129" font-size="20" font-weight="700" fill="#19324b" text-anchor="start">当次完成或复用条件</text>
+<rect x="36" y="146" width="1128" height="91" rx="10" fill="#eaf4ff" stroke="#afd0f1"/>
+<text x="50" y="180" font-size="21" font-weight="700" fill="#19324b" text-anchor="start">连接池</text>
+<text x="50" y="210" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">Proxy Service 线程</text>
+<text x="348" y="180" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">proxyConnInit 分配 ncclProxyConnection</text>
+<text x="348" y="210" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">每 bank 128 项，id = bank × 128 + offset</text>
+<path d="M783 192h25" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="818" y="180" font-size="18" font-weight="700" fill="#19324b" text-anchor="start">跨多份计划保留</text>
+<text x="818" y="210" font-size="16" font-weight="400" fill="#19324b" text-anchor="start">退出时逐连接 proxyFree，释放 bank</text>
+<rect x="36" y="250" width="1128" height="91" rx="10" fill="#eaf4ff" stroke="#afd0f1"/>
+<text x="50" y="284" font-size="21" font-weight="700" fill="#19324b" text-anchor="start">共享计划池</text>
+<text x="50" y="314" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">Host 与 Progress 共享映射</text>
+<text x="348" y="284" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">ops[opIndex] 存 ncclProxyOp</text>
+<text x="348" y="314" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">发布链交接，freeOps[提交者] 归属空闲链</text>
+<path d="M783 296h25" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="818" y="284" font-size="18" font-weight="700" fill="#19324b" text-anchor="start">转为 args/sub 后归还计划槽</text>
+<text x="818" y="314" font-size="16" font-weight="400" fill="#19324b" text-anchor="start">Host 可马上为下一批取走并写新计划</text>
+<rect x="36" y="354" width="1128" height="91" rx="10" fill="#f0edff" stroke="#d1c5f6"/>
+<text x="50" y="388" font-size="21" font-weight="700" fill="#19324b" text-anchor="start">运行参数池</text>
+<text x="50" y="418" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">Progress 线程拥有</text>
+<text x="348" y="388" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">state-&gt;pools 管全部批块，state-&gt;pool 是空闲链</text>
+<text x="348" y="418" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">allocateArgs 领组，组内嵌 subs[]</text>
+<path d="M783 400h25" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="818" y="388" font-size="18" font-weight="700" fill="#19324b" text-anchor="start">一个运行组完成后归还</text>
+<text x="818" y="418" font-size="16" font-weight="400" fill="#19324b" text-anchor="start">同一追加位置的 nextPeer 接替活动首组</text>
+<rect x="36" y="458" width="1128" height="91" rx="10" fill="#e8f8f1" stroke="#9dceba"/>
+<text x="50" y="492" font-size="21" font-weight="700" fill="#19324b" text-anchor="start">NET 协议数据缓冲区</text>
+<text x="50" y="522" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">GPU 与网络后端传输的数据</text>
+<text x="348" y="492" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">专用：连接和协议内的固定 slot</text>
+<text x="348" y="522" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">共享：localPeers[localRank] 的方向和通道区</text>
+<path d="M783 504h25" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="818" y="492" font-size="18" font-weight="700" fill="#19324b" text-anchor="start">发端等网络完成，收端等 GPU 消费</text>
+<text x="818" y="522" font-size="16" font-weight="400" fill="#19324b" text-anchor="start">缓冲区生命周期随连接，槽随步进回绕</text>
+<rect x="36" y="562" width="1128" height="91" rx="10" fill="#e8f8f1" stroke="#9dceba"/>
+<text x="50" y="596" font-size="21" font-weight="700" fill="#19324b" text-anchor="start">CollNet 数据缓冲区</text>
+<text x="50" y="626" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">共享发送区与共享接收区</text>
+<text x="348" y="596" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">按方向、共享步槽和通道定位</text>
+<text x="348" y="626" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">reqFifo[group][slot] 协调结果地址</text>
+<path d="M783 608h25" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="818" y="596" font-size="18" font-weight="700" fill="#19324b" text-anchor="start">归约完成后通知接收回调</text>
+<text x="818" y="626" font-size="16" font-weight="400" fill="#19324b" text-anchor="start">接收完成交接后继续复用协议槽</text>
+<rect x="36" y="666" width="1128" height="91" rx="10" fill="#fff4e5" stroke="#e6c294"/>
+<text x="50" y="700" font-size="21" font-weight="700" fill="#19324b" text-anchor="start">网络后端请求池</text>
+<text x="50" y="730" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">内置 InfiniBand 或 Socket</text>
+<text x="348" y="700" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">后端从自己的请求数组领取句柄</text>
+<text x="348" y="730" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">Proxy 从 sub-&gt;requests[] 取句柄检查</text>
+<path d="M783 712h25" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="818" y="700" font-size="18" font-weight="700" fill="#19324b" text-anchor="start">后端确认完成后释放请求项</text>
+<text x="818" y="730" font-size="16" font-weight="400" fill="#19324b" text-anchor="start">连接通信对象与单次请求各自独立存续</text>
+<rect x="36" y="781" width="1128" height="93" rx="10" fill="#f0f5f9" stroke="#cbd9e5"/>
+<text x="52" y="811" font-size="20" font-weight="700" fill="#264560" text-anchor="start">同一片运行期间，三件事可以同时成立</text>
+<text x="52" y="841" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">共享计划槽已经归还，运行组仍在等本片完成，数据槽此时仍须保留。</text>
+</g></svg>
