@@ -22,11 +22,13 @@
 先看 [10 端到端总图](#chapter14-end-to-end)，再看第 5.1、5.2 和 6.2 节的局部图。三处沿用同一尾块，从用户地址算到协议槽和网络请求。
 
 - [5.0 数据切分总图 · 从用户数组逐层放大到一个 stepSize](#diagram-slicing-hierarchy)
-- [5.1 先切用户数组，再算尾轮块起点](#diagram-ring-tail-address)
+- [5.1 Simple · 一块两片、四步和物理槽](#diagram-ring-tail-address)
 - [5.2 满块、尾块和空片如何写协议槽](#diagram-simple-device-slices)
 - [6.2 同一尾片如何交给网络 Proxy](#diagram-ring-tail-net)
 - [7.2 更换算法和协议后，块如何排列](#diagram-allreduce-layout)
-- [8.2.4 逐点发送先分通道，再切原语片](#diagram-p2p-slices)
+- [7.2 LL · 一槽、214 行和每行四字](#diagram-ring-ll-zoom)
+- [7.2 LL128 · 装填组、128 B 行和 8 B 字](#diagram-ring-ll128-zoom)
+- [8.2.4 逐点 Send/Recv · 通道段、尾片和槽](#diagram-p2p-slices)
 - [10.5 CPU 规划、GPU 三种协议装填与网络请求拆分](#chapter14-cpu-gpu-slicing)
 
 ## 1. 先认清数据、通道和两张任务单
@@ -1368,9 +1370,9 @@ Simple 的地址公式是 `offset = gridOffset + (bid×nranks + chunk)×realChun
 
 <a name="diagram-ring-tail-address"></a>
 
-![Ring Simple 从协议步长推到首轮八块、尾轮八块和尾块有效区间](proxy-data-diagrams/data-ring-simple.svg)
+![Ring Simple 逐层放大：首轮八块、一个满块两片四步、物理槽与尾轮对照](proxy-data-diagrams/data-ring-simple.svg)
 
-**整轮跨度、块起点和有效长度**。先用 `loopSize` 定下一轮的 `gridOffset`，再用本轮 `realChunkSize` 排八个块的起点，最后按 `count` 截断有效长度。高亮的是 `bid=1, chunk=2`，它的尾轮起点在 [下一节](#diagram-simple-device-slices) 会继续用于计算片和协议槽。
+**Simple 的放大顺序**。从首轮八块框出 `bid=1, chunk=2`，放大成两个 `slice` 和四个 `step`，再放大其中一个物理槽，看 512 KiB 如何对应连续的 `float`。图底用同一连接的尾轮对照，橙色片只有 1,712 B，另一个片登记 0 B。 [下一节的原语调用对照](#diagram-simple-device-slices)
 
 **这三个量变化时各影响哪一步。** `count` 改变用户数组的有效终点。只看当前算例，若在 4,197,804 的基础上少一个元素、其他输入配置不变，末轮第七块的起点仍为 4,197,376，`nelem` 从 428 变成 427，发送的有效字节从 1,712 变成 1,708。`realChunkSize` 是本轮排各块起点的间距，示例尾轮仍为 512。`loopSize` 确定两个 `gridOffset` 之间的基准步幅；它由基准块容量、通道数与每通道块数决定。把这三个量分别代入，就能分清**这一轮从哪开始、哪个通道的哪块从哪开始、这块实际搬多长**。
 
@@ -1645,19 +1647,17 @@ Ring Simple 在一轮里按 `bid×nranks+chunk` 排列。Ring LL 和 LL128 采�
 
 [Ring 的两种排址和对齐公式](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/collectives/device/all_reduce.h#L168-L250)
 
-<details>
-<summary>Ring LL 的通道交错地址、协议行和尾块有效区间</summary>
+<a name="diagram-ring-ll-zoom"></a>
 
-![Ring LL 的通道交错地址、协议行和尾块有效区间](proxy-data-diagrams/data-ring-ll.svg)
+![Ring LL 逐层放大：尾轮八块、一个连接槽、214 行和一行的四个字](proxy-data-diagrams/data-ring-ll.svg)
 
-</details>
+**LL 的放大顺序**。橙框选 `chunk=1, bid=1` 的 428 个有效元素，经一个连接步进入槽 0。槽内实际使用 3,424 B，拆成 214 行。放大一行即可对上 `ncclLLFifoLine` 的 `data1/flag1/data2/flag2`。
 
-<details>
-<summary>Ring LL128 的通道交错地址、协议分组和尾块有效区间</summary>
+<a name="diagram-ring-ll128-zoom"></a>
 
-![Ring LL128 的通道交错地址、协议分组和尾块有效区间](proxy-data-diagrams/data-ring-ll128.svg)
+![Ring LL128 逐层放大：尾轮八块、一个连接槽、146 组、每组 16 行和每行 16 个字](proxy-data-diagrams/data-ring-ll128.svg)
 
-</details>
+**LL128 的放大顺序**。橙框选 `chunk=3, bid=1` 的 69,804 个有效元素，经一个连接步进入槽 2。有效数据分成 146 个装填单位，最后一组只有 204 个有效元素；它仍占 2,048 B。图继续把这一组展开为 16 行，再把其中一行展开为 15 个数据字和 1 个标记字。
 
 #### Tree 怎样切，再怎样走父子边
 
@@ -1890,9 +1890,9 @@ flowchart TD
 
 <a name="diagram-p2p-slices"></a>
 
-![2,336 KiB 逐点消息分配给通道 1 和 5，图示两次切分及通道 5 最后一片在专用和共享缓冲中的地址](proxy-data-diagrams/p2p-channel-slice-map.svg)
+![逐点 Send/Recv 逐层放大：整条消息、800 KiB 通道段、32 KiB 尾片和两种网络缓冲布局](proxy-data-diagrams/p2p-channel-slice-map.svg)
 
-**图解 · 逐点发送如何拆通道和尾片**。从顶部的原消息区间，向下跟到通道段、原语片和槽。`ncclWorkElemP2p.buff` 先保存通道段起点，`runSend` 再加段内 `offset`。专用缓冲用 `slot` 算固定地址，共享缓冲用 Proxy 写入的 `offsFifo` 取地址。
+**逐点收发的放大顺序**。从 2,336 KiB 用户消息框出 800 KiB 的通道段，再展开成 12 个 64 KiB 满片与 1 个 32 KiB 尾片。图底按比例对照这 32 KiB 在专用槽和共享池中的占用，并注明同机 `P2P` Transport 的默认块长和地址来源。
 
 <a name="p2p-gpu-path"></a>
 
