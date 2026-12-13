@@ -1,69 +1,51 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1040" viewBox="0 0 1200 1040" role="img" aria-labelledby="title description">
-<title id="title">一个 opCount 下，怎样走到某条连接的一片</title><desc id="description">章节 14 · 从用户操作放大到计划、运行组、子项、协议片与一次后端提交</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="970" viewBox="0 0 1200 970" role="img" aria-labelledby="title desc">
+<title id="title">跟同一片数据走：GPU 怎样切，Proxy 怎样在池中找到它</title><desc id="desc">Ring AllReduce / Simple · rank 3 → rank 0，逻辑 bid=1、chunk=2 · 例中发送连接用专用缓冲</desc>
 <defs><marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path fill="#55738d" d="M0 0L10 4L0 8Z"/></marker></defs>
-<rect width="1200" height="1040" rx="16" fill="#fff"/>
-<g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" fill="#19324b">
-<text x="36" y="48" font-size="33" font-weight="700" fill="#19324b" text-anchor="start">一个 opCount 下，怎样走到某条连接的一片</text>
-<text x="36" y="79" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">章节 14 · 从用户操作放大到计划、运行组、子项、协议片与一次后端提交</text>
-<rect x="36" y="103" width="32" height="30" rx="8" fill="#f0f5f9" stroke="#cbd9e5"/>
-<text x="52" y="125" font-size="17" font-weight="700" fill="#19324b" text-anchor="middle">1</text>
-<text x="82" y="125" font-size="22" font-weight="700" fill="#19324b" text-anchor="start">Host 给计划编号并写入各连接的步数预算</text>
-<rect x="36" y="142" width="548" height="112" rx="10" fill="#eaf4ff" stroke="#afd0f1"/>
-<text x="52" y="172" font-size="20" font-weight="700" fill="#174978" text-anchor="start">集合通信 · 以 Ring AllReduce 为例</text>
-<text x="52" y="202" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">opCount = comm-&gt;collOpCount，同一次调用的通道计划共用</text>
-<text x="52" y="227" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">每条代理方向的 nsteps = nstepsPerLoop × nLoops × chunkSteps</text>
-<rect x="616" y="142" width="548" height="112" rx="10" fill="#eaf4ff" stroke="#afd0f1"/>
-<text x="632" y="172" font-size="20" font-weight="700" fill="#174978" text-anchor="start">逐点 Send / Recv · 先选通道和工作记录</text>
-<text x="632" y="202" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">opCount = channel-&gt;workFifoTail − 1，同一记录可容纳多项</text>
-<text x="632" y="227" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">每条计划 nsteps = max(1, ceil(nbytes / chunkSize))</text>
-<path d="M310 255v17h290" fill="none" stroke="#55738d" stroke-width="2"/>
-<path d="M890 255v17H600v26" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)"/>
-<rect x="240" y="300" width="720" height="90" rx="10" fill="#eaf4ff" stroke="#afd0f1"/>
-<text x="256" y="330" font-size="20" font-weight="700" fill="#174978" text-anchor="start">ncclProxyOp · 一条连接方向的一份计划</text>
-<text x="256" y="360" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">实际 channelId、connection、opCount、协议、nsteps、sliceSteps</text>
-<path d="M600 391v27" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)"/>
-<rect x="36" y="421" width="32" height="30" rx="8" fill="#f0f5f9" stroke="#cbd9e5"/>
-<text x="52" y="443" font-size="17" font-weight="700" fill="#19324b" text-anchor="middle">2</text>
-<text x="82" y="443" font-size="22" font-weight="700" fill="#19324b" text-anchor="start">Progress 先定位 *connection-&gt;proxyAppendPtr，再决定是否合组</text>
-<rect x="36" y="461" width="352" height="132" rx="10" fill="#f0edff" stroke="#d1c5f6"/>
-<text x="52" y="491" font-size="20" font-weight="700" fill="#503e89" text-anchor="start">追加位置为空</text>
-<text x="52" y="521" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">新建 args，填 subs[0]</text>
-<text x="52" y="546" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">加入 active 链，成为该位置的活动首组</text>
-<rect x="424" y="461" width="352" height="132" rx="10" fill="#f0edff" stroke="#d1c5f6"/>
-<text x="440" y="491" font-size="20" font-weight="700" fill="#503e89" text-anchor="start">共享，并且尾组 opCount 相等</text>
-<text x="440" y="521" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">尾组为 Ready 且兼容时，追加一个 sub</text>
-<text x="440" y="546" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">nsubs 加一，每个 sub 持有自己的进度</text>
-<rect x="812" y="461" width="352" height="132" rx="10" fill="#f0edff" stroke="#d1c5f6"/>
-<text x="828" y="491" font-size="20" font-weight="700" fill="#503e89" text-anchor="start">已有尾组，合并条件不成立</text>
-<text x="828" y="521" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">新建 args，填 subs[0]</text>
-<text x="828" y="546" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">挂尾组 nextPeer，等前组完成后接替</text>
-<path d="M212 594v18h388" fill="none" stroke="#55738d" stroke-width="2"/>
-<path d="M988 594v18H600" fill="none" stroke="#55738d" stroke-width="2"/>
-<path d="M600 594v44" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)"/>
-<rect x="240" y="639" width="720" height="112" rx="10" fill="#f0edff" stroke="#d1c5f6"/>
-<text x="256" y="669" font-size="20" font-weight="700" fill="#503e89" text-anchor="start">运行组 ncclProxyArgs 里内嵌 subs[]</text>
-<text x="256" y="699" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">active / next 串起各追加位置的首组；nextPeer 保持同一位置的先后</text>
-<text x="256" y="724" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">args-&gt;done 数完成的子项；sub-&gt;done 则数一条连接已回收的步</text>
-<path d="M600 752v22" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)"/>
-<rect x="36" y="776" width="32" height="30" rx="8" fill="#f0f5f9" stroke="#cbd9e5"/>
-<text x="52" y="798" font-size="17" font-weight="700" fill="#19324b" text-anchor="middle">3</text>
-<text x="82" y="798" font-size="22" font-weight="700" fill="#19324b" text-anchor="start">放大一个 sub · 相对步到协议控制槽，再到数据地址和请求</text>
-<rect x="36" y="816" width="350" height="136" rx="10" fill="#e8f8f1" stroke="#9dceba"/>
-<text x="52" y="846" font-size="20" font-weight="700" fill="#155941" text-anchor="start">本连接相对步 → 绝对步</text>
-<text x="52" y="876" font-size="16" font-weight="400" fill="#19324b" text-anchor="start">base = ROUNDUP(resources-&gt;step,</text>
-<text x="52" y="901" font-size="16" font-weight="400" fill="#19324b" text-anchor="start">args-&gt;chunkSteps)</text>
-<text x="52" y="926" font-size="16" font-weight="400" fill="#19324b" text-anchor="start">每推进一片，相对计数增加 sliceSteps</text>
-<rect x="425" y="816" width="350" height="136" rx="10" fill="#e8f8f1" stroke="#9dceba"/>
-<text x="441" y="846" font-size="20" font-weight="700" fill="#155941" text-anchor="start">绝对步 → 循环控制槽</text>
-<text x="441" y="876" font-size="16" font-weight="400" fill="#19324b" text-anchor="start">slot = (base + 相对步) % NCCL_STEPS</text>
-<text x="441" y="901" font-size="16" font-weight="400" fill="#19324b" text-anchor="start">专用：buf + slot × stepSize</text>
-<text x="441" y="926" font-size="16" font-weight="400" fill="#19324b" text-anchor="start">共享：buf + offsFifo[slot]</text>
-<rect x="814" y="816" width="350" height="136" rx="10" fill="#fff4e5" stroke="#e6c294"/>
-<text x="830" y="846" font-size="20" font-weight="700" fill="#784817" text-anchor="start">协议片 → 后端请求</text>
-<text x="830" y="876" font-size="16" font-weight="400" fill="#19324b" text-anchor="start">发送读取 sizesFifo[slot] 的实际长度</text>
-<text x="830" y="901" font-size="16" font-weight="400" fill="#19324b" text-anchor="start">接收按容量、地址、tag 提交 Irecv</text>
-<text x="830" y="926" font-size="16" font-weight="400" fill="#19324b" text-anchor="start">后端按自身规则推进完成</text>
-<path d="M387 883h36" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)"/>
-<path d="M776 883h36" fill="none" stroke="#55738d" stroke-width="2" marker-end="url(#arrow)"/>
-<text x="36" y="1000" font-size="18" font-weight="400" fill="#19324b" text-anchor="start">放回第 5 节：每条 Ring Simple 方向计划 48 步，2 步一片；编号、运行组数量和连接进度各有自己的用途。</text>
+<rect width="1200" height="970" fill="#edf4fa"/><g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
+<text x="36" y="48" font-size="32" font-weight="700" text-anchor="start" fill="#19324b">跟同一片数据走：GPU 怎样切，Proxy 怎样在池中找到它</text>
+<text x="36" y="79" font-size="18" font-weight="400" text-anchor="start" fill="#19324b">Ring AllReduce / Simple · rank 3 → rank 0，逻辑 bid=1、chunk=2 · 例中发送连接用专用缓冲</text>
+<rect x="36" y="103" width="1128" height="88" rx="10" fill="#fff" stroke="#bdcfe2"/>
+<text x="52" y="132" font-size="20" font-weight="700" text-anchor="start" fill="#19324b">共同起点 · ncclAllReduce 的用户数组与 Host 计划</text>
+<text x="52" y="160" font-size="17" font-weight="400" text-anchor="start" fill="#19324b">4,197,804 个 float · Host 选择 2 通道、4 rank、每块 4 step、每片 2 step</text>
+<path d="M600 192v14H310v13" fill="none" stroke="#55738d" stroke-width="2.2" marker-end="url(#arrow)"/>
+<path d="M600 206H890v13" fill="none" stroke="#55738d" stroke-width="2.2" marker-end="url(#arrow)"/>
+<rect x="36" y="220" width="548" height="107" rx="10" fill="#e9f3ff" stroke="#9dc2e3"/>
+<text x="52" y="249" font-size="20" font-weight="700" text-anchor="start" fill="#214b71">GPU 工作项 · count、bid、nChannels</text>
+<text x="52" y="277" font-size="17" font-weight="400" text-anchor="start" fill="#19324b">loopSize = 2 × 4 × 524288 = 4194304 元素</text>
+<text x="52" y="301" font-size="17" font-weight="400" text-anchor="start" fill="#19324b">尾轮 gridOffset = 4194304，名义块长 524288 元素</text>
+<rect x="616" y="220" width="548" height="107" rx="10" fill="#f1ebff" stroke="#c1b4e4"/>
+<text x="632" y="249" font-size="20" font-weight="700" text-anchor="start" fill="#4a397a">共享计划池 · ops[某个计划槽]</text>
+<text x="632" y="277" font-size="17" font-weight="400" text-anchor="start" fill="#19324b">某一发送方向写一条 op，假设 opCount=17</text>
+<text x="632" y="301" font-size="17" font-weight="400" text-anchor="start" fill="#19324b">nsteps = 2 轮 × 6 次连接动作 × 4 步 = 48</text>
+<path d="M310 328v25" fill="none" stroke="#55738d" stroke-width="2.2" marker-end="url(#arrow)"/>
+<path d="M890 328v25" fill="none" stroke="#55738d" stroke-width="2.2" marker-end="url(#arrow)"/>
+<rect x="36" y="354" width="548" height="111" rx="10" fill="#e9f3ff" stroke="#9dc2e3"/>
+<text x="52" y="383" font-size="20" font-weight="700" text-anchor="start" fill="#214b71">尾轮选第七格 · 读用户数组</text>
+<text x="52" y="411" font-size="17" font-weight="400" text-anchor="start" fill="#19324b">chunk=2，realChunkSize=512 元素</text>
+<text x="52" y="435" font-size="17" font-weight="400" text-anchor="start" fill="#19324b">4194304 + 6 × 512 = 4197376，裁尾后读 428 个 float</text>
+<rect x="616" y="354" width="548" height="111" rx="10" fill="#f1ebff" stroke="#c1b4e4"/>
+<text x="632" y="383" font-size="20" font-weight="700" text-anchor="start" fill="#4a397a">本地运行参数池 · elems[i] 和 subs[0]</text>
+<text x="632" y="411" font-size="17" font-weight="400" text-anchor="start" fill="#19324b">尾组由这条 op 初始化，args-&gt;opCount=17，nsubs=1</text>
+<text x="632" y="435" font-size="17" font-weight="400" text-anchor="start" fill="#19324b">subs[0] 有自己的 nsteps=48、连接与相对步；原计划槽归还</text>
+<path d="M310 466v27" fill="none" stroke="#55738d" stroke-width="2.2" marker-end="url(#arrow)"/>
+<path d="M890 466v27" fill="none" stroke="#55738d" stroke-width="2.2" marker-end="url(#arrow)"/>
+<rect x="36" y="494" width="548" height="112" rx="10" fill="#e9f3ff" stroke="#9dc2e3"/>
+<text x="52" y="523" font-size="20" font-weight="700" text-anchor="start" fill="#214b71">尾块放成两片、四步 · GPU 确定长度</text>
+<text x="52" y="551" font-size="17" font-weight="400" text-anchor="start" fill="#19324b">片 0 有 1712 B，绝对 step 24 → 26；起始控制槽 0</text>
+<text x="52" y="575" font-size="17" font-weight="400" text-anchor="start" fill="#19324b">片 1 是 0 B，绝对 step 26 → 28；起始控制槽 2</text>
+<rect x="616" y="494" width="548" height="112" rx="10" fill="#f1ebff" stroke="#c1b4e4"/>
+<text x="632" y="523" font-size="20" font-weight="700" text-anchor="start" fill="#4a397a">进度走到本连接的尾轮首片</text>
+<text x="632" y="551" font-size="17" font-weight="400" text-anchor="start" fill="#19324b">base=0，第一轮已推进 6 × 4=24 步</text>
+<text x="632" y="575" font-size="17" font-weight="400" text-anchor="start" fill="#19324b">相对 transmitted=24，(base+24)%8=0</text>
+<path d="M310 607v25H600v20" fill="none" stroke="#55738d" stroke-width="2.2"/>
+<path d="M890 607v25H600v21" fill="none" stroke="#55738d" stroke-width="2.2" marker-end="url(#arrow)"/>
+<rect x="36" y="655" width="1128" height="119" rx="10" fill="#e7f6ee" stroke="#a3cab7"/>
+<text x="52" y="684" font-size="20" font-weight="700" text-anchor="start" fill="#255747">两路在协议槽 0 会合 · 一个槽的容量 stepSize = 512 KiB</text>
+<text x="52" y="712" font-size="17" font-weight="400" text-anchor="start" fill="#19324b">GPU 在专用协议缓冲基址 + 0 × 512 KiB 写 1712 B，并在 sizesFifo[0] 登记 1712。</text>
+<text x="52" y="736" font-size="17" font-weight="400" text-anchor="start" fill="#19324b">NET 回调读槽 0 的长度和就绪进度，用同一个缓冲位置及实际 1712 B 提交网络请求。</text>
+<path d="M600 775v25" fill="none" stroke="#55738d" stroke-width="2.2" marker-end="url(#arrow)"/>
+<rect x="36" y="801" width="1128" height="115" rx="10" fill="#fff2de" stroke="#dfbf91"/>
+<text x="52" y="830" font-size="20" font-weight="700" text-anchor="start" fill="#6f481d">回收先后 · 连接进度和组进度一起读</text>
+<text x="52" y="858" font-size="17" font-weight="400" text-anchor="start" fill="#19324b">网络完成后 sub-&gt;done 按每片 2 步前进。它走到 48 时，args-&gt;done 计为完成一条子项。</text>
+<text x="52" y="882" font-size="17" font-weight="400" text-anchor="start" fill="#19324b">一个 sub 跨两轮的很多片。完成的参数记录归还本地池，各片的协议槽按网络完成或 GPU 消费分别复用。</text>
 </g></svg>

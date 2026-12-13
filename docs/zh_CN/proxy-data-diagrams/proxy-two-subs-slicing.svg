@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1080" viewBox="0 0 1200 1080" role="img" aria-labelledby="title description">
-<title id="title">放大同一工作记录下的两个 NET 发送子项</title><desc id="description">逐点算例 · 通道 5、同一共享追加位置、opCount=40，A 和 B 各有自己的用户缓冲和连接计数</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1260" viewBox="0 0 1200 1260" role="img" aria-labelledby="title description">
+<title id="title">放大同一工作记录下的两个 NET 发送子项</title><desc id="description">逐点算例 · 通道 5、同一共享追加位置、opCount=40，A 和 B 各有自己的用户缓冲和连接计数。另标出共享计划槽如何归入本地运行组</desc>
 <defs><marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path fill="#55738d" d="M0 0L10 4L0 8Z"/></marker></defs>
-<rect width="1200" height="1080" rx="16" fill="#fff"/>
+<rect width="1200" height="1260" rx="16" fill="#fff"/>
 <g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif" fill="#19324b">
 <text x="36" y="48" font-size="33" font-weight="700" fill="#19324b" text-anchor="start">放大同一工作记录下的两个 NET 发送子项</text>
 <text x="36" y="79" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">逐点算例 · 通道 5、同一共享追加位置、opCount=40，A 和 B 各有自己的用户缓冲和连接计数</text>
@@ -101,4 +101,10 @@
 <text x="666" y="930" font-size="20" font-weight="700" fill="#784817" text-anchor="start">B · 共享基址 + 11392 KiB</text>
 <text x="666" y="960" font-size="17" font-weight="400" fill="#19324b" text-anchor="start">Isend 读取 32768 B；B.done 最终到 5</text>
 <text x="44" y="1036" font-size="18" font-weight="400" fill="#19324b" text-anchor="start">两个子项都做完后 args-&gt;done=2，运行组才归还。子项提前完成期间，nsubs 仍为 2。</text>
-</g></svg>
+<rect x="44" y="1064" width="1120" height="145" rx="10" fill="#f1ebff" stroke="#c1b4e4"/>
+<text x="59" y="1093" font-size="21" font-weight="700" fill="#4a397a">把两条数据链向上对齐到计划池和运行参数池</text>
+<text x="59" y="1121" font-size="17" fill="#19324b">ops[2048] 和 ops[2049] 是两个共享计划槽。假设来自同一逐点工作记录，它们都保存 opCount=40。</text>
+<text x="59" y="1146" font-size="17" fill="#19324b">同一共享追加位置把两条计划转成同一 args 的 subs[0] / subs[1]。两个共享计划槽复制完成后归还。</text>
+<text x="59" y="1171" font-size="17" fill="#19324b">两个数据位置分别用当前 s 和 nsubs 算出；尾片都用协议控制槽 4，实际共享池内槽是 8 和 9。</text>
+</g>
+</svg>

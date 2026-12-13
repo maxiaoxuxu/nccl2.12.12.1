@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1290" viewBox="0 0 1200 1290" role="img" aria-labelledby="title desc">
-<title id="title">同一块跨两轮后怎样继续发送</title><desc id="desc">同一个逻辑块在首轮和尾轮的地址、切片长度、协议槽和网络收发，连接到窗口归还条件。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1430" viewBox="0 0 1200 1430" role="img" aria-labelledby="title desc">
+<title id="title">同一块跨两轮后怎样继续发送</title><desc id="desc">同一个逻辑块在首轮和尾轮的地址、切片长度、协议槽和网络收发，连接到窗口归还条件，并标注任务编号、共享计划、运行组及缓冲回收。</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#234b6b"/></marker></defs>
 <g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
-<rect x="0" y="0" width="1200" height="1290" rx="0" fill="#edf4fa" stroke="none"/>
+<rect x="0" y="0" width="1200" height="1430" rx="0" fill="#edf4fa" stroke="none"/>
 <text x="34" y="51" font-size="32" font-weight="700" fill="#142d46" text-anchor="start">同一块跨两轮：从用户地址、GPU 切片到 Proxy 续发</text>
 <text x="35" y="86" font-size="20" font-weight="400" fill="#456079" text-anchor="start">Ring AllReduce + Simple · rank 3 → rank 0 · 同一实际通道中的逻辑 bid=1 · 首发 chunk=2</text>
 <rect x="33" y="116" width="1134" height="39" rx="7" fill="#234b6b" stroke="none"/>
@@ -120,5 +120,10 @@
 <text x="69" y="1103" font-size="18" font-weight="400" fill="#142d46" text-anchor="start">发端确认发送完成后更新 done；专用缓冲按新 head 让 GPU 再写该槽。收端则以 GPU 消费后的 head 为准。</text>
 <text x="69" y="1127" font-size="18" font-weight="400" fill="#142d46" text-anchor="start">该块首跳的用户区间保持不变。沿环继续归约和分发以后，最终结果写回各自同一范围的 recvbuff。</text>
 <text x="69" y="1151" font-size="18" font-weight="400" fill="#142d46" text-anchor="start">Host 提前发布和回收计划描述符的循环见 6.1.2；这里复用的是协议数据区的槽。</text>
+<rect x="55" y="1226" width="1090" height="145" rx="10" fill="#f1ebff" stroke="#c1b4e4"/>
+<text x="70" y="1255" font-size="21" font-weight="700" fill="#4a397a">沿同一个尾片向上追任务：共享计划槽 → 本地运行组 → 连接状态</text>
+<text x="70" y="1283" font-size="17" fill="#19324b">Host 给本连接发布一条计划，示例 opCount=17，预算 48 步；Progress 转成 args 和 subs[0]。</text>
+<text x="70" y="1308" font-size="17" fill="#19324b">尾片在该 sub 的相对步 24，在专用槽 0 交接 1712 B。此前可归还共享计划槽，sub 继续沿连接推进。</text>
+<text x="70" y="1333" font-size="17" fill="#19324b">发送 sub 累计完成 48 步后结束。运行组全部子项完成，才把整个 args 放回本地运行参数池。</text>
 </g>
 </svg>
