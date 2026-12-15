@@ -1641,7 +1641,7 @@ A 的用户输入在 A 的 GPU，B 的用户输出在 B 的 GPU。A 的 GPU 只�
 
 ### 6.2 从 Proxy Connect 看每块内存如何申请和注册
 
-这里的 GDR 是 GPUDirect RDMA，表示网络设备能直接访问用于传输的显存。开关影响协议区申请在显存还是主机内存。`bank` 是 `connectMap.mems[]` 中表示一块分配的编号。
+这里的 GDR 是 GPUDirect RDMA，表示网络设备能直接访问用于传输的显存。开关影响协议区申请在显存还是主机内存。 GDRCopy 则是 CPU 通过映射地址访问 GPU 显存，主要优化 work FIFO、Proxy 同步和可选接收刷新；它与 NIC GDR 的区别及完整源码调用链见 [16 GDRCopy 与 GDR 源码精读](16_GDRCopy与GDR源码精读.md)。`bank` 是 `connectMap.mems[]` 中表示一块分配的编号。
 
 | 按函数执行顺序 | 关键语句或选择 | 填入哪里，下一步谁用 |
 | --- | --- | --- |
