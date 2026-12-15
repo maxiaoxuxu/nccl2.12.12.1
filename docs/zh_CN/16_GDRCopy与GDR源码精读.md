@@ -52,6 +52,9 @@ CPU Proxy 仍然可能负责提交网络请求和检查完成状态。GDR 省掉
 - [ncclIbGdrSupport](../../src/transport/net_ib.cc#L864)：检查 GDR 所需的 Peer Memory 内核模块。
 - [ncclIbGetProperties](../../src/transport/net_ib.cc#L927)：成功时把 NCCL_PTR_CUDA 加入网卡的 ptrSupport。
 - [ncclIbRegMr](../../src/transport/net_ib.cc#L2616)：网络后端注册后续要让 NIC 访问的内存。
+- [ncclTopoCheckGdr](../../src/transport/net.cc#L553)：进一步结合 GPU/NIC 能力、拓扑距离和方向策略，决定这条连接的 req.useGdr。
+
+注意：ncclIbGdrSupport() 只是 Peer Memory 模块存在性检查，不代表每条连接一定使用 GDR；实际是否使用还要经过 ncclTopoCheckGdr() 等后续判断。
 
 ### 1.2 GDRCopy：CPU 直接访问 GPU 显存映射
 
@@ -487,6 +490,8 @@ NCCL_NET_MAP_GDCMEM = 4，是 connectMap.mems 数组中的 GDRCopy 映射槽位�
 - map->sameProcess 为真。
 - NCCL_GDRCOPY_SYNC_ENABLE 为真。
 
+map->sameProcess 不是随意设置的开关：源码根据本端 rank 与 peer rank 的 pidHash 是否相同来计算。只有同一进程内，返回的 CPU 映射地址才可由当前 Proxy 直接使用。计算位置见 [sendProxyConnect](../../src/transport/net.cc#L1668)。
+
 关键代码：
 
 ~~~cpp
@@ -690,7 +695,7 @@ flowchart TD
 | 触发者 | CPU Proxy | NIC / IB verbs |
 | 使用的资源 | GDRCopy CPU 映射地址 gdcFlush | gpuFlush QP、dummy Host MR、接收缓冲 MR |
 | 核心动作 | CPU 对 GPU 映射区域执行 PCIe Read | NIC 提交 RDMA READ |
-| 对应开关 | NCCL_GDRCOPY_FLUSH_ENABLE | NCCL_IB_GDR_FLUSH_DISABLE 控制 IB flush |
+| 对应开关 | NCCL_GDRCOPY_FLUSH_ENABLE | NCCL_GDR_FLUSH_DISABLE 控制 IB flush |
 | 是否创建额外 IB QP | 不需要 | 需要专用 flush QP |
 
 ---
