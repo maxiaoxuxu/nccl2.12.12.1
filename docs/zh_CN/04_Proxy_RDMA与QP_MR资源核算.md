@@ -272,6 +272,8 @@ posted、transmitted 等名字必须结合方向解释。发送 transmitted 是�
 
 ## 16. GDR flush 额外资源的分配与实际使用
 
+> **术语边界：**本节的 GDR 指 GPUDirect RDMA，即 NIC 直接 DMA 访问 GPU 显存；本节的 flush QP/MR 属于 IB 后端。GDRCopy 是 CPU 访问 GPU 显存映射的另一套机制，不创建这里的 flush QP/MR。两者的初始化、内存映射、Proxy 同步和回退关系见 [16 GDRCopy 与 GDR 源码精读](16_GDRCopy与GDR源码精读.md)。
+
 `ncclIbAccept` 中：
 
 ```text
