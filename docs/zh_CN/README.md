@@ -8,7 +8,7 @@
 
 - [Host 提交、GPU 切分与 Proxy 传输](14_Host代理_GPU数据传输与分片.md) 用同一份输入追踪地址、数据片、槽位和网络请求。
 - [四种 Transport 的中转缓冲区与 GPU 接收](15_四种Transport中转缓冲区与GPU接收.md) 从分配大小、注册和指针赋值，追到设备读取地址与接收条件。
-- [GDRCopy 与 GDR 的源码区别和使用流程](16_GDRCopy与GDR源码精读.md) 从进程级初始化、显存 Pin/Map，到 work FIFO、NET/CollNet 同步和接收刷新，说明它与 IB QP/MR 的边界。
+- [GDRCopy 与 GPUDirect RDMA 源码精读](16_GDRCopy与GDR源码精读.md) 追踪工作队列、网络进度同步与接收刷新，并对照 [DMA-BUF 的 CPU 映射和网卡注册](16_GDRCopy与GDR源码精读.md#dmabuf-rdma) 以及 [NCCL 2.12.12 的库兼容性](16_GDRCopy与GDR源码精读.md#gdrcopy-compatibility)。
 - [初始化、调度与 GPU 执行](03_初始化_Channel生成与Kernel执行.md)：从公开 API 追踪到设备原语，包含 Ring 实例和 P2P 调度。
 - [Proxy、IB 与 QP/MR 资源](04_Proxy_RDMA与QP_MR资源核算.md)：解释网络状态机、连接复用、注册缓存、GDR flush、SRQ 和资源核算。
 
