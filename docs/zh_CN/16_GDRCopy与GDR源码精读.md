@@ -51,7 +51,7 @@ CPU Proxy 仍然可能负责提交网络请求和检查完成状态。GDR 省掉
 
 - [ncclIbGdrSupport](../../src/transport/net_ib.cc#L864)：检查 GDR 所需的 Peer Memory 内核模块。
 - [ncclIbGetProperties](../../src/transport/net_ib.cc#L927)：成功时把 NCCL_PTR_CUDA 加入网卡的 ptrSupport。
-- [ncclIbRegMr](../../src/transport/net_ib.cc#L1040)：网络后端注册后续要让 NIC 访问的内存。
+- [ncclIbRegMr](../../src/transport/net_ib.cc#L2616)：网络后端注册后续要让 NIC 访问的内存。
 
 ### 1.2 GDRCopy：CPU 直接访问 GPU 显存映射
 
@@ -315,8 +315,8 @@ typedef struct gdr_mem_desc {
 static ncclResult_t ncclGdrCudaCopy(
     void *gdrHandle, T* dst, T* src, size_t nelem) {
   gdr_mem_desc_t *md = (gdr_mem_desc_t*)gdrHandle;
-  wrap_gdr_copy_to_mapping(
-      md->gdrMh, dst, src, nelem * sizeof(T));
+  NCCLCHECK(wrap_gdr_copy_to_mapping(
+      md->gdrMh, dst, src, nelem * sizeof(T)));
   return ncclSuccess;
 }
 ~~~
@@ -334,9 +334,9 @@ static ncclResult_t ncclGdrCudaCopy(
 ~~~cpp
 static ncclResult_t ncclGdrCudaFree(void* gdrHandle) {
   gdr_mem_desc_t *md = (gdr_mem_desc_t*)gdrHandle;
-  wrap_gdr_unmap(ncclGdrCopy, md->gdrMh, md->gdrMap, md->gdrMapSize);
-  wrap_gdr_unpin_buffer(ncclGdrCopy, md->gdrMh);
-  cudaFree(md->gdrDevMem);
+  NCCLCHECK(wrap_gdr_unmap(ncclGdrCopy, md->gdrMh, md->gdrMap, md->gdrMapSize));
+  NCCLCHECK(wrap_gdr_unpin_buffer(ncclGdrCopy, md->gdrMh));
+  CUDACHECK(cudaFree(md->gdrDevMem));
   free(md);
   return ncclSuccess;
 }
@@ -520,7 +520,7 @@ volatile uint64_t* sendHead =
       ? resources->gdcSync
       : &resources->sendMem->head;
 
-*sendHead = sub->base + sub->posted;
+*sendHead = sub->base + sub->posted - NCCL_STEPS;
 
 if (resources->gdcSync)
   wc_store_fence();
