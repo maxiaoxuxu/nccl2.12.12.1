@@ -4,7 +4,7 @@ NCCL 2.12.12 用 GDRCopy 给 CPU 建立一段 GPU 显存的映射，用于写入
 
 本文以本仓库的 `nccl-2.12.12-codex` 分支为准。库侧用 [NVIDIA GDRCopy v2.4](https://github.com/NVIDIA/gdrcopy/tree/v2.4) 解释传统 `gdrdrv` 路径，并用 [用户仓库中固定的 GDRCopy 2.7 源码](https://github.com/maxiaoxuxu/gdrcopy/tree/0d85ee38d696495592c1d589ab42e021d35cda61) 核对新增接口和 DMA-BUF 后端。NCCL 2.12.12 运行时动态加载系统提供的 `libgdrapi.so`，自身要求库和驱动版本均至少为 2.1。
 
-[GDRCopy 如何调用 CUDA 驱动](#gdrcopy-dmabuf) · [DMA-BUF 如何用于网卡直连显存](#dmabuf-rdma) · [NCCL 2.12.12 的兼容性](#gdrcopy-compatibility)
+[从发送端的 8 字节进度字段读起](#send-progress-example) · [GDRCopy 如何调用 CUDA 驱动](#gdrcopy-dmabuf) · [DMA-BUF 如何用于网卡直连显存](#dmabuf-rdma) · [NCCL 2.12.12 的兼容性](#gdrcopy-compatibility)
 
 ## 1. 先看是谁在访问 GPU 显存
 
@@ -22,14 +22,32 @@ CPU Proxy 可以继续负责提交和检查网络请求。即使网卡无法直�
 
 ## 2. NCCL 从初始化到释放的调用链
 
+### 2.1 传统路径怎样建立 CPU 映射
+
 ![四行调用图。进程初始化会加载库并查询版本，分配阶段通过 CUDA 运行时分配和清零，再通过 GDRCopy 固定和映射，CPU 与 GPU 使用各自的地址，释放时依次解除映射、解除固定和释放显存。](visuals/gdr-api-lifecycle.png)
 
-1. **进程初始化。** `ncclInit()` 在初始化环境后调用 `initGdrCopy()`。`NCCL_GDRCOPY_ENABLE=1` 时，`ncclGdrInit()` 先调用 `wrap_gdr_symbols()`，再打开 GDRCopy 并查询两个版本。默认路径通过 `dlopen("libgdrapi.so", RTLD_NOW)` 和 `dlsym()` 获取第 3 节的 11 个符号。打开和检查成功后，进程级句柄保存在 `ncclGdrCopy`。加载或打开失败、版本低于 2.1 时，句柄为空，调用点据此使用普通路径。源码也保留 `GDR_DIRECT` 直接链接分支。 [初始化入口](../../src/init.cc#L97-L127) · [进程级调用点](../../src/init.cc#L183-L191) · [动态符号表](../../src/misc/gdrwrap.cc#L272-L335) · [初始化和失败处理](../../src/include/gdrwrap.h#L569-L620) · [直接链接分支](../../src/include/gdrwrap.h#L123)
-2. **申请与映射。** `ncclGdrCudaCalloc()` 用 `ncclCudaCalloc()` 分配并清零显存，得到原始 GPU 地址 `devMem`。它从分配区间内取 64 KiB 对齐的 `alignedAddr`，再顺序调用 `gdr_pin_buffer(..., alignedAddr, mapSize, 0, 0, &mh)`、`gdr_map(..., mh, &gdrMap, mapSize)`、`gdr_get_info(..., mh, &info)`。第一个调用返回映射资源句柄 `mh`，第二个返回 CPU 映射基址 `gdrMap`，第三个查询设备地址和映射信息。 [页大小定义](../../src/include/gdrwrap.h#L360-L379) · [分配和映射](../../src/include/gdrwrap.h#L666-L745)
-3. **交给调用者。** NCCL 计算 `align = alignedAddr - devMem` 和 `off = info.va - alignedAddr`。CPU 输出 `*ptr` 是 `gdrMap + off`，GPU 输出 `*devPtr` 是 `devMem + align + off`，两者对应同一块底层显存。描述符 `md` 通过 `*gdrHandle` 返回，记录原始分配地址 `gdrDevMem`、CPU 映射基址 `gdrMap`、映射长度 `gdrMapSize`、映射句柄 `gdrMh` 和诊断偏移 `gdrOffset`。 [输出指针和资源描述符](../../src/include/gdrwrap.h#L704-L745)
-4. **使用与释放。** `ncclGdrCudaCopy()` 把 CPU 源缓冲区和 CPU 映射目的地址交给 `gdr_copy_to_mapping()`，复制字节数为 `nelem × sizeof(T)`。Proxy 也能直接读写映射地址。释放单份映射时，`ncclGdrCudaFree()` 依次执行 `gdr_unmap()`、`gdr_unpin_buffer()`、`cudaFree(md->gdrDevMem)`、`free(md)`。进程级的 `gdr_t` 句柄与单块内存的 `gdr_mh_t` 句柄分开管理。 [复制和释放](../../src/include/gdrwrap.h#L766-L804)
+传统路径涉及三层。NCCL 调用 `libgdrapi.so`，这是 GDRCopy 的用户态库。库打开 `/dev/gdrdrv`，这是 Linux 暴露的设备文件。设备文件的控制和映射操作交给 GDRCopy 仓库 `src/gdrdrv/` 下的内核模块处理，模块调用 NVIDIA 内核驱动接口获取显存页面。 [GDRCopy 用户态实现](https://github.com/NVIDIA/gdrcopy/blob/v2.4/src/gdrapi.c) · [GDRCopy 内核模块](https://github.com/NVIDIA/gdrcopy/blob/v2.4/src/gdrdrv/gdrdrv.c#L1338-L1369)
 
-以发送 Proxy 的一个 `uint64_t` 进度字段为例，逻辑大小是 8 字节。NCCL 会将 `mapSize` 向上对齐到 65,536 字节，并向 `cudaMalloc` 请求 `65,536 + 65,536 - 1 = 131,071` 字节，以保证分配范围内留有足够空间放入一段 64 KiB 对齐的映射。固定与映射覆盖 65,536 字节，业务字段仍为 8 字节。 [大小与对齐计算](../../src/include/gdrwrap.h#L687-L717) · [发送端的单字段分配](../../src/transport/net.cc#L1723-L1741)
+1. **进程初始化。** `ncclInit()` 调用 `initGdrCopy()`。`NCCL_GDRCOPY_ENABLE=1` 时，`ncclGdrInit()` 先调用 `wrap_gdr_symbols()`，由默认动态包装层用 `dlopen("libgdrapi.so", RTLD_NOW)` 和 `dlsym()` 获取第 3.1 节的 11 个符号。`gdr_open()` 打开设备文件，库将文件描述符保存为 `g->fd`。NCCL 查询用户库与 `gdrdrv` 版本，检查通过后把进程级 `gdr_t` 句柄保存到 `ncclGdrCopy`。加载或打开失败、版本低于 2.1 时，调用点依据空句柄使用普通路径。源码也保留 `GDR_DIRECT` 直接链接分支。 [初始化入口](../../src/init.cc#L97-L127) · [动态符号表](../../src/misc/gdrwrap.cc#L272-L335) · [初始化与版本检查](../../src/include/gdrwrap.h#L569-L620)
+2. **申请显存并固定页面。** `ncclGdrCudaCalloc()` 通过 `ncclCudaCalloc()` 分配并清零显存，得到原始 GPU 地址 `devMem`，再计算对齐后的 `alignedAddr` 和映射长度 `mapSize`。`gdr_pin_buffer()` 接收这两个值，在 `g->fd` 上执行 `ioctl(GDRDRV_IOC_PIN_BUFFER)`。`gdrdrv` 调用 `nvidia_p2p_get_pages()` 取得页面信息，并返回驱动侧缓冲区标识。GDRCopy 将它放入内部记录，经 `&mh` 把用户态 `gdr_mh_t` 句柄交回 NCCL。 [NCCL 分配与固定](../../src/include/gdrwrap.h#L666-L713) · [GDRCopy 固定接口](https://github.com/NVIDIA/gdrcopy/blob/v2.4/src/gdrapi.c#L215-L249) · [内核页面查询](https://github.com/NVIDIA/gdrcopy/blob/v2.4/src/gdrdrv/gdrdrv.c#L687-L712)
+3. **映射并交出两个地址。** `gdr_map()` 根据 `mh` 找到缓冲区标识，把它编码成 `mmap()` 的偏移参数。Linux 根据 `g->fd` 调用 `gdrdrv_mmap()`，返回 CPU 映射基址 `gdrMap`。NCCL 用 `gdr_get_info()` 查映射起点 `info.va`，算出 `align = alignedAddr - devMem` 和 `off = info.va - alignedAddr`，再通过 `*ptr = gdrMap + off`、`*devPtr = devMem + align + off` 交出同一块显存的 CPU 和 GPU 地址。`*gdrHandle` 另外返回资源描述符 `md`，保存原始分配地址、映射基址、长度、句柄和偏移。 [GDRCopy 用户态映射](https://github.com/NVIDIA/gdrcopy/blob/v2.4/src/gdrapi.c#L338-L365) · [内核映射入口](https://github.com/NVIDIA/gdrcopy/blob/v2.4/src/gdrdrv/gdrdrv.c#L1167) · [NCCL 输出地址](../../src/include/gdrwrap.h#L704-L745)
+4. **使用与释放。** `ncclGdrCudaCopy()` 把 CPU 源缓冲区与 CPU 映射目的地址交给 `gdr_copy_to_mapping()`，复制字节数为 `nelem × sizeof(T)`。Proxy 也可以直接对映射地址执行读写。释放时由 `ncclGdrCudaFree()` 依次执行 `gdr_unmap()`、`gdr_unpin_buffer()`、`cudaFree(md->gdrDevMem)`、`free(md)`。 [复制和释放](../../src/include/gdrwrap.h#L766-L804)
+
+<a name="send-progress-example"></a>
+
+### 2.2 实例追踪发送端的 8 字节进度字段
+
+![同一字段的两条地址赋值链。CPU 通过 gdcSync 写入进度，GPU 通过 send->conn.head 读取。网卡另外通过已注册的 resources->buffers[p] 读取通信数据。](visuals/gdr-send-progress-addresses.png)
+
+以同进程的 NET 发送连接为例。`sendProxyConnect()` 在 `ncclGdrCopy` 有效、`map->sameProcess` 为真且同步选项开启时，调用 `ncclGdrCudaCalloc(&cpuPtr, &gpuPtr, 1, &resources->gdrDesc)`。模板类型是 `uint64_t`，参数 `1` 表示只申请一个业务字段。函数把 `mapSize` 向上对齐到 65,536 字节，并向 `cudaMalloc` 请求 `65,536 + 65,536 - 1 = 131,071` 字节，在分配范围内留出一段可以按 64 KiB 对齐的区域。业务进度值占 8 字节，固定和映射覆盖整段 65,536 字节。 [大小与对齐计算](../../src/include/gdrwrap.h#L687-L717) · [发送连接分配](../../src/transport/net.cc#L1723-L1742)
+
+| 去向 | 地址或句柄按什么顺序交接 | 谁在什么时候使用 |
+| --- | --- | --- |
+| CPU 进度地址 | `gdrMap + off` → `cpuPtr` → `resources->gdcSync`，同时保存到 `map->mems[NCCL_NET_MAP_GDCMEM].cpuPtr` | `sendProxyProgress()` 用 `gdcSync` 选出 `sendHead`。独占缓冲区路径在 `ncclNetTest()` 确认请求完成并推进 `sub->done` 后，执行 `*sendHead = sub->base + sub->done`，随后执行 `wc_store_fence()` |
+| GPU 进度地址 | `devMem + align + off` → `gpuPtr` → `map->mems[NCCL_NET_MAP_GDCMEM].gpuPtr` → `sendConnect()` → `send->conn.head` | GPU 的 Simple 原语在发送等待角色读取 `conn->head`，经 `connStepPtr` 反复取进度，判断何时可以继续使用发送槽位 |
+| 网卡数据缓冲区 | 协议缓冲区 `resources->buffers[p]` → `ncclNetRegMr()` → `resources->mhandles[p]` | 网络后端用注册结果发起数据传输。启用 GPUDirect RDMA 且该协议缓冲区在显存中时，网卡直接读取这块缓冲区 |
+
+举例来说，独占缓冲区路径在一次完成检查之后，如果 `sub->base = 16`、推进后的 `sub->done = 4`，CPU 就把进度值 `20` 写到 `gdcSync` 指向的 8 字节字段。GPU 下一次读取同一字段时，可以通过 `send->conn.head` 看到已发布的进度。对于共享缓冲区，源码在发布槽位时使用 `sub->base + sub->posted - NCCL_STEPS`，对应第 4.2 节的共享路径。 [CPU 地址赋值和网络内存注册](../../src/transport/net.cc#L1723-L1764) · [连接取 GPU 地址](../../src/transport/net.cc#L863-L877) · [独占缓冲区进度发布](../../src/transport/net.cc#L2665-L2697) · [共享缓冲区进度发布](../../src/transport/net.cc#L2499-L2525) · [GPU 获取发送进度地址](../../src/collectives/device/prims_simple.h#L1116-L1120) · [GPU 等待发送槽](../../src/collectives/device/prims_simple.h#L341-L353)
 
 ## 3. GDRCopy 接口和底层调用逐项对应
 
@@ -69,22 +87,28 @@ CPU Proxy 可以继续负责提交和检查网络请求。即使网卡无法直�
 
 ### 3.3 GDRCopy 怎么用 CUDA 驱动导出显存
 
-DMA-BUF 是 Linux 的缓冲区共享机制。CUDA 驱动可以把**已经分配的一段显存**导出为 DMA-BUF 文件描述符。文件描述符引用那段显存，导出这一步只建立共享引用。GDRCopy 随后用它建立 CPU 页表映射。 [Linux DMA-BUF](https://docs.kernel.org/driver-api/dma-buf.html) · [CUDA 驱动导出接口](https://docs.nvidia.com/cuda/cuda-driver-api/group__CUDA__MEM.html#group__CUDA__MEM)
+DMA-BUF 是 Linux 的缓冲区共享机制。CUDA 驱动可以把**已经分配的一段显存**导出为 DMA-BUF 文件描述符。这个整数是进程内对缓冲区的引用。接收这个引用的调用方再决定如何使用显存，例如建立 CPU 映射，或在网卡上注册为内存区域。 [Linux DMA-BUF](https://docs.kernel.org/driver-api/dma-buf.html) · [CUDA 驱动导出接口](https://docs.nvidia.com/cuda/cuda-driver-api/group__CUDA__MEM.html#group__CUDA__MEM)
 
-GDRCopy 2.6 引入 DMA-BUF 映射后端。下表按本文固定的 2.7 源码追踪。`gdr_open()` 默认先打开 `/dev/gdrdrv`，失败时尝试 DMA-BUF。设置 `GDRCOPY_USE_DMABUF_MMAP=1` 会跳过 `gdrdrv`。该后端要求 CUDA 驱动报告的接口版本至少为 13.3，并用 `CU_DEVICE_ATTRIBUTE_DMA_BUF_MMAP_SUPPORTED` 检查设备。`gdrdrv` 是仓库 `src/gdrdrv/` 下的 GDRCopy 内核模块。DMA-BUF 映射后端由 CUDA 驱动提供导出和映射能力，可以在没有该模块时工作。 [版本记录](https://github.com/maxiaoxuxu/gdrcopy/blob/0d85ee38d696495592c1d589ab42e021d35cda61/CHANGELOG.md#L18-L23) · [后端选择](https://github.com/maxiaoxuxu/gdrcopy/blob/0d85ee38d696495592c1d589ab42e021d35cda61/src/gdrapi.c#L166-L228) · [GDRCopy 内核模块目录](https://github.com/maxiaoxuxu/gdrcopy/tree/0d85ee38d696495592c1d589ab42e021d35cda61/src/gdrdrv)
+![GDRCopy 2.7 的两种 CPU 映射路径。传统后端对 gdrdrv 设备文件做 mmap，DMA-BUF 后端对 CUDA 为单块显存导出的文件描述符做 mmap。](visuals/gdr-mmap-backends.png)
 
-| 顺序 | GDRCopy 用户态库里的调用 | 输出传给谁 |
+GDRCopy 2.6 引入 DMA-BUF 映射后端。图和下表以 2.7 源码为准。`gdr_open()` 默认先打开 `/dev/gdrdrv`，失败时尝试 DMA-BUF。设置 `GDRCOPY_USE_DMABUF_MMAP=1` 会跳过设备文件，直接尝试 DMA-BUF。CUDA 驱动须报告至少 13.3 的接口版本，且至少一块可见设备支持 `CU_DEVICE_ATTRIBUTE_DMA_BUF_MMAP_SUPPORTED`，才能打开这个后端。若尝试失败，`gdr_open()` 返回空句柄。打开成功后，`gdr_pin_buffer_dmabuf()` 还会重新检查本次显存实际所属的设备。 [版本记录](https://github.com/maxiaoxuxu/gdrcopy/blob/0d85ee38d696495592c1d589ab42e021d35cda61/CHANGELOG.md#L18-L23) · [后端选择](https://github.com/maxiaoxuxu/gdrcopy/blob/0d85ee38d696495592c1d589ab42e021d35cda61/src/gdrapi.c#L166-L228) · [设备检查](https://github.com/maxiaoxuxu/gdrcopy/blob/0d85ee38d696495592c1d589ab42e021d35cda61/src/gdrapi.c#L303-L316)
+
+| 阶段 | 谁调用谁 | 取得的值交给谁 |
 | --- | --- | --- |
-| ① 加载 CUDA 驱动 | `gdr_open()` → `gdr_open_dmabuf_internal()` → `gdr_cuda_init()`。库用 `dlopen("libcuda.so")` 打开驱动库，经 `dlsym()` 找到 `cuDriverGetVersion()` 和 `cuGetProcAddress()`。再用 `cuGetProcAddress()` 取得包括 `cuMemGetHandleForAddressRange()` 在内的函数地址 | 地址存入 GDRCopy 的函数指针，例如 `gdr_cuMemGetHandleForAddressRange`。后续由 `libgdrapi.so` 通过这些指针调用 CUDA 驱动 |
-| ② 导出显存 | `gdr_pin_buffer()` 和 `gdr_pin_buffer_v2()` 都能通过 `gdr_pin_buffer_internal()` 进入 `gdr_pin_buffer_dmabuf()`。库按主机页对齐地址和长度，再调用 `gdr_cuMemGetHandleForAddressRange(&dma_buf_fd, aligned_ptr, aligned_size, CU_MEM_RANGE_HANDLE_TYPE_DMA_BUF_FD, dmabuf_flags)` | CUDA 驱动写入 `dma_buf_fd`。GDRCopy 把它存进 `mh->backend.dmabuf_memh.dma_buf_fd`，调用者拿到的是 `gdr_mh_t` 句柄 |
-| ③ 映射给 CPU | `gdr_map()` → `gdr_map_v2()` → `gdr_map_dmabuf()`。从 `mh` 取出 `dma_buf_fd`，交给 Linux `mmap()` | `mmap()` 返回 CPU 虚拟地址，GDRCopy 通过 `*ptr_va` 交给调用者。CPU 随后可用读写指令访问对应显存 |
+| ① 加载 CUDA 驱动 | `gdr_open()` → `gdr_open_dmabuf_internal()` → `gdr_cuda_init()`。`libgdrapi.so` 用 `dlopen("libcuda.so")` 打开驱动库，经 `dlsym()` 找到 `cuDriverGetVersion()` 和 `cuGetProcAddress()`。随后用 `cuGetProcAddress()` 查询导出等函数的地址 | 取得的是**函数地址**，例如存到 `gdr_cuMemGetHandleForAddressRange` 这个函数指针，供下一步调用 |
+| ② 导出显存 | `gdr_pin_buffer()` 和 `gdr_pin_buffer_v2()` 都经 `gdr_pin_buffer_internal()` 进入 `gdr_pin_buffer_dmabuf()`。库按主机页对齐已有的 GPU 地址和长度，再通过第 ① 步的函数指针调用 `cuMemGetHandleForAddressRange()` | CUDA 驱动通过输出参数 `&dma_buf_fd` 写入**文件描述符**。库把它存到 `mh->backend.dmabuf_memh.dma_buf_fd`。调用者只需保留 `gdr_mh_t` 句柄 |
+| ③ 映射给 CPU | `gdr_map()` → `gdr_map_v2()` → `gdr_map_dmabuf()`。从 `mh` 取出 `dma_buf_fd`，交给 Linux `mmap()` | `mmap()` 返回**CPU 虚拟地址**，经 `*ptr_va` 交给调用者。CPU 通过此地址执行实际读写 |
 | ④ 释放 | `gdr_unmap()` 用 `munmap()` 撤销 CPU 映射。`gdr_unpin_buffer()` 关闭该缓冲区的 `dma_buf_fd` | CPU 映射和文件描述符分别回收。`gdr_close()` 在清理实例时释放它对 CUDA 函数表的引用 |
+
+第 ② 步调用 CUDA 驱动时，`aligned_ptr` 和 `aligned_size` 指定已经存在的显存范围，`CU_MEM_RANGE_HANDLE_TYPE_DMA_BUF_FD` 指定输出为 DMA-BUF 文件描述符，`dmabuf_flags` 传入所需的映射属性。两种后端都会调用 `mmap()`，文件描述符的来源不同。传统方式传 `g->fd`，即打开 `/dev/gdrdrv` 得到的设备文件描述符，偏移参数指出要映射哪块缓冲区。DMA-BUF 方式传本次导出的 `dma_buf_fd`，它本身就引用这段显存，库再带上对应的偏移和长度完成映射。 [导出参数与记录](https://github.com/maxiaoxuxu/gdrcopy/blob/0d85ee38d696495592c1d589ab42e021d35cda61/src/gdrapi.c#L284-L347) · [传统后端的 mmap](https://github.com/maxiaoxuxu/gdrcopy/blob/0d85ee38d696495592c1d589ab42e021d35cda61/src/gdrapi.c#L570-L600) · [DMA-BUF 后端的 mmap](https://github.com/maxiaoxuxu/gdrcopy/blob/0d85ee38d696495592c1d589ab42e021d35cda61/src/gdrapi.c#L637-L654)
 
 第 ① 步用 `cuInit()`、`cuDeviceGetCount()`、`cuDeviceGet()` 和 `cuDeviceGetAttribute()` 初始化并枚举支持映射的设备。第 ② 步用 `cuPointerGetAttribute()` 查显存地址归属的设备，再用 `cuDeviceGet()` 和 `cuDeviceGetAttribute()` 检查该设备的映射能力及主机页表属性。若 `cuCtxGetCurrent()` 查不到当前线程的 CUDA 上下文，库用 `cuDevicePrimaryCtxRetain()`、`cuCtxSetCurrent()` 临时设置主上下文，结束时恢复并调用 `cuDevicePrimaryCtxRelease()`。失败时可通过 `cuGetErrorString()`、`cuGetErrorName()` 取错误信息。实际读写由第 ③ 步返回的 CPU 地址承载。 [CUDA 函数地址加载与设备探测](https://github.com/maxiaoxuxu/gdrcopy/blob/0d85ee38d696495592c1d589ab42e021d35cda61/src/cuda_wrapper.c#L53-L317) · [显存地址对齐及导出](https://github.com/maxiaoxuxu/gdrcopy/blob/0d85ee38d696495592c1d589ab42e021d35cda61/src/gdrapi.c#L284-L354) · [映射函数](https://github.com/maxiaoxuxu/gdrcopy/blob/0d85ee38d696495592c1d589ab42e021d35cda61/src/gdrapi.c#L637-L722) · [解除固定](https://github.com/maxiaoxuxu/gdrcopy/blob/0d85ee38d696495592c1d589ab42e021d35cda61/src/gdrapi.c#L443-L454) · [错误查询宏](https://github.com/maxiaoxuxu/gdrcopy/blob/0d85ee38d696495592c1d589ab42e021d35cda61/src/cuda_wrapper.h#L79-L100)
 
 <a name="dmabuf-rdma"></a>
 
 ### 3.4 DMA-BUF 怎么用于 GPUDirect RDMA
+
+两条路径共用的调用是 `cuMemGetHandleForAddressRange()`，它只负责导出。之后的 `mmap()` 是 Linux 进程内存映射接口，`regMrDmaBuf()` 是 NCCL 网络后端的注册接口。沿文件描述符的下一处使用点，就能确认是 CPU 访问显存还是网卡访问显存。
 
 ![两条路径分别调用 CUDA 驱动导出显存。GDRCopy 把文件描述符交给 mmap 建立 CPU 映射。NCCL 网络后端把文件描述符交给 regMrDmaBuf 注册网卡内存区域。](visuals/gdr-dmabuf-consumers.png)
 
@@ -97,7 +121,7 @@ GDRCopy 2.6 引入 DMA-BUF 映射后端。下表按本文固定的 2.7 源码追
 
 NCCL 2.27.7 的这段网络逻辑要求编译时 `CUDA_VERSION >= 11070`、缓冲区类型为 `NCCL_PTR_CUDA`，并且 `resources->useDmaBuf` 为真。该标志由 `resources->useGdr`、Proxy 的 DMA-BUF 支持和网络后端的 `NCCL_PTR_DMABUF` 能力共同决定。第 3.3 节的 13.3 门槛属于 **GDRCopy 2.7 的 CPU 映射后端**。 [网络支持条件](https://github.com/NVIDIA/nccl/blob/v2.27.7-1/src/transport/net.cc#L619-L669) · [发送注册](https://github.com/NVIDIA/nccl/blob/v2.27.7-1/src/transport/net.cc#L839-L855) · [接收注册](https://github.com/NVIDIA/nccl/blob/v2.27.7-1/src/transport/net.cc#L990-L1006) · [内置 InfiniBand 注册实现](https://github.com/NVIDIA/nccl/blob/v2.27.7-1/src/transport/net_ib.cc#L1853-L1893)
 
-回到 **NCCL 2.12.12**，看发送 Proxy 的两次操作就能区分用途。开启 GDRCopy 同步后，CPU 向 `gdcSync` 对应的 8 字节字段写入进度，GPU 通过连接的 `head` 读取它。启用 GPUDirect RDMA 且协议缓冲区位于显存时，同一连接还通过 `ncclNetRegMr()` 注册 `resources->buffers[p]`，由网卡读取通信数据。这版内置 InfiniBand 后端通过 `nv_peer_mem` 或 `nvidia-peermem` 支持显存注册，注册入口是 `ncclIbRegMr()`，底层走 `ibv_reg_mr()` 或 `ibv_reg_mr_iova2()`。 [发送连接地址与缓冲区注册](../../src/transport/net.cc#L1723-L1764) · [Proxy 写发送进度](../../src/transport/net.cc#L2688-L2697) · [旧版网卡能力检查](../../src/transport/net_ib.cc#L864-L878) · [旧版 InfiniBand 内存注册](../../src/transport/net_ib.cc#L2616-L2705)
+回到 **NCCL 2.12.12**，[8 字节进度示例](#send-progress-example) 中的网络数据缓冲区走 `ncclNetRegMr()` → `ncclIbRegMr()`。这版内置 InfiniBand 后端依靠 `nv_peer_mem` 或 `nvidia-peermem` 支持显存注册，底层走 `ibv_reg_mr()` 或 `ibv_reg_mr_iova2()`。因此，同样是网卡直接访问显存，2.12.12 的内置后端走显存地址注册，2.27.7 的上述分支走 DMA-BUF 文件描述符注册。 [旧版网卡能力检查](../../src/transport/net_ib.cc#L864-L878) · [旧版 InfiniBand 内存注册](../../src/transport/net_ib.cc#L2616-L2705)
 
 <a name="gdrcopy-compatibility"></a>
 
@@ -135,6 +159,8 @@ GDRCopy 的测试程序也是调用者。比如 v2.4 测试的常规分配分支
 `setupLaunch()` 从 `first = (workFifoTail - workCount) % NCCL_MAX_OPS` 开始，对本轮的 `workCount` 个工作槽计算 `elem = (first + i) % NCCL_MAX_OPS`，逐个把 `workFifo[elem]` 复制到 `workFifoGdr[elem]`。每次复制的单位是一个 `ncclWork`。GPU 内核的队列读取路径将 `workFifoDev[workFifoIx]` 载入共享内存，并在主机队列槽位上写回 `ncclWorkTypeUnused`。当第一个工作项作为 `first` 内核参数且有效时，首个线程块可跳过这次队列加载。 [主机提交](../../src/enqueue.cc#L514-L554) · [GPU 内核加载和标记槽位](../../src/collectives/device/common.h#L565-L607)
 
 ### 4.2 NET 和 CollNet 的进度字段
+
+第 2.2 节按单条 NET 发送连接追踪了地址和值。这里对照发送、接收以及 CollNet 的连接条件。
 
 | 阶段 | 发送连接 | 接收连接 |
 | --- | --- | --- |
