@@ -1,6 +1,6 @@
 # 从这里开始：NCCL 2.12.12 中文源码与图解
 
-版本：V3.3.2（2026-11-01），标记 `NCCL-BEGINNER-ANNOTATED-V3`。分析分支：`codex/nccl-2.12.12-full-source-walkthrough`；源码基线：`04832308d0885226169b9376c1ba4f17b0cb6484`。
+版本：V3.3.2（2026-11-01），标记 `NCCL-BEGINNER-ANNOTATED-V3`。分析分支：`nccl-2.12.12-codex`；源码基线：`04832308d0885226169b9376c1ba4f17b0cb6484`。
 
 **想跟踪 Host Proxy 怎样让两端 GPU 传数据、Ring/Tree/CollNet 怎么切分，请先看 [14 Host 代理、GPU 数据传输与分片](docs/zh_CN/14_Host代理_GPU数据传输与分片.md)。也可以单独下载 [离线图解](docs/zh_CN/14_Host代理_GPU数据传输与分片_离线版.html)。**
 
@@ -40,6 +40,7 @@ GitHub不会直接运行仓库中的HTML：打开文件页面，使用 Download 
 | 13 | [Source Insight与VS Code源码图示跳转](docs/zh_CN/13_SourceInsight与VSCode_源码图示跳转.md) | 项目任务、自定义命令、可选快捷键、当前文件/行号定位与排错 |
 | 14 | [Host 代理、GPU 数据传输与分片](docs/zh_CN/14_Host代理_GPU数据传输与分片.md) | 双端收发时序、三协议等待条件、不同算法的地址与步数计算 |
 | 15 | [四种 Transport 的中转缓冲区与 GPU 接收](docs/zh_CN/15_四种Transport中转缓冲区与GPU接收.md) | P2P、SHM、NET、CollNet 的分配数量、容量、注册、Host 到 GPU 指针传递和接收原语 |
+| 16 | [GDRCopy 与 GDR 源码精读](docs/zh_CN/16_GDRCopy与GDR源码精读.md) | GDRCopy 初始化、GPU 显存 Pin/Map、work FIFO、Proxy 同步与接收 flush，以及它和 GPUDirect RDMA 的区别 |
 
 `docs/zh_CN/logic/`保存按源文件展开的步骤；`visuals/`保存可单独编辑的SVG与逐轮数据模型。`annotation-coverage.json`是注释符号清单，`source-checksums.json`用于验证原始源码未变，`function-logic.json`是函数搜索页的生成输入。
 
@@ -57,7 +58,7 @@ GitHub不会直接运行仓库中的HTML：打开文件页面，使用 Download 
 
 ## 推荐阅读顺序
 
-先读第 14 章的同一份数据怎么分轮、分块、写进缓冲。再读第 01 章的原语和第 02 章的跨 rank 执行。想追通道和工作项从哪里来，看第 03 章的初始化、拓扑与提交。想追网络请求和资源，看第 04 章的 Proxy 与 RDMA。
+先读第 14 章的同一份数据怎么分轮、分块、写进缓冲。再读第 01 章的原语和第 02 章的跨 rank 执行。想追通道和工作项从哪里来，看第 03 章的初始化、拓扑与提交。想追网络请求和资源，看第 04 章的 Proxy 与 RDMA；想区分 NIC 直接访问 GPU 显存和 CPU 访问 GPU 映射内存，再读第 16 章 GDRCopy。
 
 ## 下载后自检
 
