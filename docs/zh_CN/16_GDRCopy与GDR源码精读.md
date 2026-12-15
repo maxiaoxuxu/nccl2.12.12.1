@@ -1,6 +1,6 @@
 # NCCL 2.12.12 中的 GDRCopy 与 GPUDirect RDMA
 
-NCCL 2.12.12 用 GDRCopy 给 CPU 建立一段 GPU 显存的映射，用于写入工作描述符、更新通信进度，以及在特定条件下做接收刷新。GPUDirect RDMA 则让网卡直接读取或写入 GPU 中的网络数据缓冲区。一次跨节点通信可以同时使用这两种机制。
+GDRCopy 为**本机 CPU** 建立显存映射，由 CPU 指令读写映射后的显存。GPUDirect RDMA 的网络数据由**网卡**直接从显存读取或向显存写入。在 NCCL 2.12.12 中，GDRCopy 可辅助写工作描述符、发布进度或刷新接收可见性。网卡注册和传输通信数据有独立的调用链。 [GDRCopy 项目说明](https://github.com/maxiaoxuxu/gdrcopy/blob/0d85ee38d696495592c1d589ab42e021d35cda61/README.md#L5-L24) · [NVIDIA GPUDirect RDMA 文档](https://docs.nvidia.com/cuda/gpudirect-rdma/)
 
 [1. 版本和术语](#gdr-versions) → [2. 传统映射与发送端实例](#gdr-traditional-flow) → [3. NCCL 使用位置](#gdr-nccl-usage) → [4. DMA-BUF 与兼容性](#gdrcopy-dmabuf) → [5. 接口速查](#gdr-api-reference) → [6. 开关和日志](#gdr-settings)
 
@@ -37,7 +37,7 @@ NCCL 2.12.12 用 GDRCopy 给 CPU 建立一段 GPU 显存的映射，用于写入
 | 内核组件 | 传统路径使用 `gdrdrv`，由它调用 NVIDIA 内核的对等内存接口。GDRCopy 2.6 起还提供 [DMA-BUF 映射方式](#gdrcopy-dmabuf) | 这版内置 InfiniBand 后端检查 `nv_peer_mem` 或 `nvidia-peermem` |
 | 队列对（QP）与内存区域（MR） | `gdr_mh_t` 标识显存映射资源。建立映射无需创建网络队列对或注册网卡内存区域 | 网络连接管理队列对，网络后端通过 `ncclIbRegMr` 注册或复用内存区域 |
 
-CPU Proxy 可以继续负责提交和检查网络请求。即使网卡无法直接访问显存，工作队列和符合条件的同步映射仍然可以使用 GDRCopy。反过来，网卡也可以独立使用 GPUDirect RDMA，接收刷新走适用的网络后端。内置 InfiniBand 的 `ncclIbAccept` 按自身能力判断和 `NCCL_GDR_FLUSH_DISABLE` 准备刷新队列对及主机内存区域。选择 CPU 读取 `gdcFlush` 只会跳过当次后端刷新调用。 [网卡能力和内存类型](../../src/transport/net_ib.cc#L864-L942) · [拓扑和方向检查](../../src/graph/paths.cc#L1138-L1225) · [网络缓冲区注册](../../src/transport/net_ib.cc#L2616-L2705) · [InfiniBand 刷新资源](../../src/transport/net_ib.cc#L2306-L2326)
+CPU Proxy 负责提交和检查网络请求。网卡启用 GPUDirect RDMA 后可直接访问通信缓冲区。GDRCopy 开关控制本机工作队列、进度字段或可选刷新地址能否走 CPU 映射。比如在同一条发送连接上，CPU 写入的是 `gdcSync` 对应的 8 字节，网卡读取的是 `resources->buffers[p]` 中的数据。内置 InfiniBand 的 `ncclIbAccept` 按自身能力判断和 `NCCL_GDR_FLUSH_DISABLE` 准备刷新队列对及主机内存区域。选择 CPU 读取 `gdcFlush` 只会跳过当次后端刷新调用。 [网卡能力和内存类型](../../src/transport/net_ib.cc#L864-L942) · [拓扑和方向检查](../../src/graph/paths.cc#L1138-L1225) · [网络缓冲区注册](../../src/transport/net_ib.cc#L2616-L2705) · [InfiniBand 刷新资源](../../src/transport/net_ib.cc#L2306-L2326)
 
 <a name="gdr-traditional-flow"></a>
 
@@ -132,9 +132,11 @@ DMA-BUF 是 Linux 的缓冲区共享机制。CUDA 驱动可以把**已经分配�
 
 ### 4.2 DMA-BUF 怎么用于 GPUDirect RDMA
 
-两条路径共用的调用是 `cuMemGetHandleForAddressRange()`，它只负责导出。之后的 `mmap()` 是 Linux 进程内存映射接口，`regMrDmaBuf()` 是 NCCL 网络后端的注册接口。沿文件描述符的下一处使用点，就能确认是 CPU 访问显存还是网卡访问显存。
+**DMA-BUF 是 Linux 的缓冲区共享机制。GDRCopy 和 NCCL 网络后端分别调用 CUDA 驱动导出各自要访问的显存。** 两条路径都使用 `cuMemGetHandleForAddressRange()`，共用的是 CUDA 导出接口。GDRCopy 将文件描述符交给 `mmap()` 来建立本机 CPU 映射。NCCL 的网络 Proxy 直接调用 `cuMemGetHandleForAddressRange()`，把结果传给 `regMrDmaBuf()`，这个网卡注册分支不调用 `gdr_pin_buffer()`、`gdr_map()` 或 `gdr_copy_to_mapping()`。 [GDRCopy 的显存导出](https://github.com/maxiaoxuxu/gdrcopy/blob/0d85ee38d696495592c1d589ab42e021d35cda61/src/gdrapi.c#L326-L347) · [NCCL 发送注册分支](https://github.com/NVIDIA/nccl/blob/v2.27.7-1/src/transport/net.cc#L839-L855)
 
-![两条路径分别调用 CUDA 驱动导出显存。GDRCopy 把文件描述符交给 mmap 建立 CPU 映射。NCCL 网络后端把文件描述符交给 regMrDmaBuf 注册网卡内存区域。](visuals/gdr-dmabuf-consumers.png)
+![两条独立路径各自导出本地显存。左侧由 GDRCopy 把文件描述符交给 mmap 建立 CPU 映射。右侧由 NCCL 网络 Proxy 直接导出，并把文件描述符交给 regMrDmaBuf 注册网卡内存区域。](visuals/gdr-dmabuf-consumers.png)
+
+以两台机器之间的 GPU 数据传输为例，发送端网卡读取发送 GPU 的显存，数据经过网络，由接收端网卡写入接收 GPU 的显存。两端的 DMA-BUF 文件描述符分别用于本地内存注册。右侧这条数据路径由网卡执行。 [NVIDIA GPUDirect RDMA 文档](https://docs.nvidia.com/cuda/gpudirect-rdma/) · [NCCL 发送注册](https://github.com/NVIDIA/nccl/blob/v2.27.7-1/src/transport/net.cc#L839-L855) · [NCCL 接收注册](https://github.com/NVIDIA/nccl/blob/v2.27.7-1/src/transport/net.cc#L990-L1006)
 
 | 追踪项 | GDRCopy 2.7 的 DMA-BUF 映射 | NCCL 2.27.7 的 GPUDirect RDMA 注册示例 |
 | --- | --- | --- |
@@ -143,7 +145,9 @@ DMA-BUF 是 Linux 的缓冲区共享机制。CUDA 驱动可以把**已经分配�
 | 得到什么 | 进程内的 CPU 虚拟地址，供 CPU 读写那段显存 | 网卡可用的内存区域，注册结果通过 `resources->mhandles[p]` 保存，供后续网络请求使用 |
 | 文件描述符保留多久 | GDRCopy 保留到 `gdr_unpin_buffer()` | Proxy 成功注册后调用 `close(dmabuf_fd)`，后续网络请求使用已注册的内存区域 |
 
-NCCL 2.27.7 的这段网络逻辑要求编译时 `CUDA_VERSION >= 11070`、缓冲区类型为 `NCCL_PTR_CUDA`，并且 `resources->useDmaBuf` 为真。该标志由 `resources->useGdr`、Proxy 的 DMA-BUF 支持和网络后端的 `NCCL_PTR_DMABUF` 能力共同决定。第 4.1 节的 CUDA 13.3 门槛是 **GDRCopy 2.6 和 2.7 的 CPU 映射后端在运行时检查的条件**。 [网络支持条件](https://github.com/NVIDIA/nccl/blob/v2.27.7-1/src/transport/net.cc#L619-L669) · [发送注册](https://github.com/NVIDIA/nccl/blob/v2.27.7-1/src/transport/net.cc#L839-L855) · [接收注册](https://github.com/NVIDIA/nccl/blob/v2.27.7-1/src/transport/net.cc#L990-L1006) · [内置 InfiniBand 注册实现](https://github.com/NVIDIA/nccl/blob/v2.27.7-1/src/transport/net_ib.cc#L1853-L1893)
+NCCL 2.27.7 的这段网络逻辑要求编译时 `CUDA_VERSION >= 11070`、缓冲区类型为 `NCCL_PTR_CUDA`，并且 `resources->useDmaBuf` 为真。该标志由 `resources->useGdr`、Proxy 的 DMA-BUF 支持和网络后端的 `NCCL_PTR_DMABUF` 能力共同决定。同一函数里对 `ncclGdrCopy` 的检查用于建立 `gdcSync` 的 CPU 映射，与 `resources->buffers[p]` 的网卡注册使用各自的条件。 [同一发送连接中的两段代码](https://github.com/NVIDIA/nccl/blob/v2.27.7-1/src/transport/net.cc#L820-L855)
+
+第 4.1 节的 CUDA 13.3 门槛是 **GDRCopy 2.6 和 2.7 的 CPU 映射后端在运行时检查的条件**。 [网络支持条件](https://github.com/NVIDIA/nccl/blob/v2.27.7-1/src/transport/net.cc#L619-L669) · [发送注册](https://github.com/NVIDIA/nccl/blob/v2.27.7-1/src/transport/net.cc#L839-L855) · [接收注册](https://github.com/NVIDIA/nccl/blob/v2.27.7-1/src/transport/net.cc#L990-L1006) · [内置 InfiniBand 注册实现](https://github.com/NVIDIA/nccl/blob/v2.27.7-1/src/transport/net_ib.cc#L1853-L1893)
 
 回到 **NCCL 2.12.12**，[8 字节进度示例](#send-progress-example) 中的网络数据缓冲区走 `ncclNetRegMr()` → `ncclIbRegMr()`。这版内置 InfiniBand 后端依靠 `nv_peer_mem` 或 `nvidia-peermem` 支持显存注册，底层走 `ibv_reg_mr()` 或 `ibv_reg_mr_iova2()`。因此，同样是网卡直接访问显存，2.12.12 的内置后端走显存地址注册，2.27.7 的上述分支走 DMA-BUF 文件描述符注册。 [旧版网卡能力检查](../../src/transport/net_ib.cc#L864-L878) · [旧版 InfiniBand 内存注册](../../src/transport/net_ib.cc#L2616-L2705)
 
