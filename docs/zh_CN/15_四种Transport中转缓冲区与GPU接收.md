@@ -570,6 +570,14 @@ NET 文件的 `sendSetup()/recvSetup()` 和 `sendConnect()/recvConnect()` 属于
 
 ### 4.4 中转缓冲区怎么申请 · 先选分支，再算块大小
 
+<a name="net-allocation-call-flow"></a>
+
+#### NET 中转缓冲区申请函数调用图
+
+[![NET 分配函数调用图。Host Setup 设置 shared 和 useGdr，代理 Connect 分成独占布局和共享池，再合并申请控制区并登记协议区。](transport-buffer-diagrams/16-net-allocation-call-flow.svg)](transport-buffer-diagrams/16-net-allocation-call-flow.svg)
+
+沿图读这三个变量。**`shared` 决定走哪条申请分支，`useGdr` 参与决定数据区放主机还是显存，`HOSTMEM/DEVMEM` 等 bank 是布局代码选出的内存块下标。** 独占时 `NCCL_NET_MAP_ADD_POINTER()` 先累计块大小，实际分配在后面。共享时 `sharedBuffersInit()` 当场申请或复用 Simple 池。两个方向最后都会给自己的 `sendMem`、`recvMem` 留主机控制区。逐行源码见[发送分支](../../src/transport/net.cc#L1667-L1769)、[接收分支](../../src/transport/net.cc#L1961-L2047)和[共享池申请](../../src/transport/net.cc#L1102-L1158)。
+
 #### 4.4.1 `shared` 和 `useGdr` 在 Host Setup 分别决定
 
 1. **选分配方式。** `sendSetup()`、`recvSetup()` 都用 `graph ? 0 : (参数已覆盖 ? 参数值 : 1)` 填 `req.shared`，同时设 `conn.shared`。Ring、Tree 等带拓扑图的连接走独占。普通 Send/Recv 的无图建链默认共享，可用 `NCCL_NET_SHARED_BUFFERS=0` 走独占。这里讲的是 NET 传输上的 Send/Recv。 [发送选择](../../src/transport/net.cc#L534-L544) · [接收选择](../../src/transport/net.cc#L621-L631)

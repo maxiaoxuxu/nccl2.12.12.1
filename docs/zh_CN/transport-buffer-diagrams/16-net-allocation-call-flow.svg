@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="1040" viewBox="0 0 1040 1040" role="img" aria-labelledby="title desc">
+<title id="title">NET 中转缓冲区 · 从 Setup 到实际分配</title>
+<desc id="desc">NCCL 2.12.12 · 发送和接收各走一遍。每条连接先选独占或共享，再确定数据区的内存类型。</desc>
+<rect x="1" y="1" width="1038" height="1038" rx="18" fill="#f5f8fc" stroke="#d5e0ec"/>
+<text id="label-1" x="30" y="46" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="28" fill="#16304c" font-weight="700" text-anchor="start">NET 中转缓冲区 · 从 Setup 到实际分配</text>
+<text id="label-2" x="31" y="75" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">NCCL 2.12.12 · 发送和接收各走一遍。每条连接先选独占或共享，再确定数据区的内存类型。</text>
+<rect x="28" y="100" width="984" height="83" rx="9" fill="#e6effb" stroke="#d5e0ec"/>
+<text id="label-3" x="41" y="125" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#15569a" font-weight="700" text-anchor="start">1   Host · sendSetup() / recvSetup()</text>
+<text id="label-4" x="41" y="149" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">填写 setupReq.shared 和 setupReq.useGdr，再经 ncclProxyMsgSetup 交给对应方向的代理。</text>
+<path d="M520 184 L520 202" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<path d="M516 195 L520 202 L524 195" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<rect x="28" y="204" width="984" height="85" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-5" x="41" y="229" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#16304c" font-weight="700" text-anchor="start">2   代理 · sendProxyConnect() / recvProxyConnect()</text>
+<text id="label-6" x="41" y="253" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">ncclNetConnect() / ncclNetAccept() 建立后端连接，取得对象后检查 resources-&gt;shared。</text>
+<path d="M520 290 V313 H257" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<path d="M520 313 H781" stroke="#6248a1" stroke-width="2.3" fill="none"/>
+<path d="M257 313 L257 344" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<path d="M253 337 L257 344 L261 337" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<path d="M781 313 L781 344" stroke="#6248a1" stroke-width="2.3" fill="none"/>
+<path d="M777 337 L781 344 L785 337" stroke="#6248a1" stroke-width="2.3" fill="none"/>
+<text id="label-7" x="264" y="334" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#15569a" font-weight="700" text-anchor="start">shared=0 · 独占</text>
+<text id="label-8" x="788" y="334" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#6248a1" font-weight="700" text-anchor="start">shared=1 · 共享</text>
+<rect x="28" y="345" width="465" height="126" rx="9" fill="#e6effb" stroke="#d5e0ec"/>
+<text id="label-9" x="41" y="370" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#15569a" font-weight="700" text-anchor="start">3a   逐协议计算 dev，再选独占 bank</text>
+<text id="label-10" x="41" y="394" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">发送 dev = useGdr &amp;&amp; p != NCCL_PROTO_LL。</text>
+<text id="label-11" x="41" y="415" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">接收 dev = useGdr。</text>
+<text id="label-12" x="41" y="436" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">dev=0 选 HOSTMEM，dev=1 选 DEVMEM。</text>
+<rect x="548" y="345" width="464" height="126" rx="9" fill="#ece7f9" stroke="#d5e0ec"/>
+<text id="label-13" x="561" y="370" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#6248a1" font-weight="700" text-anchor="start">3b   按 useGdr 选共享 bank</text>
+<text id="label-14" x="561" y="394" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">useGdr=0 选 SHARED_HOSTMEM。</text>
+<text id="label-15" x="561" y="415" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">useGdr=1 选 SHARED_DEVMEM。</text>
+<text id="label-16" x="561" y="436" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">本版只有 Simple 的数据区指到这个池。</text>
+<path d="M257 472 L257 488" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<path d="M253 481 L257 488 L261 481" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<path d="M781 472 L781 488" stroke="#6248a1" stroke-width="2.3" fill="none"/>
+<path d="M777 481 L781 488 L785 481" stroke="#6248a1" stroke-width="2.3" fill="none"/>
+<rect x="28" y="490" width="465" height="112" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-17" x="41" y="515" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#16304c" font-weight="700" text-anchor="start">NCCL_NET_MAP_ADD_POINTER()</text>
+<text id="label-18" x="41" y="539" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">为 LL、LL128、Simple 记录块号与偏移。</text>
+<text id="label-19" x="41" y="560" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">同时将各协议区字节数累加进块的 size。</text>
+<text id="label-20" x="41" y="581" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">实际申请在第 5 步。</text>
+<rect x="548" y="490" width="464" height="112" rx="9" fill="#e1f3ec" stroke="#d5e0ec"/>
+<text id="label-21" x="561" y="515" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#167968" font-weight="700" text-anchor="start">sharedBuffersInit()</text>
+<text id="label-22" x="561" y="539" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">按本地 rank 和方向查池，存在则复用。</text>
+<text id="label-23" x="561" y="560" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">缺主机池 → ncclCudaHostCalloc()。</text>
+<text id="label-24" x="561" y="581" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">缺显存池 → ncclCudaCalloc()。回填基址和大小。</text>
+<path d="M257 603 V623 H520" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<path d="M781 603 V623 H520" stroke="#6248a1" stroke-width="2.3" fill="none"/>
+<path d="M520 623 L520 648" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<path d="M516 641 L520 648 L524 641" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<rect x="28" y="650" width="984" height="83" rx="9" fill="#f9ecd9" stroke="#d5e0ec"/>
+<text id="label-25" x="41" y="675" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#975414" font-weight="700" text-anchor="start">4   两条路径汇合 · 在 HOSTMEM 追加本方向的控制区</text>
+<text id="label-26" x="41" y="699" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">再调用 NCCL_NET_MAP_ADD_POINTER()，给 sendMem 和 recvMem 排位置，默认共 8,192 B。</text>
+<path d="M520 734 L520 749" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<path d="M516 742 L520 749 L524 742" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<rect x="28" y="751" width="984" height="128" rx="9" fill="#e1f3ec" stroke="#d5e0ec"/>
+<text id="label-27" x="41" y="776" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#167968" font-weight="700" text-anchor="start">5   按已排好的大小执行实际分配</text>
+<text id="label-28" x="41" y="800" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">HOSTMEM 在同进程走 ncclCudaHostCalloc() → cudaHostAlloc(..., cudaHostAllocMapped)。</text>
+<text id="label-29" x="41" y="821" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">跨进程发送的 HOSTMEM 走 netCreateShm()。独占 DEVMEM 非空走 ncclCudaCalloc() → cudaMalloc()。</text>
+<text id="label-30" x="41" y="842" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">共享数据池已在第 3b 步取得。第 5 步仍为当前方向连接申请控制区。</text>
+<path d="M520 880 L520 895" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<path d="M516 888 L520 895 L524 888" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<rect x="28" y="897" width="984" height="92" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-31" x="41" y="922" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#16304c" font-weight="700" text-anchor="start">6   ncclNetRegMr() · 给后端登记可访问的协议区</text>
+<text id="label-32" x="41" y="946" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">独占时登记各非空协议区，共享时登记 Simple 整池。保存 mhandles[p]，将 connectMap 回给 Host。</text>
+<text id="label-33" x="30" y="1019" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#16304c" font-weight="400" text-anchor="start">初始化也可能预分配显存发送池。判断某条连接用哪个数据块，沿 map.offsets.buffs[p] 查实际 bank。</text>
+</svg>
