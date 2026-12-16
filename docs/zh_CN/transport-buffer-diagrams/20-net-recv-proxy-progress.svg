@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="837" viewBox="0 0 1040 837" role="img" aria-labelledby="title desc">
+<title id="title">NET 接收 Progress · 四趟扫组怎样交接</title>
+<desc id="desc">Ready 阶段按相同 netRecvComm 分组。前 3 趟每趟结束时若有进展，就返回外层等待下一轮。</desc>
+<rect x="1" y="1" width="1038" height="835" rx="18" fill="#f5f8fc" stroke="#d5e0ec"/>
+<text id="label-1" x="30" y="46" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="28" fill="#16304c" font-weight="700" text-anchor="start">NET 接收 Progress · 四趟扫组怎样交接</text>
+<text id="label-2" x="31" y="75" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">Ready 阶段按相同 netRecvComm 分组。前 3 趟每趟结束时若有进展，就返回外层等待下一轮。</text>
+<rect x="28" y="109" width="463" height="123" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-3" x="41" y="134" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#15569a" font-weight="700" text-anchor="start">① posted · 给后端写入目标</text>
+<text id="label-4" x="41" y="158" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">检查窗口。组内待接收项堵住时，本组不投递。</text>
+<text id="label-5" x="41" y="179" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">按 (base + posted) % 8 选数据或控制槽。</text>
+<rect x="549" y="109" width="463" height="123" rx="9" fill="#e1f3ec" stroke="#d5e0ec"/>
+<text id="label-6" x="562" y="134" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#167968" font-weight="700" text-anchor="start">ncclNetIrecv() / 后端接收请求</text>
+<text id="label-7" x="562" y="158" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">组首 requests[posted % 8] 保存返回句柄。</text>
+<text id="label-8" x="562" y="179" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">有效请求才推进 posted。</text>
+<path d="M496 164 L544 164" stroke="#167968" stroke-width="2.3" fill="none"/>
+<path d="M537 160 L544 164 L537 168" stroke="#167968" stroke-width="2.3" fill="none"/>
+<path d="M257 233 L257 281" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<path d="M253 274 L257 281 L261 274" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<text id="label-9" x="272" y="263" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#15569a" font-weight="400" text-anchor="start">本趟无进展，才尝试下一趟</text>
+<rect x="28" y="284" width="463" height="123" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-10" x="41" y="309" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#15569a" font-weight="700" text-anchor="start">② received · 等网络数据到位</text>
+<text id="label-11" x="41" y="333" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">ncclNetTest() 检查组首 requests[received % 8]。</text>
+<text id="label-12" x="41" y="354" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">完成后拿 sizes[]，清旧请求并推进 received。</text>
+<rect x="549" y="284" width="463" height="123" rx="9" fill="#e1f3ec" stroke="#d5e0ec"/>
+<text id="label-13" x="562" y="309" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#167968" font-weight="700" text-anchor="start">可选 flush · 继续占用相对步请求项</text>
+<text id="label-14" x="562" y="333" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">有数据、Simple、接收 GDR 时走可见性分支。</text>
+<text id="label-15" x="562" y="354" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">执行 GDRCopy 映射读或提交 ncclNetIflush()。</text>
+<path d="M496 339 L544 339" stroke="#167968" stroke-width="2.3" fill="none"/>
+<path d="M537 335 L544 339 L537 343" stroke="#167968" stroke-width="2.3" fill="none"/>
+<path d="M257 408 L257 456" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<path d="M253 449 L257 456 L261 449" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<text id="label-16" x="272" y="438" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#15569a" font-weight="400" text-anchor="start">本趟无进展，才尝试下一趟</text>
+<rect x="28" y="459" width="463" height="123" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-17" x="41" y="484" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#15569a" font-weight="700" text-anchor="start">③ transmitted · 发出可读通知</text>
+<text id="label-18" x="41" y="508" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">received &gt; transmitted 时看该步 flush 请求。</text>
+<text id="label-19" x="41" y="529" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">有请求就调用 ncclNetTest() 等完成。</text>
+<rect x="549" y="459" width="463" height="123" rx="9" fill="#e1f3ec" stroke="#d5e0ec"/>
+<text id="label-20" x="562" y="484" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#167968" font-weight="700" text-anchor="start">更新本方向的 tail</text>
+<text id="label-21" x="562" y="508" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">推进 transmitted，写 tail=base+transmitted。</text>
+<text id="label-22" x="562" y="529" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">GPU 见 tail 后才读本地协议槽。</text>
+<path d="M496 514 L544 514" stroke="#167968" stroke-width="2.3" fill="none"/>
+<path d="M537 510 L544 514 L537 518" stroke="#167968" stroke-width="2.3" fill="none"/>
+<path d="M257 583 L257 631" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<path d="M253 624 L257 631 L261 624" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<text id="label-23" x="272" y="613" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#15569a" font-weight="400" text-anchor="start">本趟无进展，才尝试下一趟</text>
+<rect x="28" y="634" width="463" height="123" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-24" x="41" y="659" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#15569a" font-weight="700" text-anchor="start">④ done · 等 GPU 归还接收槽</text>
+<text id="label-25" x="41" y="683" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">读取本方向 sendMem-&gt;head。</text>
+<text id="label-26" x="41" y="704" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">只确认已经通知、且 GPU 确认消费的步。</text>
+<rect x="549" y="634" width="463" height="123" rx="9" fill="#e1f3ec" stroke="#d5e0ec"/>
+<text id="label-27" x="562" y="659" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#167968" font-weight="700" text-anchor="start">打开下一次 irecv 的窗口</text>
+<text id="label-28" x="562" y="683" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">条件满足才推进 done 并允许复用位置。</text>
+<text id="label-29" x="562" y="704" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">所有子任务完成时改为 ncclProxyOpNone。</text>
+<path d="M496 689 L544 689" stroke="#167968" stroke-width="2.3" fill="none"/>
+<path d="M537 685 L544 689 L537 693" stroke="#167968" stroke-width="2.3" fill="none"/>
+<text id="label-30" x="31" y="800" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#16304c" font-weight="400" text-anchor="start">两个下标各有用途。数据和控制槽加 base，聚合请求用组首的相对步取模。</text>
+</svg>

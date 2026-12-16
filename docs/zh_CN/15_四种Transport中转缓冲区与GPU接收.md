@@ -21,7 +21,7 @@
 
 按问题跳转 · [P2P 的 2 MiB 和 10 MiB](#p2p-size) · [SHM 共享页何时可读](#shm-runtime) · [NET 如何从 A 槽搬到 B 槽](#net-runtime) · [CollNet 如何交接整组结果](#collnet-runtime)。
 
-**逐调用阅读** · [P2P 的申请请求与映射](#p2p-hop-by-hop) · [SHM 的文件、注册和 GPU 地址](#shm-hop-by-hop) · [NET 的申请逻辑](#net-buffer-sizing-detail)、[代理运行时](#net-runtime)和[共享槽算例](#net-offset-example) · [CollNet 的三次地址交接](#collnet-hop-by-hop)和[整组请求](#collnet-request-hop) · [实际内存申请函数](#transport-allocators)。
+**逐调用阅读** · [P2P 的申请请求与映射](#p2p-hop-by-hop) · [SHM 的文件、注册和 GPU 地址](#shm-hop-by-hop) · [NET 的申请逻辑](#net-buffer-sizing-detail)、[共享池初始化](#net-shared-init-call)、[跨进程主机映射](#net-shm-call-flow)、[代理运行时](#net-runtime)和[槽位复用](#net-proxy-reuse-walkthrough) · [CollNet 的三次地址交接](#collnet-hop-by-hop)和[整组请求](#collnet-request-hop) · [实际内存申请函数](#transport-allocators)。
 
 **公共对象速查** · `peers[peer].send/recv[connIndex]` 是 Host 端连接入口。每个 `ncclConnector` 管理该方向的回调表和私有资源，其中 `conn` 是 GPU 原语要读取的连接信息。建链把连接拷到 `devPeers`。应用每次执行时另交一个 `ncclWorkElem`，提供本次用户地址和元素数。第一次阅读可先进入四种传输，查字段时再回到[公共结构体](#connector-fields)、[GPU 如何同时取得两类地址](#transport-code)与[变量索引](#member-variable-index)。
 
@@ -616,6 +616,34 @@ NET 文件的 `sendSetup()/recvSetup()` 和 `sendConnect()/recvConnect()` 属于
 
 **跟踪日志时还要算预分配。** 初始化可发送 `ncclProxyMsgSharedInit`。NET 的 `proxySharedInit()` 固定以 `cuda=1、type=0` 提前建立显存发送池。后续有的连接实际选主机池时，仍可能看到该显存发送池的分配记录。判断本条连接的数据放在哪，追 `map.offsets.buffs[SIMPLE]` 对应的 bank。池复用与 `NCCL_NET_SHARED_COMMS` 控制的后端连接复用是两套判断。 [共享池分配与索引](../../src/transport/net.cc#L1102-L1199) · [释放引用](../../src/transport/net.cc#L1249-L1281) · [预分配调用](../../src/init.cc#L2288-L2310) · [预分配实参](../../src/transport/net.cc#L1301-L1315) · [共享后端连接条件](../../src/transport/net.cc#L1615-L1655)
 
+<a name="net-shared-init-call"></a>
+
+#### 4.4.4 深入 `proxySharedInit()` 和 `sharedBuffersInit()` · 谁先建池、谁后来取池
+
+[![三个调用者怎样进入 sharedBuffersInit。初始化提前准备发送显存池，实际发送和接收连接按各自需要取池。](transport-buffer-diagrams/17-net-shared-init-call-flow.svg)](transport-buffer-diagrams/17-net-shared-init-call-flow.svg)
+
+**预备阶段的入口在 `initTransportsRank()`。** `ncclTopoComputeP2pChannels()` 先得到 `comm->p2pnChannels`。随后 `ncclProxyConnect(comm, TRANSPORT_NET, 1, rank, &proxyConn)` 连接自己的发送代理。启用 PXN 时，代码还用 `ncclTopoGetPxnRanks()` 找到需要的同机转发代理，再挨个发送相同类型的请求。经过的真实调用与字段如下。 [初始化调用点](../../src/init.cc#L2224-L2313)
+
+| 调用层 | 接收什么、再调用谁 |
+| --- | --- |
+| `ncclProxyConnect()` → 服务端 `proxyConnInit()` | Init 消息携带 `TRANSPORT_NET`、发送方向 `1`、**发起者的本地 rank**。服务端保存为 `connection->localRank`，按传输和方向填 `connection->tcomm`，返回连接标识。即使发给 PXN 代理，池索引仍区分是哪一个调用者的本地 rank。 [客户端请求](../../src/proxy.cc#L2373-L2417) · [服务端连接回填](../../src/proxy.cc#L2728-L2747) |
+| `ncclProxyCall(ncclProxyMsgSharedInit)` → `ncclProxyService()` → `proxyConnSharedInit()` | 消息通过本机控制套接字，带连接标识、`reqSize=sizeof(int)`、`respSize=0`，正文只有 `p2pnChannels`。服务根据消息类型进入 `proxyConnSharedInit()`，校验长度并接收 `nChannels`，随后调用 `connection->tcomm->proxySharedInit(connection, comm, nChannels)`。 [消息格式](../../src/proxy.cc#L2468-L2488) · [服务分派](../../src/proxy.cc#L3249-L3255) · [SharedInit 解析](../../src/proxy.cc#L2779-L2809) |
+| NET 的 `proxySharedInit()` → `sharedBuffersInit()` | 先查 `comm->localRankToRank[connection->localRank]`，比较发起者和服务侧 `pidHash` 得到 `sameProcess`。然后固定传 `cuda=1`、`type=0`，尾部四个输出参数均为 `NULL`。因此这一步提前建立或取得**发送显存池**，只把结果记在代理侧，控制套接字没有映射布局回复。 [回调实现](../../src/transport/net.cc#L1301-L1315) · [NET 回调表](../../src/transport/net.cc#L3522-L3527) |
+
+进入实际 Connect 后的另外两处调用也汇入 `sharedBuffersInit()`，但传参不同。
+
+| 入口 | `cuda` / `type` / `sameProcess` | 输出交给谁 |
+| --- | --- | --- |
+| `proxySharedInit()` | `1 / 0 / 按 pidHash 判断` | 四项输出皆空，提前存到代理的发送池状态 |
+| `sendProxyConnect()` 的共享分支 | `resources->useGdr / 0 / map->sameProcess` | 输出 `gpuPtr/cpuPtr/size/ipc` 写入所选池的 `mapMem`，随后 `mapMem->size` 进入 `resources->buffSizes[SIMPLE]` |
+| `recvProxyConnect()` 的共享分支 | `resources->useGdr / 1 / 1` | 输出 `gpuPtr/cpuPtr/size`，IPC 输出参数为空。该方向已检查接收代理与 rank 同进程 |
+
+**`sharedBuffersInit()` 函数内部也要分开看三类动作。**
+
+1. `cuda==0 && sameProcess==0` 时返回错误。接下来按需调用 `ncclCalloc()` 创建 `localPeers[]` 和 `localPeers[localRank]` 管理对象，选它的 `send` 或 `recv` 状态，增加 `refcount`。第一次才根据通道数、协议容量和位置数算出 `state->size`。
+2. `cuda=1` 且 `cudaBuff` 为空时调用 `ncclCudaCalloc()`，内部 `cudaMalloc()`、清零并同步；跨进程的**首次显存分配分支**还调用 `cudaIpcGetMemHandle()`，把句柄放在 `state->ipc`。`cuda=0` 且 `hostBuff` 为空时调用 `ncclCudaHostCalloc()`，内部用 `cudaHostAlloc(..., cudaHostAllocMapped)` 并清零。相应池指针已存在时继续沿用。
+3. 输出 `cpuPtr` 取选中的池基址。同进程时按需回填相同的 `gpuPtr`；跨进程时将输出的 `gpuPtr` 留空并按需复制 IPC 句柄，由调用者的 `sendConnect()` 打开。这组返回值最后进入 `connectMap`。共享数据池占用一块，当前方向连接还会单独申请主机控制区。销毁时预备连接（`transportResources==NULL`）与实际共享连接各由 `sendProxyFree()` 归还各自获取的引用，`sharedBuffersDestroy()` 在引用归零时释放池。 [内部选池与输出](../../src/transport/net.cc#L1102-L1158) · [主机及设备分配器](../../src/include/alloc.h#L47-L57)和[显存分配器](../../src/include/alloc.h#L203-L223) · [发送取池](../../src/transport/net.cc#L1683-L1700) · [接收取池](../../src/transport/net.cc#L1961-L1994) · [归还引用](../../src/transport/net.cc#L2099-L2131)和[共享池释放](../../src/transport/net.cc#L1249-L1282)
+
 <a name="net-map-views"></a>
 
 ### 4.5 申请之后 · 同一批物理字节怎样交给网卡和 GPU
@@ -640,6 +668,23 @@ NET 文件的 `sendSetup()/recvSetup()` 和 `sendConnect()/recvConnect()` 属于
 
 A 和 B 各选一行就得到一条边的物理路径。例如 A 开 GDR、B 关 GDR 时，网卡读 A 的 `0x605B0000`，数据写入 B 的 `0x50630000`。开关改变的是后端访问的协议槽。这个版本的常规 NET GPU 原语依然负责用户缓冲与协议槽之间的搬运。 [NET 源地址提交](../../src/transport/net.cc#L2543-L2648) · [NET 目标地址提交](../../src/transport/net.cc#L3121-L3203) · [GPU Simple 搬运](../../src/collectives/device/prims_simple.h#L620-L670)
 
+<a name="net-shm-call-flow"></a>
+
+#### 4.5.1 深入 `netCreateShm()` 和 `netMapShm()` · 跨进程发送的主机块在哪创建、在哪注册
+
+[![跨进程发送时，代理创建 HOSTMEM 共享文件并只取得 CPU 映射。连接发起进程重开同一文件，注册主机页并取得 GPU 地址。](transport-buffer-diagrams/18-net-shm-create-and-map.svg)](transport-buffer-diagrams/18-net-shm-create-and-map.svg)
+
+这里说的是 **NET 发送 rank 和发送代理在同机不同进程**。代理执行 `sendProxyConnect()`，发起进程执行 `sendConnect()`。两者经控制套接字交接 `connectMap`。在接收侧，`recvProxyConnect()` 会检查 `map->sameProcess`，本版本要求接收代理与接收 rank 同进程。 [发送等待与布局](../../src/transport/net.cc#L1656-L1671) · [接收进程限制](../../src/transport/net.cc#L1961-L1965)
+
+| 调用者和时机 | 继续调用什么 | 在谁的地址空间回填 |
+| --- | --- | --- |
+| **代理进程**，`sendProxyConnect()` 已算出 `mems[HOSTMEM].size` | `!map->sameProcess` → `netCreateShm(&mems[HOSTMEM])`，清空 `shmPath[0]` → `ncclShmOpen(path,size,&cpuPtr,NULL,1)` → `ncclShmSetup()` → `mkstemp()`、`ftruncate()`、`mmap(MAP_SHARED)`，创建分支清零 | `shmPath` 成为临时文件路径，`cpuPtr` 是代理进程的主机映射。因为 `devShmPtr=NULL`，这一侧跳过 CUDA 主机注册和设备指针查询。 [分配分支](../../src/transport/net.cc#L1717-L1722) · [创建封装](../../src/transport/net.cc#L689-L693) · [共享文件创建](../../src/misc/shmutils.cc#L108-L132) |
+| **代理进程**，内存已创建、协议区进行登记、随后回复 Host | 用自己的 `cpuPtr` 加协议区偏移求 `resources->buffers[p]`，登记实际非空协议区；最后 `memcpy(respBuff,map,sizeof(connectMap))`。控制套接字返回这份布局 | 返回内容里有 `HOSTMEM.shmPath/size` 与各区域偏移。后端继续使用代理保存的地址和 `mhandles[]`。 [代理登记与回复](../../src/transport/net.cc#L1744-L1769) |
+| **发起进程**，`sendConnect()` 收到布局后发现 `sameProcess=0` | `netMapShm(&mems[HOSTMEM])` → `ncclShmOpen(path,size,&cpuPtr,&gpuPtr,0)` → `ncclShmSetup()` → `open()`、`mmap(MAP_SHARED)`。回到 `ncclShmOpen()`，因传了设备输出指针，再调用 `cudaHostRegister(..., cudaHostRegisterMapped)` 与 `cudaHostGetDevicePointer()` | 发起进程的布局副本被填入**本进程**的 `cpuPtr/gpuPtr`。两个进程虚拟地址可不同，指向的是同一文件的页。最后 `netMapShm()` 调 `ncclShmUnlink()` → `unlink()`，清理文件名，两边已有映射可继续访问。 [导入调用点](../../src/transport/net.cc#L818-L861) · [映射封装](../../src/transport/net.cc#L670-L674) · [注册及返回](../../src/misc/shmutils.cc#L180-L213) · [unlink 实现](../../src/misc/shmutils.cc#L231-L234) |
+| **发起进程**，Host 到 GPU 的连接发布 | `sendConnect()` 用新的 `HOSTMEM.gpuPtr` 和布局偏移填 `head`、`tail`、`sizesFifo`、`offsFifo`。属于主机块的协议区也按同一方法解析。若布局里有独占或共享显存块，再分别通过 CUDA IPC 导入相应设备指针 | `ncclTransportP2pSetup()` 将 Host `ncclConnector` 复制到对应的 `devPeers` 条目，GPU 从自己的可访问地址出发。 [GPU 指针绑定](../../src/transport/net.cc#L845-L895) · [设备表发布](../../src/transport.cc#L511-L539) |
+
+**用 GDR 的跨进程共享发送也会走这两个函数。** 这一组调用创建和导入的是 `HOSTMEM`，共享 Simple 的有效数据仍在通过 CUDA IPC 打开的 `SHARED_DEVMEM` 池里。退出时，发起方的 `sendFree()` 对本进程主机映射传入非空 GPU 指针，`ncclShmClose()` 先 `cudaHostUnregister()` 再 `munmap()`。代理的 `sendProxyFree()` 先撤销网络登记，再以 `devShmPtr=NULL` 解除自己的文件映射。 [发起方释放](../../src/transport/net.cc#L994-L1006) · [代理释放](../../src/transport/net.cc#L2099-L2131) · [关闭映射](../../src/misc/shmutils.cc#L258-L265)
+
 <a name="net-runtime"></a>
 
 ### 4.6 运行时 · Proxy 用哪些字段等数据、提交请求和归还槽
@@ -649,7 +694,22 @@ A 和 B 各选一行就得到一条边的物理路径。例如 A 开 GDR、B 关
 [![NET 的两个代理怎样使用中转槽。A 端先给槽、等 GPU、提交发送再回收，B 端先投递、等网络和可见性、通知 GPU，再等消费。](transport-buffer-diagrams/15-net-proxy-slot-lifecycle.svg)](transport-buffer-diagrams/15-net-proxy-slot-lifecycle.svg)
 
 若先想看数据经过的两个物理槽，可以打开[两端均用主机槽的示意图](transport-buffer-diagrams/06-net-two-buffers.svg)。
-#### 4.6.1 A 的 `sendProxyProgress()` · GPU 把槽写好，代理把它交给后端
+<a name="net-proxy-work-source"></a>
+
+#### 4.6.1 谁反复调用这两个 Progress 函数
+
+上面的两列是**每个网络方向的推进逻辑**。把它们接回 NCCL 代码时，先区分控制服务和数据进度两个线程。Host 把 Setup、Connect、SharedInit 消息送给 `ncclProxyService()`。真正通信时，Host 把描述本次操作的 `ncclProxyOp` 写入共享任务池，由 `ncclProxyProgress()` 线程按连接的回调处理。
+
+| 链路 | 这一步实际传递的对象 |
+| --- | --- |
+| `proxyConnInit()` → `proxyProgressInit()` → `ncclProxyProgressCreate()` | NET 回调表存在 `proxyProgress`。代理创建 `ncclProxyOpsPool` 的主机共享映射，并启动数据进度线程。客户端 `ncclProxyConnect()` 收共享文件名后缀，用 `ncclShmOpen(..., devShmPtr=NULL, create=0)` 映射任务池。这份文件存的是任务描述；跨进程发送连接自己的 `HOSTMEM` 用[另一条建立链](#net-shm-call-flow)。 [服务创建任务池及线程](../../src/proxy.cc#L2538-L2608) · [初始化的回调条件](../../src/proxy.cc#L2735-L2744) · [客户端映射任务池](../../src/proxy.cc#L2398-L2415) |
+| `ncclEnqueueP2pKernel()` → `ncclProxySaveP2p()` → `SaveProxy()` → `ncclLocalOpAppend()` | 普通 Send/Recv 用 `send[1]/recv[1]`。保存 `nsteps/nbytes/channelId/protocol` 等，附上目标代理连接标识并写入共享任务池。消息字节数和每片长度先在调度中形成，`ncclProxySaveP2p()` 按 `DIVUP(nbytes,chunkSize)` 算步数。集合操作的对应路径经 `ncclProxySaveColl()` 选边。 [P2P 入队](../../src/enqueue.cc#L2789-L2842) · [按方向保存任务](../../src/proxy.cc#L1326-L1344) · [写共享任务池](../../src/proxy.cc#L884-L938) · [集合操作选边](../../src/proxy.cc#L1109-L1145) |
+| `ncclLaunchProxy()` → `ncclProxyStart()` → `ncclProxyPost()` | 发布本次待推进的任务链。进度线程空闲时通过 `ncclProxyGetPostedOps()` 取得它，`ProxyAppend()` 按 `proxyAppendPtr` 组织本地活动任务。满足共享和同一 `opCount` 等合并条件时可以追加到同一个仍处于 Ready 状态的 `args->subs[]`。 [发布入口](../../src/enqueue.cc#L879-L907) · [任务发布](../../src/proxy.cc#L1954-L1980) · [取出任务](../../src/proxy.cc#L1609-L1707) · [合并及追加](../../src/proxy.cc#L705-L755) |
+| `ncclProxyOpToArgs()` → `progressOps()` → `op->progress(comm, op)` | 转换时每个 `sub` 保留自己的 `connection/channelId/nsteps/nbytes`。整组 `args` 保留 `protocol/sliceSteps/chunkSteps` 和方向回调，初始为 `ncclProxyOpReady`。数据进度线程遍历活动链，回调变成 `ncclProxyOpNone` 后移出；若本轮有请求待推进但没有进展，线程仍可在后续轮次检查。 [任务字段转换](../../src/proxy.cc#L611-L658) · [调用与出队](../../src/proxy.cc#L1481-L1508) · [进度线程循环](../../src/proxy.cc#L1840-L1912) |
+
+下面的两张详细图用四类下标读代码。**`sub->base` 是连接的起始绝对步，`posted/transmitted/received/done` 是本操作内的相对进度，`buffSlot` 是连接的 8 项控制数组下标，网络请求数组还有自己的索引。** 两端网络请求的匹配由后端和 tag 处理，A 的本地步号与 B 的本地步号各自维护。 [发送步号初始化](../../src/transport/net.cc#L2411-L2438) · [接收步号初始化](../../src/transport/net.cc#L2976-L3063)
+
+#### 4.6.2 A 的 `sendProxyProgress()` · GPU 把槽写好，代理把它交给后端
 
 | 阶段 | 代码读写什么 | 谁接手 |
 | --- | --- | --- |
@@ -662,7 +722,19 @@ A 和 B 各选一行就得到一条边的物理路径。例如 A 开 GDR、B 关
 
 显存和主机槽都走这一套 Simple 发送流程，区别是传入 `ncclNetIsend()` 的地址类别和对应登记句柄。若追 LL，发送代理还查主机槽里每条协议行的两个 flag，允许 LL 就绪分支先于 `tail` 检查通过。LL128 的主机路径检查行 flag，有 GDR 的分支不做这段 CPU 扫描。 [发送准备与额度](../../src/transport/net.cc#L2411-L2535) · [地址和就绪分支](../../src/transport/net.cc#L2543-L2640) · [提交与释放](../../src/transport/net.cc#L2642-L2707) · [GPU 发布顺序](../../src/collectives/device/prims_simple.h#L318-L387)及[搬运与进度发布](../../src/collectives/device/prims_simple.h#L620-L670)
 
-#### 4.6.2 B 的 `recvProxyProgress()` · 先提供目标，再决定 GPU 何时能读
+<a name="net-send-progress-branches"></a>
+
+##### 一次回调从哪里进入，哪些条件让代码继续或返回
+
+[![发送代理按顺序检查 GPU 槽发布、发送就绪和请求完成，并按独占或共享方式归还额度。](transport-buffer-diagrams/19-net-send-proxy-progress.svg)](transport-buffer-diagrams/19-net-send-proxy-progress.svg)
+
+一次进入 `sendProxyProgress()` 会遍历 `args->subs[]`。以其中一项为例，顺着下面三个判断读。同一项成功发布槽或成功取得发送请求后，代码执行 `continue` 转向下一个子任务，下一轮才能继续推进这项。条件未满足时，可以落到后面的判断，顺便检查该项更早提交的请求。
+
+1. **能不能发下一张写入许可？** 条件是 `posted<nsteps && posted<done+maxDepth`，其中 `maxDepth=min(8,16/nsubs)`。共享时，`sharedBuffersGet(comm, channelId, (posted%maxDepth)*nsubs+s, &offset)` 算池位置。代码写 `offsFifo[(base+posted)%8]`，执行内存同步，再增加 `posted` 并更新 `head=base+posted-8`。独占槽已经定址，这里只增加 `posted`。GPU 的 `waitPeer()` 走 Simple 发送等待时比较 `head+8` 和 `step+StepPerSlice`。 [发布槽和额度](../../src/transport/net.cc#L2450-L2535) · [GPU 判断额度](../../src/collectives/device/prims_simple.h#L318-L387)
+2. **已经发布的槽能不能提交网络？** 条件先看 `transmitted<posted && transmitted<done+8`。用 `(base+transmitted)%8` 取本片的 `sizesFifo` 和数据地址。Simple 要求长度有值且 `tail>base+transmitted`。LL 可由协议行 flag 判定就绪，LL128 在无 GDR 时还扫描主机槽的行标记。随后调用 `ncclNetIsend()`。如果后端暂时返回空请求，长度和 `transmitted` 仍保留，以便重试；有句柄才清 `sizesFifo[slot]`、同步并推进 `transmitted`。 [网络投递前置条件](../../src/transport/net.cc#L2542-L2640) · [空请求与成功路径](../../src/transport/net.cc#L2640-L2659)
+3. **已提交的槽能不能归还？** 条件是 `done<transmitted`。代理查询 `requests[(base+done)%8]`。`ncclNetTest()` 完成才推进 `done`。独占立即更新 `head=base+done`；共享用增长后的 `done` 允许未来发布另一片，再经上面的第 1 步给新的 `offsFifo` 和额度。这就是为什么 **清长度项、拿到请求句柄、槽可复用** 是先后三个时间点。子任务全部完成时保存 `resources->step=base+nsteps`，整组 `args->done==args->nsubs` 后置为 `ncclProxyOpNone`。 [发送完成、回收与续步](../../src/transport/net.cc#L2666-L2711)
+
+#### 4.6.3 B 的 `recvProxyProgress()` · 先提供目标，再决定 GPU 何时能读
 
 | 阶段 | 代码读写什么 | 谁接手 |
 | --- | --- | --- |
@@ -672,6 +744,21 @@ A 和 B 各选一行就得到一条边的物理路径。例如 A 开 GDR、B 关
 | **等 B GPU 消费** | GPU 把这片写入用户输出后，`postPeer()` 更新 B 本地 `head`。接收代理检查 `head>base+done` 且 `transmitted>done`，推进 `done` | 以后才允许把这个槽或池位置再交给网络。A 侧发送完成和 B 侧 GPU 消费结束，各用自己的进度 |
 
 源码在生成 `irecv` 时把 `min(stepSize*sliceSteps, sub->nbytes)` 作为长度上限，已接收长度由后端返回。要追 flush 的源码指针，还需留意这里重新算 `buffSlot=(sub->base+sub->posted)%8`，独占和共享分别按固定槽或 `offsFifo[buffSlot]` 形成这次 flush 的实参。接收请求和 flush 请求则以组的相对 `step%8` 索引保存。把这几类下标分别记下，能直接在源码中找到它们的用途。 [投递接收](../../src/transport/net.cc#L3121-L3203) · [完成与 flush 实参](../../src/transport/net.cc#L3231-L3372) · [发布 tail](../../src/transport/net.cc#L3386-L3439) · [等 GPU 消费](../../src/transport/net.cc#L3468-L3502)
+
+<a name="net-recv-progress-branches"></a>
+
+##### 接收代理为何需要四阶段，以及每阶段用哪个下标
+
+[![接收代理按全体接收组分阶段推进：建组、投递、等网络、等刷新并通知 GPU、等 GPU 消费。](transport-buffer-diagrams/20-net-recv-proxy-progress.svg)](transport-buffer-diagrams/20-net-recv-proxy-progress.svg)
+
+**初次回调先分组。** `recvProxyProgress()` 在 `ncclProxyOpReady` 时按相同 `netRecvComm` 将子任务移到连续位置，组大小不超过后端的 `maxRecvs`。每个子任务保存自己的 `base` 与四个计数，组首 `subGroup` 用于保存聚合请求。下面每行是一趟遍历接收组的阶段。第一、第二、第三阶段各结束时，若本趟有任意进展（`args->idle==0`），回调先返回给 `progressOps()`，下一轮从投递检查开始。前面没有进展时才继续往后尝试，因此一轮接收推进可以处理多个组。 [Ready 时分组](../../src/transport/net.cc#L2976-L3063) · [阶段间返回](../../src/transport/net.cc#L3214) · [接收测试后](../../src/transport/net.cc#L3379) · [通知 GPU 后](../../src/transport/net.cc#L3446)
+
+| 阶段 | 检查与调用 | 更新与索引 |
+| --- | --- | --- |
+| ① 提交接收 | 遍历组内各项，只收集仍有步骤的项。若其中一个在途窗口已满（`posted>=done+maxDepth`），将 `subCount=0` 并退出该组的本轮收集；整组本轮不调用 `irecv`。有可投递项时，把地址、大小、tag 和登记句柄数组传给 `ncclNetIrecv()` | 数据或控制槽是该项的 `(sub->base+sub->posted)%8`；聚合请求存在组首的 `requests[subGroup->posted%8]`。收到非空请求才给该组增加 `posted`。 [投递门槛及数组](../../src/transport/net.cc#L3075-L3203) |
+| ② 等网络完成，按需提交可见性处理 | 对 `posted>received` 的组取 `requests[received%8]`，`ncclNetTest()` 返回非完成就保留状态。完成时取后端回填的 `sizes[]`。当总长度大于 0、协议为 Simple 且相关接收启用 GDR，按条件执行 GDRCopy 映射读或 `ncclNetIflush()` | 推进 `received`，先清接收请求句柄，再在同一相对步的请求项按需存 flush 请求。区分两处代码，flush 这行重算地址时用的是 `(sub->base+sub->posted)%8`，保存请求用 `step%8`，此处的 `step` 来自检查开始时保存的组首 `received`。 [网络完成和清句柄](../../src/transport/net.cc#L3220-L3301) · [flush 参数与输出](../../src/transport/net.cc#L3308-L3373) |
+| ③ 可读后通知 GPU | 对 `received>transmitted` 的组，看 `requests[transmitted%8]`。存在 flush 请求则再调用 `ncclNetTest()`。没有请求则本阶段默认完成 | 推进 `transmitted`。对仍在其 `nsteps` 范围里的项，执行内存同步并写本端 `tail=base+transmitted`。这里的 `transmitted` 是**通知到 GPU 的接收进度**。 [测试及发布](../../src/transport/net.cc#L3386-L3444) |
+| ④ 等 GPU 消费后才回收 | 对 `transmitted>done` 的项，读 B 本地 `sendMem->head`。只有 `head>base+done` 且 `transmitted>done` 时才能增加 `done`。后一个条件限制确认进度不能越过代理已经通知的范围 | A 侧的发送请求完成释放 A 的槽，这里的 `done` 打开 B 下一次 `irecv` 的窗口。该项做完保存 `resources->step=base+nsteps`、增加整组完成计数，全部完成后转成 `ncclProxyOpNone`。 [消费判断与退出](../../src/transport/net.cc#L3468-L3514) |
 
 <a name="net-backend-hop"></a>
 
@@ -703,6 +790,20 @@ sequenceDiagram
   Note over B: 代理按需完成可见性处理后写 tail
   Note over B: B 的 GPU 读槽写输出，再更新 head
 ~~~
+
+<a name="net-proxy-reuse-walkthrough"></a>
+
+#### 4.6.4 手算第 9 片 · 同一个控制槽怎样再次用上
+
+沿用共享 Simple，取 `nsubs=1`、`channelId=3`、`base=2`、`sliceSteps=1`。这里选一项有 9 步的工作来观察环绕，表中是 A 和 B 各自可能到达的状态。两端的 `posted/done` 独立推进，只有本端的窗口允许时才能发布下一片。 [共享池索引](../../src/transport/net.cc#L1184-L1199) · [发侧窗口](../../src/transport/net.cc#L2450-L2525) · [收侧窗口](../../src/transport/net.cc#L3075-L3169)
+
+| 台阶 | A 侧发送 | B 侧接收 |
+| --- | --- | --- |
+| **第 1 片，相对步 0** | `posted=0`，控制槽 `(2+0)%8=2`。共享池通道内位置 `0%8=0`，所以 `offsFifo[2]=6 MiB`。增加 `posted` 到 1 后发布 `head=2+1-8=-5`（字段按无符号位宽保存），GPU 等待条件中的 `head+8` 对应 3。A GPU 读偏移写槽，长度和 `tail` 就绪后，`isend` 的请求保存到 `requests[2]` | 也从 `base+posted` 得控制槽 2，先写自己的 `offsFifo[2]` 并据此构造 `ptrs[]`。该组的 `irecv` 请求保存在组首的 `requests[0]`，因为请求索引是相对步 `posted%8` |
+| **已有 8 步在窗口，仍未回收第 1 片** | `posted=8`、`done=0`，严格条件 `posted<done+8` 不成立。此时不能改写 `offsFifo[2]` 来发布第 9 片，不过仍可检查已提交请求 | 即使第 1 片网络已完成，只要 B GPU 还没更新 `head` 让 `done` 变为 1，窗口仍满。不能再次把控制槽 2 对应的池位置提交给网卡 |
+| **各自释放后发第 9 片，相对步 8** | 查询第 1 片 `requests[2]` 完成，得到 `done=1`，所以 `8<1+8` 成立。新片控制槽 `(2+8)%8=2`，池位置 `8%8=0`。发布完 `posted=9`，更新 `head=2+9-8=3`，GPU 可开始绝对步 10 | 第 1 片通知 GPU 时 `tail=3`，GPU 消费完成后 `head=3>2+0`，B 的 `done` 才进到 1。随后再次使用控制槽 2 和旧的池位置，聚合请求项也回到 `requests[0]`，这时才可让网卡写入第 9 片 |
+
+这里的关键因果是 **A 依赖后端确认发送完成，B 依赖 GPU 确认已消费**。此前的 [6 MiB 地址算例](#net-offset-example) 只演算首次找位置。把 `posted` 继续推进八步，再结合两侧的 `done`，就能看出复用为何安全。 [A 发送测试与回收](../../src/transport/net.cc#L2666-L2707) · [B 消费与回收](../../src/transport/net.cc#L3468-L3510)
 
 <a name="net-offset-example"></a>
 

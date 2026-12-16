@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="806" viewBox="0 0 1040 806" role="img" aria-labelledby="title desc">
+<title id="title">NET 跨进程发送 · 创建 HOSTMEM 与映射 HOSTMEM</title>
+<desc id="desc">同一机器、两个进程。文件里的页相同，两侧通过各自的地址视图访问。</desc>
+<rect x="1" y="1" width="1038" height="804" rx="18" fill="#f5f8fc" stroke="#d5e0ec"/>
+<text id="label-1" x="30" y="46" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="28" fill="#16304c" font-weight="700" text-anchor="start">NET 跨进程发送 · 创建 HOSTMEM 与映射 HOSTMEM</text>
+<text id="label-2" x="31" y="75" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">同一机器、两个进程。文件里的页相同，两侧通过各自的地址视图访问。</text>
+<text id="label-3" x="31" y="115" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="19" fill="#15569a" font-weight="700" text-anchor="start">分配方代理进程</text>
+<text id="label-4" x="554" y="115" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="19" fill="#167968" font-weight="700" text-anchor="start">发起连接的 Host 进程</text>
+<rect x="28" y="134" width="468" height="99" rx="9" fill="#e6effb" stroke="#d5e0ec"/>
+<text id="label-5" x="41" y="159" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#15569a" font-weight="700" text-anchor="start">1   sendProxyConnect() → netCreateShm()</text>
+<text id="label-6" x="41" y="183" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">条件是 map.sameProcess=0。</text>
+<text id="label-7" x="41" y="204" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">传 HOSTMEM 的记录和预先计算的 size。</text>
+<path d="M258 234 L258 251" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<path d="M254 244 L258 251 L262 244" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<rect x="28" y="253" width="468" height="127" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-8" x="41" y="278" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#16304c" font-weight="700" text-anchor="start">2   ncclShmOpen(..., &amp;cpuPtr, NULL, 1)</text>
+<text id="label-9" x="41" y="302" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">ncclShmSetup() 用 mkstemp() 创建。</text>
+<text id="label-10" x="41" y="323" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">ftruncate() 定长，mmap(MAP_SHARED) 得到地址。</text>
+<text id="label-11" x="41" y="344" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">清零，回填 shmPath 和代理自己的 cpuPtr。</text>
+<path d="M258 381 L258 399" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<path d="M254 392 L258 399 L262 392" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<rect x="28" y="401" width="468" height="103" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-12" x="41" y="426" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#16304c" font-weight="700" text-anchor="start">3   登记协议区并返回 connectMap</text>
+<text id="label-13" x="41" y="450" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">ncclNetRegMr() 使用代理自己的地址。</text>
+<text id="label-14" x="41" y="471" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">回复中保留 size、shmPath 和块内偏移。</text>
+<rect x="548" y="401" width="464" height="103" rx="9" fill="#e1f3ec" stroke="#d5e0ec"/>
+<text id="label-15" x="561" y="426" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#167968" font-weight="700" text-anchor="start">4   sendConnect() → netMapShm()</text>
+<text id="label-16" x="561" y="450" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">收到布局后读 HOSTMEM 的 shmPath 和 size。</text>
+<text id="label-17" x="561" y="471" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">此进程为同一文件创建自己的地址视图。</text>
+<path d="M497 458 L546 458" stroke="#975414" stroke-width="2.3" fill="none" stroke-dasharray="5 4"/>
+<path d="M539 454 L546 458 L539 462" stroke="#975414" stroke-width="2.3" fill="none"/>
+<path d="M781 505 L781 524" stroke="#167968" stroke-width="2.3" fill="none"/>
+<path d="M777 517 L781 524 L785 517" stroke="#167968" stroke-width="2.3" fill="none"/>
+<rect x="548" y="526" width="464" height="128" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-18" x="561" y="551" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#16304c" font-weight="700" text-anchor="start">5   ncclShmOpen(..., &amp;cpuPtr, &amp;gpuPtr, 0)</text>
+<text id="label-19" x="561" y="575" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">ncclShmSetup() 用 open()、mmap() 重开文件。</text>
+<text id="label-20" x="561" y="596" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">cudaHostRegister() → cudaHostGetDevicePointer()。</text>
+<text id="label-21" x="561" y="617" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">回填本进程地址。ncclShmUnlink() 移除文件名。</text>
+<path d="M781 655 L781 674" stroke="#167968" stroke-width="2.3" fill="none"/>
+<path d="M777 667 L781 674 L785 667" stroke="#167968" stroke-width="2.3" fill="none"/>
+<rect x="548" y="676" width="464" height="108" rx="9" fill="#e1f3ec" stroke="#d5e0ec"/>
+<text id="label-22" x="561" y="701" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#167968" font-weight="700" text-anchor="start">6   发布到 GPU</text>
+<text id="label-23" x="561" y="725" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">用新的 gpuPtr 和偏移生成 conn 内的指针。</text>
+<text id="label-24" x="561" y="746" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">CUDA IPC 映射另负责导入用到的显存块。</text>
+<rect x="28" y="526" width="468" height="128" rx="9" fill="#f9ecd9" stroke="#d5e0ec"/>
+<text id="label-25" x="41" y="551" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#975414" font-weight="700" text-anchor="start">代理映射一直保留在本进程</text>
+<text id="label-26" x="41" y="575" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">发送时运行进度线程从自己的 map 解地址。</text>
+<text id="label-27" x="41" y="596" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">Host 的重新映射只修改它那份 map 副本。</text>
+<text id="label-28" x="41" y="617" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">连接销毁时两边分别解除自己的映射。</text>
+</svg>

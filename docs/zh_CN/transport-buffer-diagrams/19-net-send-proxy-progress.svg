@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="828" viewBox="0 0 1040 828" role="img" aria-labelledby="title desc">
+<title id="title">NET 发送 Progress · 一轮先检查什么</title>
+<desc id="desc">按一个 sub 读。成功发布槽或提交发送会 continue 到下一个 sub，无进展时再尝试下面的判断。</desc>
+<rect x="1" y="1" width="1038" height="826" rx="18" fill="#f5f8fc" stroke="#d5e0ec"/>
+<text id="label-1" x="30" y="46" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="28" fill="#16304c" font-weight="700" text-anchor="start">NET 发送 Progress · 一轮先检查什么</text>
+<text id="label-2" x="31" y="75" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">按一个 sub 读。成功发布槽或提交发送会 continue 到下一个 sub，无进展时再尝试下面的判断。</text>
+<rect x="28" y="102" width="984" height="87" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-3" x="41" y="127" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#16304c" font-weight="700" text-anchor="start">Ready → Progress</text>
+<text id="label-4" x="41" y="151" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">base=ROUNDUP(resources-&gt;step, chunkSteps)，posted、transmitted、done 从 0 开始。</text>
+<path d="M257 190 L257 209" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<path d="M253 202 L257 209 L261 202" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<rect x="28" y="211" width="463" height="135" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-5" x="41" y="236" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#15569a" font-weight="700" text-anchor="start">① 有未发布的步，而且还有额度</text>
+<text id="label-6" x="41" y="260" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">posted &lt; nsteps &amp;&amp; posted &lt; done + maxDepth</text>
+<text id="label-7" x="41" y="281" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">buffSlot = (base + posted) % 8</text>
+<rect x="549" y="211" width="463" height="135" rx="9" fill="#e1f3ec" stroke="#d5e0ec"/>
+<text id="label-8" x="562" y="236" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#167968" font-weight="700" text-anchor="start">成功 · 发布后 continue</text>
+<text id="label-9" x="562" y="260" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">共享先调 sharedBuffersGet() 并写 offsFifo。</text>
+<text id="label-10" x="562" y="281" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">再推进 posted 并写 head。独占只推进 posted。</text>
+<path d="M496 262 L544 262" stroke="#167968" stroke-width="2.3" fill="none"/>
+<path d="M537 258 L544 262 L537 266" stroke="#167968" stroke-width="2.3" fill="none"/>
+<path d="M257 347 L257 387" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<path d="M253 380 L257 387 L261 380" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<text id="label-11" x="270" y="370" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#15569a" font-weight="400" text-anchor="start">本阶段未推进</text>
+<rect x="28" y="390" width="463" height="135" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-12" x="41" y="415" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#15569a" font-weight="700" text-anchor="start">② 已发布，GPU 的槽已写完</text>
+<text id="label-13" x="41" y="439" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">transmitted &lt; posted 且在途窗口允许。</text>
+<text id="label-14" x="41" y="460" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">Simple 要长度有效、tail 超过当前发送步。</text>
+<text id="label-15" x="41" y="481" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">读本方向的固定偏移或 offsFifo。</text>
+<rect x="549" y="390" width="463" height="135" rx="9" fill="#e1f3ec" stroke="#d5e0ec"/>
+<text id="label-16" x="562" y="415" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#167968" font-weight="700" text-anchor="start">有 request · 才推进 transmitted</text>
+<text id="label-17" x="562" y="439" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">ncclNetIsend(本端源地址、长度、句柄、请求输出)。</text>
+<text id="label-18" x="562" y="460" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">有请求才将 sizesFifo 复位为 -1，然后 continue。</text>
+<text id="label-19" x="562" y="481" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">空请求则保留长度和步号，留待后续重试。</text>
+<path d="M496 441 L544 441" stroke="#167968" stroke-width="2.3" fill="none"/>
+<path d="M537 437 L544 441 L537 445" stroke="#167968" stroke-width="2.3" fill="none"/>
+<path d="M257 526 L257 565" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<path d="M253 558 L257 565 L261 558" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<text id="label-20" x="270" y="549" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#15569a" font-weight="400" text-anchor="start">本阶段未推进</text>
+<rect x="28" y="568" width="463" height="135" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-21" x="41" y="593" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#15569a" font-weight="700" text-anchor="start">③ 已提交的网络请求有没有完成</text>
+<text id="label-22" x="41" y="617" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">done &lt; transmitted 时取请求，</text>
+<text id="label-23" x="41" y="638" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">请求索引为 (base + done) % 8。</text>
+<text id="label-24" x="41" y="659" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">ncclNetTest(request, &amp;doneFlag, NULL)。</text>
+<rect x="549" y="568" width="463" height="135" rx="9" fill="#e1f3ec" stroke="#d5e0ec"/>
+<text id="label-25" x="562" y="593" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#167968" font-weight="700" text-anchor="start">完成 · 归还 A 的槽</text>
+<text id="label-26" x="562" y="617" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">推进 done。独占立即更新 head。</text>
+<text id="label-27" x="562" y="638" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">共享等下次发新偏移时再发布 head。</text>
+<text id="label-28" x="562" y="659" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">子任务完成后保存 resources-&gt;step。</text>
+<path d="M496 619 L544 619" stroke="#167968" stroke-width="2.3" fill="none"/>
+<path d="M537 615 L544 619 L537 623" stroke="#167968" stroke-width="2.3" fill="none"/>
+<rect x="28" y="730" width="984" height="77" rx="9" fill="#f9ecd9" stroke="#d5e0ec"/>
+<text id="label-29" x="41" y="755" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#975414" font-weight="700" text-anchor="start">退出条件 · args.done 等于 args.nsubs</text>
+<text id="label-30" x="41" y="779" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">回调把状态置为 ncclProxyOpNone，progressOps() 再移出任务。</text>
+</svg>

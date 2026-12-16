@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="834" viewBox="0 0 1040 834" role="img" aria-labelledby="title desc">
+<title id="title">NET 共享池 · 三个调用入口如何汇合</title>
+<desc id="desc">看清预分配的控制消息、Connect 的取池，以及代理内部首次申请后的回填。</desc>
+<rect x="1" y="1" width="1038" height="832" rx="18" fill="#f5f8fc" stroke="#d5e0ec"/>
+<text id="label-1" x="30" y="46" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="28" fill="#16304c" font-weight="700" text-anchor="start">NET 共享池 · 三个调用入口如何汇合</text>
+<text id="label-2" x="31" y="75" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">看清预分配的控制消息、Connect 的取池，以及代理内部首次申请后的回填。</text>
+<rect x="28" y="101" width="984" height="87" rx="9" fill="#e6effb" stroke="#d5e0ec"/>
+<text id="label-3" x="41" y="126" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#15569a" font-weight="700" text-anchor="start">initTransportsRank() → ncclProxyConnect() → ncclProxyCall(SharedInit)</text>
+<text id="label-4" x="41" y="150" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">目标是本 rank 的代理，也可追加 PXN 代理。消息携带连接标识，正文是 p2pnChannels，响应长度为 0。</text>
+<path d="M190 189 L190 211" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<path d="M186 204 L190 211 L194 204" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<rect x="28" y="213" width="311" height="106" rx="9" fill="#e6effb" stroke="#d5e0ec"/>
+<text id="label-5" x="41" y="238" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#15569a" font-weight="700" text-anchor="start">ncclProxyService()</text>
+<text id="label-6" x="41" y="262" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">SharedInit → proxyConnSharedInit()。</text>
+<text id="label-7" x="41" y="283" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">读 nChannels 后调用 NET 的回调。</text>
+<rect x="364" y="213" width="311" height="106" rx="9" fill="#e1f3ec" stroke="#d5e0ec"/>
+<text id="label-8" x="377" y="238" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#167968" font-weight="700" text-anchor="start">sendProxyConnect()</text>
+<text id="label-9" x="377" y="262" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">shared=1 时取得发送池。</text>
+<text id="label-10" x="377" y="283" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">传 useGdr、type=0、sameProcess。</text>
+<rect x="701" y="213" width="311" height="106" rx="9" fill="#e1f3ec" stroke="#d5e0ec"/>
+<text id="label-11" x="714" y="238" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#167968" font-weight="700" text-anchor="start">recvProxyConnect()</text>
+<text id="label-12" x="714" y="262" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">shared=1 时取得接收池。</text>
+<text id="label-13" x="714" y="283" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">传 useGdr、type=1、sameProcess=1。</text>
+<path d="M190 320 L190 342" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<path d="M186 335 L190 342 L194 335" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<rect x="28" y="344" width="311" height="88" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-14" x="41" y="369" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#15569a" font-weight="700" text-anchor="start">proxySharedInit()</text>
+<text id="label-15" x="41" y="393" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">传 cuda=1、type=0，四项输出均为空。</text>
+<text id="label-16" x="41" y="414" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">按发起者的本地 rank 准备发送显存池。</text>
+<path d="M190 433 V455 H521" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<path d="M520 320 V472" stroke="#167968" stroke-width="2.3" fill="none"/>
+<path d="M857 320 V455 H520" stroke="#167968" stroke-width="2.3" fill="none"/>
+<path d="M520 456 L520 475" stroke="#6248a1" stroke-width="2.3" fill="none"/>
+<path d="M516 468 L520 475 L524 468" stroke="#6248a1" stroke-width="2.3" fill="none"/>
+<rect x="28" y="477" width="984" height="110" rx="9" fill="#ece7f9" stroke="#d5e0ec"/>
+<text id="label-17" x="41" y="502" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#6248a1" font-weight="700" text-anchor="start">sharedBuffersInit() · 拒绝跨进程主机池，按本地 rank 与方向找状态</text>
+<text id="label-18" x="41" y="526" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">ncclCalloc() 按需建 localPeers[] 与调用者的对象，再取 send 或 recv，refcount++。</text>
+<text id="label-19" x="41" y="547" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">首次计算 state.size。随后按 cuda 选择 hostBuff 或 cudaBuff。</text>
+<path d="M520 588 L520 606" stroke="#6248a1" stroke-width="2.3" fill="none"/>
+<path d="M516 599 L520 606 L524 599" stroke="#6248a1" stroke-width="2.3" fill="none"/>
+<rect x="28" y="608" width="984" height="106" rx="9" fill="#e1f3ec" stroke="#d5e0ec"/>
+<text id="label-20" x="41" y="633" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#167968" font-weight="700" text-anchor="start">池缺失才分配 · ncclCudaHostCalloc() 或 ncclCudaCalloc()</text>
+<text id="label-21" x="41" y="657" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">主机用 cudaHostAlloc(..., cudaHostAllocMapped)，显存用 cudaMalloc() 并清零。</text>
+<text id="label-22" x="41" y="678" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">跨进程首次分配显存时，cudaIpcGetMemHandle() 写 state.ipc。</text>
+<path d="M520 715 L520 733" stroke="#6248a1" stroke-width="2.3" fill="none"/>
+<path d="M516 726 L520 733 L524 726" stroke="#6248a1" stroke-width="2.3" fill="none"/>
+<rect x="28" y="735" width="984" height="81" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-23" x="41" y="760" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#16304c" font-weight="700" text-anchor="start">只在调用点提供输出指针时回填</text>
+<text id="label-24" x="41" y="784" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">同进程回填基址和大小；跨进程回填代理地址、大小和 IPC 句柄，由 Host Connect 打开。</text>
+</svg>
