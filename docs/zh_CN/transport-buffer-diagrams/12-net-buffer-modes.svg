@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="670" viewBox="0 0 1040 670" role="img" aria-labelledby="title desc">
+<title id="title">NET 中转槽 · 两个开关决定怎么放</title>
+<desc id="desc">以 A → B 跨机 Simple 为例。A 与 B 分别选择本端内存，代理负责提交网卡请求。</desc>
+<rect x="1" y="1" width="1038" height="668" rx="18" fill="#f5f8fc" stroke="#d5e0ec"/>
+<text id="label-1" x="30" y="46" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="28" fill="#16304c" font-weight="700" text-anchor="start">NET 中转槽 · 两个开关决定怎么放</text>
+<text id="label-2" x="31" y="75" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">以 A → B 跨机 Simple 为例。A 与 B 分别选择本端内存，代理负责提交网卡请求。</text>
+<rect x="28" y="101" width="479" height="85" rx="9" fill="#e6effb" stroke="#d5e0ec"/>
+<text id="label-3" x="41" y="126" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#15569a" font-weight="700" text-anchor="start">shared 决定资源是否复用</text>
+<text id="label-4" x="41" y="150" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">每条连接独占一组协议区，或从本地共享池借一个位置。</text>
+<rect x="528" y="101" width="484" height="85" rx="9" fill="#e1f3ec" stroke="#d5e0ec"/>
+<text id="label-5" x="541" y="126" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#167968" font-weight="700" text-anchor="start">useGdr 决定数据槽所在内存</text>
+<text id="label-6" x="541" y="150" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">由 GPU、网卡、链路和方向决定。两端结果可以不同。</text>
+<text id="label-7" x="287" y="226" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="16" fill="#15569a" font-weight="700" text-anchor="start">useGdr=0 · 主机内存</text>
+<text id="label-8" x="647" y="226" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="16" fill="#167968" font-weight="700" text-anchor="start">useGdr=1 · 显存</text>
+<rect x="28" y="242" width="225" height="110" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-9" x="41" y="267" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#16304c" font-weight="700" text-anchor="start">shared=0 · 独占</text>
+<text id="label-10" x="41" y="291" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">每方向连接自己的</text>
+<text id="label-11" x="41" y="312" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">LL、LL128、Simple</text>
+<rect x="267" y="242" width="345" height="110" rx="9" fill="#e6effb" stroke="#d5e0ec"/>
+<text id="label-12" x="280" y="267" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#15569a" font-weight="700" text-anchor="start">HOSTMEM</text>
+<text id="label-13" x="280" y="291" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">协议区放进本连接的主机块。</text>
+<text id="label-14" x="280" y="312" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">控制结构也放这块。</text>
+<rect x="628" y="242" width="384" height="110" rx="9" fill="#e1f3ec" stroke="#d5e0ec"/>
+<text id="label-15" x="641" y="267" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#167968" font-weight="700" text-anchor="start">DEVMEM + HOSTMEM</text>
+<text id="label-16" x="641" y="291" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">接收方三个协议区进显存。</text>
+<text id="label-17" x="641" y="312" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">发送方的 LL 仍留在主机块。</text>
+<rect x="28" y="370" width="225" height="110" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-18" x="41" y="395" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#16304c" font-weight="700" text-anchor="start">shared=1 · 共享</text>
+<text id="label-19" x="41" y="419" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">共用 Simple 数据池，</text>
+<text id="label-20" x="41" y="440" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">每连接有自己的控制块。</text>
+<rect x="267" y="370" width="345" height="110" rx="9" fill="#e6effb" stroke="#d5e0ec"/>
+<text id="label-21" x="280" y="395" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#15569a" font-weight="700" text-anchor="start">SHARED_HOSTMEM</text>
+<text id="label-22" x="280" y="419" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">state.hostBuff</text>
+<text id="label-23" x="280" y="440" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">登记主机池，GPU 用映射视图。</text>
+<rect x="628" y="370" width="384" height="110" rx="9" fill="#e1f3ec" stroke="#d5e0ec"/>
+<text id="label-24" x="641" y="395" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#167968" font-weight="700" text-anchor="start">SHARED_DEVMEM</text>
+<text id="label-25" x="641" y="419" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">state.cudaBuff</text>
+<text id="label-26" x="641" y="440" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">登记显存池，GPU 用显存地址。</text>
+<rect x="28" y="502" width="984" height="111" rx="9" fill="#f9ecd9" stroke="#d5e0ec"/>
+<text id="label-27" x="41" y="527" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#975414" font-weight="700" text-anchor="start">数据怎么跨机</text>
+<text id="label-28" x="41" y="551" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">A 的 GPU 把用户数据写入 A 槽 → A 的网卡读 A 槽，经网络写入 B 的槽 → B 的 GPU 把槽读入用户输出。</text>
+<text id="label-29" x="41" y="572" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">每条方向连接仍有 sendMem 和 recvMem。代理靠进度字段交接，数据区可以任选上表中可用的分支。</text>
+<text id="label-30" x="38" y="644" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">有无 GDR 改变网卡访问哪种内存。独占与共享改变槽的地址怎样计算。</text>
+</svg>

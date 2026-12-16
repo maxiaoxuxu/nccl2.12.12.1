@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="682" viewBox="0 0 1040 682" role="img" aria-labelledby="title desc">
+<title id="title">NET 共享池 · 控制槽 2 怎样指到数据位置 48</title>
+<desc id="desc">本例 p2pnChannels=8，Simple=4 MiB。每个方向、每个内存类型的池为 16 MiB。</desc>
+<rect x="1" y="1" width="1038" height="680" rx="18" fill="#f5f8fc" stroke="#d5e0ec"/>
+<text id="label-1" x="30" y="46" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="28" fill="#16304c" font-weight="700" text-anchor="start">NET 共享池 · 控制槽 2 怎样指到数据位置 48</text>
+<text id="label-2" x="31" y="75" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">本例 p2pnChannels=8，Simple=4 MiB。每个方向、每个内存类型的池为 16 MiB。</text>
+<rect x="28" y="106" width="984" height="103" rx="9" fill="#f9ecd9" stroke="#d5e0ec"/>
+<text id="label-3" x="41" y="131" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#975414" font-weight="700" text-anchor="start">连接的控制区 · 每连接单独申请 8,192 B</text>
+<text id="label-4" x="41" y="155" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">base=2、posted=0，故 buffSlot=(2+0)%8=2。</text>
+<text id="label-5" x="41" y="176" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">代理把算出的字节偏移写入本连接的 offsFifo[2]。</text>
+<rect x="43" y="224" width="105" height="42" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-6" x="95" y="252" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405979" font-weight="400" text-anchor="middle">offsFifo[0]</text>
+<rect x="164" y="224" width="105" height="42" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-7" x="216" y="252" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405979" font-weight="400" text-anchor="middle">offsFifo[1]</text>
+<rect x="285" y="224" width="105" height="42" rx="9" fill="#f9ecd9" stroke="#d5e0ec"/>
+<text id="label-8" x="337" y="252" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#975414" font-weight="700" text-anchor="middle">offsFifo[2]</text>
+<rect x="406" y="224" width="105" height="42" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-9" x="458" y="252" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405979" font-weight="400" text-anchor="middle">offsFifo[3]</text>
+<rect x="527" y="224" width="105" height="42" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-10" x="579" y="252" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405979" font-weight="400" text-anchor="middle">offsFifo[4]</text>
+<rect x="648" y="224" width="105" height="42" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-11" x="700" y="252" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405979" font-weight="400" text-anchor="middle">offsFifo[5]</text>
+<rect x="769" y="224" width="105" height="42" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-12" x="821" y="252" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405979" font-weight="400" text-anchor="middle">offsFifo[6]</text>
+<rect x="890" y="224" width="105" height="42" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-13" x="942" y="252" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405979" font-weight="400" text-anchor="middle">offsFifo[7]</text>
+<path d="M337 267 V314 H93" stroke="#6248a1" stroke-width="2.3" fill="none" stroke-dasharray="5 4"/>
+<path d="M93 314 L93 351" stroke="#6248a1" stroke-width="2.3" fill="none" stroke-dasharray="5 4"/>
+<path d="M89 344 L93 351 L97 344" stroke="#6248a1" stroke-width="2.3" fill="none"/>
+<text id="label-14" x="352" y="321" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#6248a1" font-weight="700" text-anchor="start">6,291,456 B = 0x600000</text>
+<text id="label-15" x="110" y="348" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#6248a1" font-weight="700" text-anchor="start">通道 3</text>
+<rect x="43" y="363" width="105" height="39" rx="9" fill="#ece7f9" stroke="#d5e0ec"/>
+<text id="label-16" x="95" y="388" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#6248a1" font-weight="700" text-anchor="middle">位置 48</text>
+<rect x="164" y="363" width="105" height="39" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-17" x="216" y="388" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="middle">位置 49</text>
+<rect x="285" y="363" width="105" height="39" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-18" x="337" y="388" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="middle">位置 50</text>
+<rect x="406" y="363" width="105" height="39" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-19" x="458" y="388" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="middle">位置 51</text>
+<rect x="527" y="363" width="105" height="39" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-20" x="579" y="388" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="middle">位置 52</text>
+<rect x="648" y="363" width="105" height="39" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-21" x="700" y="388" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="middle">位置 53</text>
+<rect x="769" y="363" width="105" height="39" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-22" x="821" y="388" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="middle">位置 54</text>
+<rect x="890" y="363" width="105" height="39" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-23" x="942" y="388" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="middle">位置 55</text>
+<rect x="43" y="411" width="105" height="39" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-24" x="95" y="436" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="middle">位置 56</text>
+<rect x="164" y="411" width="105" height="39" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-25" x="216" y="436" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="middle">位置 57</text>
+<rect x="285" y="411" width="105" height="39" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-26" x="337" y="436" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="middle">位置 58</text>
+<rect x="406" y="411" width="105" height="39" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-27" x="458" y="436" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="middle">位置 59</text>
+<rect x="527" y="411" width="105" height="39" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-28" x="579" y="436" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="middle">位置 60</text>
+<rect x="648" y="411" width="105" height="39" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-29" x="700" y="436" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="middle">位置 61</text>
+<rect x="769" y="411" width="105" height="39" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-30" x="821" y="436" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="middle">位置 62</text>
+<rect x="890" y="411" width="105" height="39" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-31" x="942" y="436" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="middle">位置 63</text>
+<rect x="28" y="471" width="984" height="104" rx="9" fill="#ece7f9" stroke="#d5e0ec"/>
+<text id="label-32" x="41" y="496" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#6248a1" font-weight="700" text-anchor="start">池位置的计算</text>
+<text id="label-33" x="41" y="520" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">每位置间距 = 4,194,304 ÷ (8 × 4) = 131,072 B。每通道 16 个位置。</text>
+<text id="label-34" x="41" y="541" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">通道内位置 0 → 全池位置 3 × 16 + 0 = 48 → 池内偏移 48 × 131,072。</text>
+<text id="label-35" x="32" y="610" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">送给网卡的地址 = PoolBaseProxy + 0x600000。GPU 用对应视图的 PoolBaseGPU 加同一个偏移。</text>
+<text id="label-36" x="32" y="637" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">本片可只发 1,024 B。登记覆盖 16 MiB、位置间距 128 KiB、控制槽编号 2 各有用途。</text>
+</svg>

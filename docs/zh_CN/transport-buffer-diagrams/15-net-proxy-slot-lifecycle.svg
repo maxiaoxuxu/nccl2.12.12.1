@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="783" viewBox="0 0 1040 783" role="img" aria-labelledby="title desc">
+<title id="title">NET Proxy · A 槽释放与 B 槽释放各等谁</title>
+<desc id="desc">按 Simple、单个子任务画。每列从上向下读，绿色横线表示网卡搬的数据。</desc>
+<rect x="1" y="1" width="1038" height="781" rx="18" fill="#f5f8fc" stroke="#d5e0ec"/>
+<text id="label-1" x="30" y="46" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="28" fill="#16304c" font-weight="700" text-anchor="start">NET Proxy · A 槽释放与 B 槽释放各等谁</text>
+<text id="label-2" x="31" y="75" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">按 Simple、单个子任务画。每列从上向下读，绿色横线表示网卡搬的数据。</text>
+<text id="label-3" x="52" y="115" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="20" fill="#16304c" font-weight="700" text-anchor="start">A 发送侧 · sendProxyProgress()</text>
+<text id="label-4" x="561" y="115" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="20" fill="#16304c" font-weight="700" text-anchor="start">B 接收侧 · recvProxyProgress()</text>
+<rect x="28" y="133" width="463" height="105" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-5" x="41" y="158" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#15569a" font-weight="700" text-anchor="start">准备 A 的槽并让 GPU 能写</text>
+<text id="label-6" x="41" y="182" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">独占用固定偏移；共享先写 offsFifo。</text>
+<text id="label-7" x="41" y="203" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">共享随后发布 head，GPU 才拿到额度。</text>
+<path d="M258 239 L258 255" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<path d="M254 248 L258 255 L262 248" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<rect x="549" y="133" width="463" height="105" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-8" x="562" y="158" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#167968" font-weight="700" text-anchor="start">先把 B 的目的槽告诉后端</text>
+<text id="label-9" x="562" y="182" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">定 ptrs、sizes、tags、mhandles。</text>
+<text id="label-10" x="562" y="203" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">irecv 返回有效请求后推进 posted。</text>
+<path d="M779 239 L779 255" stroke="#167968" stroke-width="2.3" fill="none"/>
+<path d="M775 248 L779 255 L783 248" stroke="#167968" stroke-width="2.3" fill="none"/>
+<rect x="28" y="259" width="463" height="105" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-11" x="41" y="284" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#15569a" font-weight="700" text-anchor="start">A 的 GPU 填本地槽，代理提交 isend</text>
+<text id="label-12" x="41" y="308" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">GPU 写缓冲，发布长度与 tail。</text>
+<text id="label-13" x="41" y="329" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">代理传 A 槽地址、有效长度与本地句柄。</text>
+<path d="M258 365 L258 416" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<path d="M254 409 L258 416 L262 409" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<rect x="549" y="259" width="463" height="105" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-14" x="562" y="284" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#167968" font-weight="700" text-anchor="start">B 的接收请求登记了目标槽</text>
+<text id="label-15" x="562" y="308" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">InfiniBand 后端发布 B 槽地址和访问键。</text>
+<text id="label-16" x="562" y="329" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">B 的 GPU 继续等待本地 tail。</text>
+<path d="M779 365 L779 416" stroke="#167968" stroke-width="2.3" fill="none"/>
+<path d="M775 409 L779 416 L783 409" stroke="#167968" stroke-width="2.3" fill="none"/>
+<rect x="28" y="420" width="463" height="105" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-17" x="41" y="445" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#15569a" font-weight="700" text-anchor="start">A 代理检查网络发送完成</text>
+<text id="label-18" x="41" y="469" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">isend 有 request 才推进 transmitted。</text>
+<text id="label-19" x="41" y="490" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">test 完成推进 done，允许归还 A 槽。</text>
+<path d="M258 526 L258 542" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<path d="M254 535 L258 542 L262 535" stroke="#15569a" stroke-width="2.3" fill="none"/>
+<rect x="549" y="420" width="463" height="105" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-20" x="562" y="445" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#167968" font-weight="700" text-anchor="start">B 等接收完成和显存可见性</text>
+<text id="label-21" x="562" y="469" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">test 完成推进 received，按需执行 flush。</text>
+<text id="label-22" x="562" y="490" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">完成后发布本端 tail，B 的 GPU 才读槽。</text>
+<path d="M779 526 L779 542" stroke="#167968" stroke-width="2.3" fill="none"/>
+<path d="M775 535 L779 542 L783 535" stroke="#167968" stroke-width="2.3" fill="none"/>
+<rect x="28" y="546" width="463" height="105" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-23" x="41" y="571" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#15569a" font-weight="700" text-anchor="start">A 按独占或共享方式归还额度</text>
+<text id="label-24" x="41" y="595" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">独占在发送完成时更新 head。</text>
+<text id="label-25" x="41" y="616" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">共享等下次发布新偏移时再给额度。</text>
+<rect x="549" y="546" width="463" height="105" rx="9" fill="#ffffff" stroke="#d5e0ec"/>
+<text id="label-26" x="562" y="571" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#167968" font-weight="700" text-anchor="start">B 的 GPU 读完才能复用接收槽</text>
+<text id="label-27" x="562" y="595" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">GPU 写用户输出后，用 postPeer 更新 head。</text>
+<text id="label-28" x="562" y="616" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">接收代理看到 head 才推进 done。</text>
+<rect x="312" y="370" width="418" height="36" rx="9" fill="#e1f3ec" stroke="#e1f3ec"/>
+<text id="label-29" x="521" y="394" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#167968" font-weight="700" text-anchor="middle">A 的网卡读 A 槽，跨机写到 B 的槽</text>
+<path d="M299 387 L309 387" stroke="#167968" stroke-width="2.3" fill="none"/>
+<path d="M302 383 L309 387 L302 391" stroke="#167968" stroke-width="2.3" fill="none"/>
+<path d="M731 387 L742 387" stroke="#167968" stroke-width="2.3" fill="none"/>
+<path d="M735 383 L742 387 L735 391" stroke="#167968" stroke-width="2.3" fill="none"/>
+<rect x="28" y="675" width="984" height="83" rx="9" fill="#f9ecd9" stroke="#d5e0ec"/>
+<text id="label-30" x="41" y="700" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#975414" font-weight="700" text-anchor="start">A 的 tail 与 B 的 tail 各属于本机连接</text>
+<text id="label-31" x="41" y="724" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405979" font-weight="400" text-anchor="start">A 的 tail 来自发送 GPU，表示输入已写好。B 的 tail 来自接收代理，表示结果可供本地 GPU 读取。</text>
+</svg>
