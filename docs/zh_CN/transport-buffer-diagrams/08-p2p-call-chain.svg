@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="879" viewBox="0 0 1040 879" role="img" aria-labelledby="title desc">
+<title id="title">P2P · 调用关系</title>
+<desc id="desc">示例 · GPU A → GPU B，Write 模式，Simple 协议。Read 模式变更 Simple 槽归属为 A。跨进程的两端凭句柄获得访问同一块显存的地址。</desc>
+<rect x="1" y="1" width="1038" height="877" rx="19" fill="#f4f7fb" stroke="#d5dfea"/>
+<text x="32" y="44" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="30" fill="#18304b" font-weight="700" text-anchor="start">P2P · 调用关系</text>
+<text x="34" y="76" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#3f5875" font-weight="400" text-anchor="start">示例 · GPU A → GPU B，Write 模式，Simple 协议</text>
+<path d="M 34 117 H 88" fill="none" stroke="#1556a1" stroke-width="2.5"/>
+<path d="M 87 112 L 95 117 L 87 122 Z" fill="#1556a1"/>
+<text x="64" y="110" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#1556a1" font-weight="700" text-anchor="middle">调用</text>
+<text x="105" y="122" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#3f5875" font-weight="400" text-anchor="start">函数调用</text>
+<path d="M 282 117 H 336" fill="none" stroke="#1556a1" stroke-width="2.5"/>
+<path d="M 335 112 L 343 117 L 335 122 Z" fill="#1556a1"/>
+<text x="312" y="110" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#1556a1" font-weight="700" text-anchor="middle">回调</text>
+<text x="353" y="122" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#3f5875" font-weight="400" text-anchor="start">函数指针回调</text>
+<path d="M 530 117 H 584" fill="none" stroke="#a34d14" stroke-width="2.5" stroke-dasharray="6 4"/>
+<path d="M 583 112 L 591 117 L 583 122 Z" fill="#a34d14"/>
+<text x="560" y="110" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#a34d14" font-weight="700" text-anchor="middle">交接</text>
+<text x="601" y="122" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#3f5875" font-weight="400" text-anchor="start">地址或状态交接</text>
+<path d="M 778 117 H 832" fill="none" stroke="#167457" stroke-width="2.5"/>
+<path d="M 831 112 L 839 117 L 831 122 Z" fill="#167457"/>
+<text x="808" y="110" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#167457" font-weight="700" text-anchor="middle">数据</text>
+<text x="849" y="122" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#3f5875" font-weight="400" text-anchor="start">实际数据流</text>
+<rect x="24" y="150" width="992" height="38" rx="9" fill="#dfebf8" stroke="#d4e3f4"/>
+<text x="40" y="175" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="18" fill="#18304b" font-weight="700" text-anchor="start">建链 · 两端建立控制区与显存映射</text>
+<rect x="29" y="200" width="31" height="25" rx="8" fill="#e1ebf7" stroke="#e1ebf7"/>
+<text x="44" y="217" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#294e78" font-weight="700" text-anchor="middle">1</text>
+<rect x="70" y="196" width="405" height="58" rx="10" fill="#fff" stroke="#d7e1ec"/>
+<rect x="550" y="196" width="459" height="58" rx="10" fill="#fff" stroke="#d7e1ec"/>
+<text x="85" y="219" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#18304b" font-weight="700" text-anchor="start">Host · ncclTransportP2pSetup()</text>
+<text x="85" y="241" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405873" font-weight="400" text-anchor="start">selectTransport() 选中 P2P</text>
+<path d="M 482 229 H 536" fill="none" stroke="#1556a1" stroke-width="2.5"/>
+<path d="M 535 224 L 543 229 L 535 234 Z" fill="#1556a1"/>
+<text x="512" y="222" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#1556a1" font-weight="700" text-anchor="middle">回调</text>
+<text x="565" y="219" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#18304b" font-weight="700" text-anchor="start">p2pSendSetup() / p2pRecvSetup()</text>
+<text x="565" y="241" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405873" font-weight="400" text-anchor="start">A 算发送块 2 MiB，B 算接收块 10 MiB</text>
+<rect x="29" y="269" width="31" height="25" rx="8" fill="#e1ebf7" stroke="#e1ebf7"/>
+<text x="44" y="286" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#294e78" font-weight="700" text-anchor="middle">2</text>
+<rect x="70" y="265" width="405" height="58" rx="10" fill="#fff" stroke="#d7e1ec"/>
+<rect x="550" y="265" width="459" height="58" rx="10" fill="#fff" stroke="#d7e1ec"/>
+<text x="85" y="288" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#18304b" font-weight="700" text-anchor="start">Host · ncclProxyCall()</text>
+<text x="85" y="310" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405873" font-weight="400" text-anchor="start">ncclProxyMsgSetup 携带申请字节数</text>
+<path d="M 482 298 H 536" fill="none" stroke="#1556a1" stroke-width="2.5"/>
+<path d="M 535 293 L 543 298 L 535 303 Z" fill="#1556a1"/>
+<text x="512" y="291" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#1556a1" font-weight="700" text-anchor="middle">回调</text>
+<text x="565" y="288" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#18304b" font-weight="700" text-anchor="start">分配侧 · p2pProxySetup()</text>
+<text x="565" y="310" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405873" font-weight="400" text-anchor="start">ncclCudaCalloc()，再导出 CUDA IPC 句柄</text>
+<rect x="29" y="338" width="31" height="25" rx="8" fill="#e1ebf7" stroke="#e1ebf7"/>
+<text x="44" y="355" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#294e78" font-weight="700" text-anchor="middle">3</text>
+<rect x="70" y="334" width="405" height="58" rx="10" fill="#fff" stroke="#d7e1ec"/>
+<rect x="550" y="334" width="459" height="58" rx="10" fill="#fff" stroke="#d7e1ec"/>
+<text x="85" y="357" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#18304b" font-weight="700" text-anchor="start">分配侧 · ncclP2pBuff</text>
+<text x="85" y="379" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405873" font-weight="400" text-anchor="start">directPtr 与 devIpc 返回给请求侧</text>
+<path d="M 482 367 H 536" fill="none" stroke="#a34d14" stroke-width="2.5" stroke-dasharray="6 4"/>
+<path d="M 535 362 L 543 367 L 535 372 Z" fill="#a34d14"/>
+<text x="512" y="360" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#a34d14" font-weight="700" text-anchor="middle">交接</text>
+<text x="565" y="357" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#18304b" font-weight="700" text-anchor="start">两端 Setup · p2pMap()</text>
+<text x="565" y="379" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405873" font-weight="400" text-anchor="start">填本端资源的 devMem，再交换描述</text>
+<rect x="29" y="407" width="31" height="25" rx="8" fill="#e1ebf7" stroke="#e1ebf7"/>
+<text x="44" y="424" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#294e78" font-weight="700" text-anchor="middle">4</text>
+<rect x="70" y="403" width="405" height="58" rx="10" fill="#fff" stroke="#d7e1ec"/>
+<rect x="550" y="403" width="459" height="58" rx="10" fill="#fff" stroke="#d7e1ec"/>
+<text x="85" y="426" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#18304b" font-weight="700" text-anchor="start">Host · p2pSendConnect() / p2pRecvConnect()</text>
+<text x="85" y="448" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405873" font-weight="400" text-anchor="start">两端用各自收到的 ncclConnect</text>
+<path d="M 482 436 H 536" fill="none" stroke="#1556a1" stroke-width="2.5"/>
+<path d="M 535 431 L 543 436 L 535 441 Z" fill="#1556a1"/>
+<text x="512" y="429" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#1556a1" font-weight="700" text-anchor="middle">调用</text>
+<text x="565" y="426" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#18304b" font-weight="700" text-anchor="start">p2pMap()</text>
+<text x="565" y="448" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405873" font-weight="400" text-anchor="start">A 映射 B 接收块，B 映射 A 发送块</text>
+<rect x="29" y="476" width="31" height="25" rx="8" fill="#e1ebf7" stroke="#e1ebf7"/>
+<text x="44" y="493" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#294e78" font-weight="700" text-anchor="middle">5</text>
+<rect x="70" y="472" width="405" height="58" rx="10" fill="#fff" stroke="#d7e1ec"/>
+<rect x="550" y="472" width="459" height="58" rx="10" fill="#fff" stroke="#d7e1ec"/>
+<text x="85" y="495" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#18304b" font-weight="700" text-anchor="start">Host · A 与 B 的 ncclConnector</text>
+<text x="85" y="517" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405873" font-weight="400" text-anchor="start">填好 buffs[]、head、tail</text>
+<path d="M 482 505 H 536" fill="none" stroke="#a34d14" stroke-width="2.5" stroke-dasharray="6 4"/>
+<path d="M 535 500 L 543 505 L 535 510 Z" fill="#a34d14"/>
+<text x="512" y="498" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#a34d14" font-weight="700" text-anchor="middle">交接</text>
+<text x="565" y="495" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#18304b" font-weight="700" text-anchor="start">cudaMemcpyAsync() → devPeers</text>
+<text x="565" y="517" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405873" font-weight="400" text-anchor="start">A 的 send[0] 与 B 的 recv[0] 各有一条</text>
+<rect x="24" y="557" width="992" height="38" rx="9" fill="#dfebf8" stroke="#d4e3f4"/>
+<text x="40" y="582" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="18" fill="#18304b" font-weight="700" text-anchor="start">运行 · 两个 GPU 原语接力搬运</text>
+<rect x="29" y="607" width="31" height="25" rx="8" fill="#e1ebf7" stroke="#e1ebf7"/>
+<text x="44" y="624" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#294e78" font-weight="700" text-anchor="middle">6</text>
+<rect x="70" y="603" width="405" height="58" rx="10" fill="#fff" stroke="#d7e1ec"/>
+<rect x="550" y="603" width="459" height="58" rx="10" fill="#fff" stroke="#d7e1ec"/>
+<text x="85" y="626" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#18304b" font-weight="700" text-anchor="start">GPU A · Broadcast 的 runRing()</text>
+<text x="85" y="648" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405873" font-weight="400" text-anchor="start">入口 prims.send()，用户输入是源</text>
+<path d="M 482 636 H 536" fill="none" stroke="#1556a1" stroke-width="2.5"/>
+<path d="M 535 631 L 543 636 L 535 641 Z" fill="#1556a1"/>
+<text x="512" y="629" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#1556a1" font-weight="700" text-anchor="middle">调用</text>
+<text x="565" y="626" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#18304b" font-weight="700" text-anchor="start">genericOp() → waitPeer()</text>
+<text x="565" y="648" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405873" font-weight="400" text-anchor="start">检查 head，可写时选 B 显存的槽 2</text>
+<rect x="29" y="676" width="31" height="25" rx="8" fill="#e1ebf7" stroke="#e1ebf7"/>
+<text x="44" y="693" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#294e78" font-weight="700" text-anchor="middle">7</text>
+<rect x="70" y="672" width="405" height="58" rx="10" fill="#f2faf6" stroke="#d7e1ec"/>
+<rect x="550" y="672" width="459" height="58" rx="10" fill="#f2faf6" stroke="#d7e1ec"/>
+<text x="85" y="695" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#18304b" font-weight="700" text-anchor="start">GPU A · ReduceOrCopyMulti()</text>
+<text x="85" y="717" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405873" font-weight="400" text-anchor="start">写完后 postPeer() 推进 B 的 tail</text>
+<path d="M 482 705 H 536" fill="none" stroke="#167457" stroke-width="2.5"/>
+<path d="M 535 700 L 543 705 L 535 710 Z" fill="#167457"/>
+<text x="512" y="698" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#167457" font-weight="700" text-anchor="middle">数据</text>
+<text x="565" y="695" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#18304b" font-weight="700" text-anchor="start">B 接收显存 · Simple 槽 2</text>
+<text x="565" y="717" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405873" font-weight="400" text-anchor="start">本次写入有效数据 1,024 B</text>
+<rect x="29" y="745" width="31" height="25" rx="8" fill="#e1ebf7" stroke="#e1ebf7"/>
+<text x="44" y="762" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#294e78" font-weight="700" text-anchor="middle">8</text>
+<rect x="70" y="741" width="405" height="58" rx="10" fill="#fff" stroke="#d7e1ec"/>
+<rect x="550" y="741" width="459" height="58" rx="10" fill="#fff" stroke="#d7e1ec"/>
+<text x="85" y="764" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#18304b" font-weight="700" text-anchor="start">GPU B · runRing() → prims.recv()</text>
+<text x="85" y="786" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405873" font-weight="400" text-anchor="start">genericOp() 等到 tail 达标</text>
+<path d="M 482 774 H 536" fill="none" stroke="#1556a1" stroke-width="2.5"/>
+<path d="M 535 769 L 543 774 L 535 779 Z" fill="#1556a1"/>
+<text x="512" y="767" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#1556a1" font-weight="700" text-anchor="middle">调用</text>
+<text x="565" y="764" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#18304b" font-weight="700" text-anchor="start">ReduceOrCopyMulti() → postPeer()</text>
+<text x="565" y="786" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405873" font-weight="400" text-anchor="start">从槽 2 写入用户输出，再更新 A 的 head</text>
+<text x="34" y="848" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405873" font-weight="400" text-anchor="start">Read 模式变更 Simple 槽归属为 A。跨进程的两端凭句柄获得访问同一块显存的地址。</text>
+</svg>

@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="1017" viewBox="0 0 1040 1017" role="img" aria-labelledby="title desc">
+<title id="title">NET · 调用关系</title>
+<desc id="desc">示例 · 两台机器，独占 Simple 槽，代理使用所选网络后端。A 端发送 Proxy 也通过 ncclNetTest() 追踪本端请求完成和发送槽复用。</desc>
+<rect x="1" y="1" width="1038" height="1015" rx="19" fill="#f4f7fb" stroke="#d5dfea"/>
+<text x="32" y="44" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="30" fill="#18304b" font-weight="700" text-anchor="start">NET · 调用关系</text>
+<text x="34" y="76" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="17" fill="#3f5875" font-weight="400" text-anchor="start">示例 · 两台机器，独占 Simple 槽，代理使用所选网络后端</text>
+<path d="M 34 117 H 88" fill="none" stroke="#1556a1" stroke-width="2.5"/>
+<path d="M 87 112 L 95 117 L 87 122 Z" fill="#1556a1"/>
+<text x="64" y="110" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#1556a1" font-weight="700" text-anchor="middle">调用</text>
+<text x="105" y="122" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#3f5875" font-weight="400" text-anchor="start">函数调用</text>
+<path d="M 282 117 H 336" fill="none" stroke="#1556a1" stroke-width="2.5"/>
+<path d="M 335 112 L 343 117 L 335 122 Z" fill="#1556a1"/>
+<text x="312" y="110" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#1556a1" font-weight="700" text-anchor="middle">回调</text>
+<text x="353" y="122" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#3f5875" font-weight="400" text-anchor="start">函数指针回调</text>
+<path d="M 530 117 H 584" fill="none" stroke="#a34d14" stroke-width="2.5" stroke-dasharray="6 4"/>
+<path d="M 583 112 L 591 117 L 583 122 Z" fill="#a34d14"/>
+<text x="560" y="110" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#a34d14" font-weight="700" text-anchor="middle">交接</text>
+<text x="601" y="122" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#3f5875" font-weight="400" text-anchor="start">地址或状态交接</text>
+<path d="M 778 117 H 832" fill="none" stroke="#167457" stroke-width="2.5"/>
+<path d="M 831 112 L 839 117 L 831 122 Z" fill="#167457"/>
+<text x="808" y="110" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#167457" font-weight="700" text-anchor="middle">数据</text>
+<text x="849" y="122" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#3f5875" font-weight="400" text-anchor="start">实际数据流</text>
+<rect x="24" y="150" width="992" height="38" rx="9" fill="#dfebf8" stroke="#d4e3f4"/>
+<text x="40" y="175" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="18" fill="#18304b" font-weight="700" text-anchor="start">建链 · 先交换后端句柄，再登记协议区</text>
+<rect x="29" y="200" width="31" height="25" rx="8" fill="#e1ebf7" stroke="#e1ebf7"/>
+<text x="44" y="217" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#294e78" font-weight="700" text-anchor="middle">1</text>
+<rect x="70" y="196" width="405" height="58" rx="10" fill="#fff" stroke="#d7e1ec"/>
+<rect x="550" y="196" width="459" height="58" rx="10" fill="#fff" stroke="#d7e1ec"/>
+<text x="85" y="219" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#18304b" font-weight="700" text-anchor="start">Host · selectTransport() 的 NET 回调</text>
+<text x="85" y="241" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405873" font-weight="400" text-anchor="start">sendSetup() 与 recvSetup() 传 setupReq</text>
+<path d="M 482 229 H 536" fill="none" stroke="#1556a1" stroke-width="2.5"/>
+<path d="M 535 224 L 543 229 L 535 234 Z" fill="#1556a1"/>
+<text x="512" y="222" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#1556a1" font-weight="700" text-anchor="middle">回调</text>
+<text x="565" y="219" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#18304b" font-weight="700" text-anchor="start">sendProxySetup() / recvProxySetup()</text>
+<text x="565" y="241" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405873" font-weight="400" text-anchor="start">接收侧调用 ncclNetListen() 得到句柄</text>
+<rect x="29" y="269" width="31" height="25" rx="8" fill="#e1ebf7" stroke="#e1ebf7"/>
+<text x="44" y="286" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#294e78" font-weight="700" text-anchor="middle">2</text>
+<rect x="70" y="265" width="405" height="58" rx="10" fill="#fff" stroke="#d7e1ec"/>
+<rect x="550" y="265" width="459" height="58" rx="10" fill="#fff" stroke="#d7e1ec"/>
+<text x="85" y="288" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#18304b" font-weight="700" text-anchor="start">Bootstrap · 交换监听句柄</text>
+<text x="85" y="310" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405873" font-weight="400" text-anchor="start">发送侧拿到接收侧的 ncclNetHandle_t</text>
+<path d="M 482 298 H 536" fill="none" stroke="#a34d14" stroke-width="2.5" stroke-dasharray="6 4"/>
+<path d="M 535 293 L 543 298 L 535 303 Z" fill="#a34d14"/>
+<text x="512" y="291" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#a34d14" font-weight="700" text-anchor="middle">交接</text>
+<text x="565" y="288" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#18304b" font-weight="700" text-anchor="start">Host · sendConnect() / recvConnect()</text>
+<text x="565" y="310" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405873" font-weight="400" text-anchor="start">ncclProxyMsgConnect 唤起方向回调</text>
+<rect x="29" y="338" width="31" height="25" rx="8" fill="#e1ebf7" stroke="#e1ebf7"/>
+<text x="44" y="355" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#294e78" font-weight="700" text-anchor="middle">3</text>
+<rect x="70" y="334" width="405" height="58" rx="10" fill="#fff" stroke="#d7e1ec"/>
+<rect x="550" y="334" width="459" height="58" rx="10" fill="#fff" stroke="#d7e1ec"/>
+<text x="85" y="357" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#18304b" font-weight="700" text-anchor="start">代理 · sendProxyConnect()</text>
+<text x="85" y="379" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405873" font-weight="400" text-anchor="start">recvProxyConnect() 在接收侧执行</text>
+<path d="M 482 367 H 536" fill="none" stroke="#1556a1" stroke-width="2.5"/>
+<path d="M 535 362 L 543 367 L 535 372 Z" fill="#1556a1"/>
+<text x="512" y="360" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#1556a1" font-weight="700" text-anchor="middle">调用</text>
+<text x="565" y="357" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#18304b" font-weight="700" text-anchor="start">ncclNetConnect() / ncclNetAccept()</text>
+<text x="565" y="379" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405873" font-weight="400" text-anchor="start">建立发送或接收后端对象，可按条件复用</text>
+<rect x="29" y="407" width="31" height="25" rx="8" fill="#e1ebf7" stroke="#e1ebf7"/>
+<text x="44" y="424" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#294e78" font-weight="700" text-anchor="middle">4</text>
+<rect x="70" y="403" width="405" height="58" rx="10" fill="#fff" stroke="#d7e1ec"/>
+<rect x="550" y="403" width="459" height="58" rx="10" fill="#fff" stroke="#d7e1ec"/>
+<text x="85" y="426" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#18304b" font-weight="700" text-anchor="start">两端代理 · 按 connectMap 分配或取池</text>
+<text x="85" y="448" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405873" font-weight="400" text-anchor="start">保存地址与区域长度</text>
+<path d="M 482 436 H 536" fill="none" stroke="#1556a1" stroke-width="2.5"/>
+<path d="M 535 431 L 543 436 L 535 441 Z" fill="#1556a1"/>
+<text x="512" y="429" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#1556a1" font-weight="700" text-anchor="middle">调用</text>
+<text x="565" y="426" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#18304b" font-weight="700" text-anchor="start">ncclNetRegMr()</text>
+<text x="565" y="448" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405873" font-weight="400" text-anchor="start">输出本端协议区的 mhandles[]</text>
+<rect x="29" y="476" width="31" height="25" rx="8" fill="#e1ebf7" stroke="#e1ebf7"/>
+<text x="44" y="493" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#294e78" font-weight="700" text-anchor="middle">5</text>
+<rect x="70" y="472" width="405" height="58" rx="10" fill="#fff" stroke="#d7e1ec"/>
+<rect x="550" y="472" width="459" height="58" rx="10" fill="#fff" stroke="#d7e1ec"/>
+<text x="85" y="495" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#18304b" font-weight="700" text-anchor="start">Host · 从 connectMap 取 GPU 地址</text>
+<text x="85" y="517" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405873" font-weight="400" text-anchor="start">填 buffs[]、head、tail 等连接成员</text>
+<path d="M 482 505 H 536" fill="none" stroke="#a34d14" stroke-width="2.5" stroke-dasharray="6 4"/>
+<path d="M 535 500 L 543 505 L 535 510 Z" fill="#a34d14"/>
+<text x="512" y="498" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#a34d14" font-weight="700" text-anchor="middle">交接</text>
+<text x="565" y="495" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#18304b" font-weight="700" text-anchor="start">cudaMemcpyAsync() → devPeers</text>
+<text x="565" y="517" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405873" font-weight="400" text-anchor="start">A、B 各自发布本端槽和进度地址</text>
+<rect x="24" y="557" width="992" height="38" rx="9" fill="#dfebf8" stroke="#d4e3f4"/>
+<text x="40" y="582" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="18" fill="#18304b" font-weight="700" text-anchor="start">运行 · 代理线程调用方向 Progress，GPU 在本端等进度</text>
+<rect x="29" y="607" width="31" height="25" rx="8" fill="#e1ebf7" stroke="#e1ebf7"/>
+<text x="44" y="624" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#294e78" font-weight="700" text-anchor="middle">6</text>
+<rect x="70" y="603" width="405" height="58" rx="10" fill="#fff" stroke="#d7e1ec"/>
+<rect x="550" y="603" width="459" height="58" rx="10" fill="#fff" stroke="#d7e1ec"/>
+<text x="85" y="626" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#18304b" font-weight="700" text-anchor="start">B 代理 · recvProxyProgress()</text>
+<text x="85" y="648" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405873" font-weight="400" text-anchor="start">选 B 槽地址、最大长度和本端句柄</text>
+<path d="M 482 636 H 536" fill="none" stroke="#1556a1" stroke-width="2.5"/>
+<path d="M 535 631 L 543 636 L 535 641 Z" fill="#1556a1"/>
+<text x="512" y="629" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#1556a1" font-weight="700" text-anchor="middle">调用</text>
+<text x="565" y="626" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#18304b" font-weight="700" text-anchor="start">ncclNetIrecv()</text>
+<text x="565" y="648" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405873" font-weight="400" text-anchor="start">给后端指定接收位置</text>
+<rect x="29" y="676" width="31" height="25" rx="8" fill="#e1ebf7" stroke="#e1ebf7"/>
+<text x="44" y="693" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#294e78" font-weight="700" text-anchor="middle">7</text>
+<rect x="70" y="672" width="405" height="58" rx="10" fill="#fff" stroke="#d7e1ec"/>
+<rect x="550" y="672" width="459" height="58" rx="10" fill="#fff" stroke="#d7e1ec"/>
+<text x="85" y="695" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#18304b" font-weight="700" text-anchor="start">GPU A · prims.send() → genericOp()</text>
+<text x="85" y="717" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405873" font-weight="400" text-anchor="start">写入 A 的本地槽，随后发布进度</text>
+<path d="M 482 705 H 536" fill="none" stroke="#a34d14" stroke-width="2.5" stroke-dasharray="6 4"/>
+<path d="M 535 700 L 543 705 L 535 710 Z" fill="#a34d14"/>
+<text x="512" y="698" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#a34d14" font-weight="700" text-anchor="middle">交接</text>
+<text x="565" y="695" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#18304b" font-weight="700" text-anchor="start">A 代理 · sendProxyProgress()</text>
+<text x="565" y="717" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405873" font-weight="400" text-anchor="start">用 sizesFifo 和 A 的 tail 判断就绪</text>
+<rect x="29" y="745" width="31" height="25" rx="8" fill="#e1ebf7" stroke="#e1ebf7"/>
+<text x="44" y="762" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#294e78" font-weight="700" text-anchor="middle">8</text>
+<rect x="70" y="741" width="405" height="58" rx="10" fill="#fff" stroke="#d7e1ec"/>
+<rect x="550" y="741" width="459" height="58" rx="10" fill="#fff" stroke="#d7e1ec"/>
+<text x="85" y="764" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#18304b" font-weight="700" text-anchor="start">A 代理 · sendProxyProgress()</text>
+<text x="85" y="786" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405873" font-weight="400" text-anchor="start">取 A 槽地址、实际字节数和本端句柄</text>
+<path d="M 482 774 H 536" fill="none" stroke="#1556a1" stroke-width="2.5"/>
+<path d="M 535 769 L 543 774 L 535 779 Z" fill="#1556a1"/>
+<text x="512" y="767" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#1556a1" font-weight="700" text-anchor="middle">调用</text>
+<text x="565" y="764" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#18304b" font-weight="700" text-anchor="start">ncclNetIsend()</text>
+<text x="565" y="786" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405873" font-weight="400" text-anchor="start">提交已就绪的发送片</text>
+<rect x="29" y="814" width="31" height="25" rx="8" fill="#e1ebf7" stroke="#e1ebf7"/>
+<text x="44" y="831" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#294e78" font-weight="700" text-anchor="middle">9</text>
+<rect x="70" y="810" width="405" height="58" rx="10" fill="#f2faf6" stroke="#d7e1ec"/>
+<rect x="550" y="810" width="459" height="58" rx="10" fill="#f2faf6" stroke="#d7e1ec"/>
+<text x="85" y="833" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#18304b" font-weight="700" text-anchor="start">网络后端 · A 的本地槽</text>
+<text x="85" y="855" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405873" font-weight="400" text-anchor="start">发送请求和接收请求分别指定地址</text>
+<path d="M 482 843 H 536" fill="none" stroke="#167457" stroke-width="2.5"/>
+<path d="M 535 838 L 543 843 L 535 848 Z" fill="#167457"/>
+<text x="512" y="836" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#167457" font-weight="700" text-anchor="middle">数据</text>
+<text x="565" y="833" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#18304b" font-weight="700" text-anchor="start">网络后端 · B 的本地槽</text>
+<text x="565" y="855" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405873" font-weight="400" text-anchor="start">数据到达 B 端请求给出的地址</text>
+<rect x="29" y="883" width="31" height="25" rx="8" fill="#e1ebf7" stroke="#e1ebf7"/>
+<text x="44" y="900" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#294e78" font-weight="700" text-anchor="middle">10</text>
+<rect x="70" y="879" width="405" height="58" rx="10" fill="#fff" stroke="#d7e1ec"/>
+<rect x="550" y="879" width="459" height="58" rx="10" fill="#fff" stroke="#d7e1ec"/>
+<text x="85" y="902" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#18304b" font-weight="700" text-anchor="start">B 代理 · recvProxyProgress()</text>
+<text x="85" y="924" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405873" font-weight="400" text-anchor="start">ncclNetTest()；显存接收时按需 flush</text>
+<path d="M 482 912 H 536" fill="none" stroke="#a34d14" stroke-width="2.5" stroke-dasharray="6 4"/>
+<path d="M 535 907 L 543 912 L 535 917 Z" fill="#a34d14"/>
+<text x="512" y="905" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="13" fill="#a34d14" font-weight="700" text-anchor="middle">交接</text>
+<text x="565" y="902" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#18304b" font-weight="700" text-anchor="start">GPU B · prims.recv() → genericOp()</text>
+<text x="565" y="924" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="14" fill="#405873" font-weight="400" text-anchor="start">见 tail 后读 B 槽，写输出并归还 head</text>
+<text x="34" y="986" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-size="15" fill="#405873" font-weight="400" text-anchor="start">A 端发送 Proxy 也通过 ncclNetTest() 追踪本端请求完成和发送槽复用。</text>
+</svg>
