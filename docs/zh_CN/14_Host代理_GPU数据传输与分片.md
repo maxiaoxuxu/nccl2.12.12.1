@@ -153,6 +153,9 @@ flowchart TD
 
 #### 1.2.1 切分计算所需的宏与单位
 
+![ 宏定义到容量、步宽、工作项和计划池的依赖图](proxy-data-diagrams/chapter14-macro-dependencies.svg)
+
+
 | 文件与宏定义（源码表达式） | 用途 |
 | --- | --- |
 | `src/include/devcomm.h`: `#define NCCL_STEPS 8` | 每条连接的协议控制槽数量；绝对连接步取模才能得到槽编号 |
@@ -189,6 +192,9 @@ flowchart TD
 源码：[collectives.h](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/collectives.h) · [devcomm.h](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/devcomm.h) · [init.cc](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/init.cc) · [proxy.h](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/proxy.h)。
 
 #### 1.2.2 集合通信与逐点通信：完整主干调用图
+
+![ 从集合或逐点 API 到 Host 工作项、GPU 执行和 Proxy 运行时的主干调用图](proxy-data-diagrams/chapter14-call-chain.svg)
+
 
 以下是正常非 CUDA Graph 路径；箭头表示直接调用或明确标注的函数表分发，两个运行线程之间用发布/读取表示，不画成互相调用。
 
@@ -326,7 +332,7 @@ buffSizes[protocol] ─→ stepSize（B）× chunkSteps → chunkSize（B）
 | [5.2 连接怎么推进](#diagram-connection-step-zoom) · 图 4–5 | 固定一条发送边，数每轮发送多少个块，再算每块和整次操作的步数 | `nstepsPerLoop/chunkSteps/nsteps` 与片首逻辑步 |
 | [5.3 GPU 和 Proxy 怎样在槽上交接](#diagram-simple-device-slices) · 图 6 | 用 `step` 取模选物理槽，把片长交给 Proxy | `buffSlot/sizesFifo/head/tail` 与实际网络请求 |
 
-完整的原 SVG 放大图移至第 5.3 节计算结束处，请先按 5.1–5.3 的顺序得到所有数值，再看图核对。
+重新绘制的完整 SVG 放大图移至第 5.3 节计算结束处，请先按 5.1–5.3 的顺序得到所有数值，再看图核对。
 
 <a name="51-先从物理缓冲换算到用户数组"></a>
 
@@ -494,7 +500,7 @@ Host 按 `AllReduce + Ring` 写入 `info->pattern=ncclPatternRingTwice`。`getLo
 
 ![Ring Simple 数据切分图，在每个算式旁标明参数和单位，沿虚线放大整轮、首尾块、片、协议槽和槽内元素](proxy-data-diagrams/data-slicing-hierarchy.svg)
 
-**虚线标的是被放大的同一段数据。** 在图 1–3，从用户数组框出一轮，在八格里选中 `bid=1, chunk=2`，分别看到首轮和尾轮的两片。图 4–5 给这两片所在的发送连接定步号。图 6 再沿虚线放大尾轮的槽 0，看到整槽开头实际写入的 428 个 `float`。尾轮在总数组里的宽度和槽首有效区的宽度作示意。“片等宽”表示连接步数相同。
+**新版图按函数和结构体逐层连接。** 从 API 和宏推导容量、步宽、轮数，再通过 ncclWorkElem 与 ncclProxyOp 分成两条路径。用户块、原语片、连接逻辑步和物理槽都有独立的可视化条带，最终汇合到同一片的 sizesFifo、tail 和网络请求。
 
 ## 6. 沿函数追 Host 提交、GPU 切分和网络传输
 
@@ -510,6 +516,9 @@ Host 按 `AllReduce + Ring` 写入 `info->pattern=ncclPatternRingTwice`。`getLo
 ### 6.0 将切分计划交给代理：从实际连接选择到 GPU/Proxy 并行执行
 
 #### 6.0.1 不是“集合走 NET、逐点走 P2P”：按方向连接的回调分发
+
+![ 连接回调筛选、共享计划池、本地运行组和运行态进度图](proxy-data-diagrams/chapter14-proxy-dispatch.svg)
+
 
 ```text
 ncclProxySaveColl(comm, op, nranks)          ncclProxySaveP2p(comm, op)
@@ -1816,7 +1825,7 @@ GPU 在协议槽内如何装填，统一放在 [第 7.1.2 节 Simple、LL、LL12
 
 ### 10.6 本次静态核对结果与适用边界
 
-对照现有核心 SVG（Ring Simple 逐层图、三协议同轴图、逐点通道段图、集合模式、AllReduce 块布局、Tree 三协议、CollNet Simple 和 CPU/GPU 切分总图）的文本标注与函数体复算，原算例的主要数值成立。此次主要修订是把宏定义、调用主干、两张任务单字段血缘、原语的运行时长度登记、代理连接筛选与进度状态显式连接，并将 Ring 总放大图移到计算之后。不是为了改数值而改数值。
+对照现有核心 SVG（Ring Simple 逐层图、三协议同轴图、逐点通道段图、集合模式、AllReduce 块布局、Tree 三协议、CollNet Simple 和 CPU/GPU 切分总图）的文本标注与函数体复算，原算例的主要数值成立。此次进一步直接重绘核心 SVG；每层标注源码函数、输入结构体字段、计算公式、下一层接收者及必要的数据块条带。主要修订是把宏定义、调用主干、两张任务单字段血缘、原语的运行时长度登记、代理连接筛选与进度状态显式连接，并将 Ring 总放大图移到计算之后。不是为了改数值而改数值。
 
 | 核对项 | 结论与边界 |
 | --- | --- |
@@ -1826,7 +1835,7 @@ GPU 在协议槽内如何装填，统一放在 [第 7.1.2 节 Simple、LL、LL12
 | Tree 三协议 / CollNet | 在明确的 tree.depth / collTree.depth / nNodes / nHeads 假设下，17 / 257 / 117 / 33 步成立；Tree LL128 的候选块缩小不会改变物理槽容量 |
 | 其他 Ring 集合 | 参数检查将 AllGather / Broadcast 归一化为 ncclInt8；AllGather / ReduceScatter 的 Host nBytes 再乘 rank 数，分母也含 nchunksPerLoop=nRanks；Simple 主例 24 / 17 步 |
 | 槽就绪 | sizesFifo 是长度登记，不是数据完成事件；Simple 还要检查 tail，LL/LL128 依各自标记条件 |
-| 适用边界 | 本章为源码静态分析与算术复算；没有在实际 GPU 上采集调优或网络运行 trace。图中选择的算法、协议、通道数、线程数和 base 是明示的算例条件，而不是声称某个硬件必然选中这些值。其余旧图仍是相关章节的辅助图；核对了上述核心图的标注和计算，不表示所有图片已逐像素、完整覆盖所有分支或运行时验证。 |
+| 适用边界 | 本章为源码静态分析与算术复算；没有在实际 GPU 上采集调优或网络运行 trace。图中选择的算法、协议、通道数、线程数和 base 是明示的算例条件，而不是声称某个硬件必然选中这些值。其余旧图仍是相关章节的辅助图；核心 SVG 已按上述字段重绘；核对了上述核心图的标注和计算，不表示所有图片已逐像素、完整覆盖所有分支或运行时验证。 |
 
 
 ## 字段与源码查阅区
