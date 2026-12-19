@@ -18,6 +18,7 @@
 - [第 1.2 节 · 宏定义、完整调用关系和字段血缘图](#chapter14-source-call-and-macro-map)
 - [第 5 节 · 固定 Ring + Simple，手算一条连接从用户数组到协议槽](#5-手算一遍-ring-allreduce-和-simple-协议)
 - [第 6 节 · 跟踪同一片数据在 Host、GPU 和 Proxy 之间交接](#6-沿函数追-host-提交gpu-切分和网络传输)
+- [第 6.0 节 · 传输筛选、计划池提交和运行时进度](#chapter14-runtime-dispatch)
 - [第 6.1.1 节 · 先认 Proxy 的池，再看编号、子任务和数据坐标](#proxy-operation-hierarchy)
 - [第 7 节 · 固定输入换协议或算法，对照切分、装填和实际发送长度](#7-切换算法或协议后如何计算)
 - [第 8 节 · 看其他集合操作和逐点 Send/Recv](#8-其他集合通信与逐点发送接收)
@@ -170,10 +171,20 @@ flowchart TD
 | `#define DEFAULT_LL128_BUFFSIZE (NCCL_LL128_ELEMS_PER_THREAD*NCCL_LL128_MAX_NTHREADS*NCCL_STEPS*sizeof(uint64_t))` | LL128：120 × 640 × 8 × 8 B = 4,915,200 B |
 | `src/transport/net.cc`: `#define NCCL_SHARED_STEPS 16` | NET 共享数据区每通道的分配位置数，不是 GPU 的 8 个协议控制槽 |
 | `src/include/devcomm.h`: `#define MAXCHANNELS 32`；`#define NCCL_MAX_OPS 2048`；`#define NCCL_MAX_TREE_ARITY 3` | 通道上限、每通道工作记录队列容量、树的子节点数组长度 |
-| `#define NCCL_MAX_WORK_ELEMENTS_P2P (NCCL_WORK_SIZE/sizeof(struct ncclWorkElemP2p))` | 每条逐点工作记录最多可放的工作项数，收偶发奇 |
+| `#define NCCL_WORK_SIZE 512`；`#define NCCL_MAX_WORK_ELEMENTS_P2P (NCCL_WORK_SIZE/sizeof(struct ncclWorkElemP2p))` | 每条逐点工作记录最多可放的工作项数，收偶发奇 |
+| `src/transport/coll_net.cc`: `#define COLLNET_GROUP_NSUBS 8`；`#define COLLNET_MAX_GROUPS (NCCL_PROXY_MAX_SUBS/COLLNET_GROUP_NSUBS)` | CollNet 插件组批的子项上限与组数，不是 Ring 的算法块数 |
 | `src/include/proxy.h`: `#define NCCL_PROXY_MAX_SUBS MAXCHANNELS`；`#define MAX_OPS_PER_PEER (2*MAXCHANNELS*NCCL_MAX_WORK_ELEMENTS_P2P)` | 本地运行组子项上限、每提交者的共享计划池分区长度；都不是数据字节数 |
 
-`DIVUP(a,b)` / 设备 `divUp(a,b)` 在本章正数尺寸中表示向上整除；`ALIGN_SIZE` / `roundUp` 表示向上对齐。注意：Host 的 `stepSize` 通常是字节，Simple GPU 原语中的同名量是元素；LL 的 `stepLines` 是 16 B 行数，LL128 原语的 `stepSize` 是 8 B 字数。不能只按变量名互相替换。
+`src/include/align.h` 的源码宏如下（不是另外假设的计算规则）：
+
+```c
+#define DIVUP(x, y) (((x)+(y)-1)/(y))
+#define ROUNDUP(x, y) (DIVUP((x), (y))*(y))
+#define ALIGN_SIZE(size, align) \
+  size = ((size + (align) - 1) / (align)) * (align);
+```
+
+设备端 `divUp(x,y)` 返回 `(x+y-1)/y`，`roundUp(x,y)` 返回 `(x+y-1)-(x+y-1)%y`。注意：Host 的 `stepSize` 通常是字节，Simple GPU 原语中的同名量是元素；LL 的 `stepLines` 是 16 B 行数，LL128 原语的 `stepSize` 是 8 B 字数。不能只按变量名互相替换。
 
 源码：[collectives.h](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/collectives.h) · [devcomm.h](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/devcomm.h) · [init.cc](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/init.cc) · [proxy.h](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/include/proxy.h)。
 
@@ -311,9 +322,9 @@ buffSizes[protocol] ─→ stepSize（B）× chunkSteps → chunkSize（B）
 
 | 读图顺序 | 跟踪什么 | 这一段交给下一段 |
 | --- | --- | --- |
-| [5.1 用户数组怎么切](#51-先从物理缓冲换算到用户数组) · 图 1–3 | 从输入算每轮跨度，定位满块和尾块，再按有效元素切片 | 例如尾轮第 0 片读用户元素 `[4197376,4197804)`，共有 428 个 `float` |
-| [5.2 连接怎么推进](#diagram-connection-step-zoom) · 图 4–5 | 固定一条发送边，数每轮发送多少个块，再算每块和整次操作的步数 | 同一尾轮第 0 片从绝对 `step=24` 开始，发端总预算为 48 步 |
-| [5.3 GPU 和 Proxy 怎样在槽上交接](#diagram-simple-device-slices) · 图 6 | 用 `step` 取模选物理槽，把片长交给 Proxy | `24%8=0`，所以用槽 0，GPU 登记 `428*4=1712 B`，Proxy 读取这一长度 |
+| [5.1 用户数组怎么切](#51-先从物理缓冲换算到用户数组) · 图 1–3 | 从输入算每轮跨度，定位满块和尾块，再按有效元素切片 | `gridOffset/realChunkSize/offset/nelem` 与片内长度 |
+| [5.2 连接怎么推进](#diagram-connection-step-zoom) · 图 4–5 | 固定一条发送边，数每轮发送多少个块，再算每块和整次操作的步数 | `nstepsPerLoop/chunkSteps/nsteps` 与片首逻辑步 |
+| [5.3 GPU 和 Proxy 怎样在槽上交接](#diagram-simple-device-slices) · 图 6 | 用 `step` 取模选物理槽，把片长交给 Proxy | `buffSlot/sizesFifo/head/tail` 与实际网络请求 |
 
 完整的原 SVG 放大图移至第 5.3 节计算结束处，请先按 5.1–5.3 的顺序得到所有数值，再看图核对。
 
@@ -1202,6 +1213,73 @@ LL 的 `work.lastChunkSize` 由 Host 计算，但不能把它直接套到所有 
 
 沿用 4,197,804 个 `float`、四个 rank 和两个通道。Ring LL 取 512 个线程，Ring LL128 取 640 个线程。Tree 深度取 2，节点数为 2、每节点两个 rank。CollNet 每节点有两个 head。表格给出这组示例假设下由源码推导的值。普通网络的步数列按一条实际有代理的连接方向计算，CollNet 按 head 的虚拟网络边计算。
 
+
+**先计算 Tree 与 CollNet 候选块的调整过程，再看下方结果表和旧 SVG。** 取 `nBytes=16,791,216 B`，`nChannels=2`，`tree.depth=2`，`nNodes=2`，`nRanks=4`。CollNet 的示例另取 `collTree.depth=2` 和 `nHeads=2`；树深度和 head 数是拓扑搜索/连接结果的示例输入，而不是从 rank 数直接推导出的固定值。
+
+```text
+getLoopInfo:
+  TreeUpDown      → nchunksPerLoop=1,      nstepsPerLoop=1
+  CollTreeUpDown  → nchunksPerLoop=nHeads, nstepsPerLoop=1
+  两种模式都不满足 Ring + Simple 的特例，因此 chunkSteps=sliceSteps=1
+
+Tree Simple（computeColl）：
+  初始 chunkSize=524288 B；nBytes/(2*524288) 整除=16
+  门槛 tree.depth*8=16，16<16 不成立 → 不减半
+  后两个门槛为8、2，也不成立
+  work.lastChunkSize=524288/4=131072 元素
+  nLoops=ceil(16791216/(2*1*524288))=17
+  GPU loopSize=2*131072=262144 元素
+  最后 gridOffset=(17-1)*262144=4194304
+  bid=0 有3500元素；bid=1越界；每条有效方向预算17步
+
+Tree LL：
+  chunkSize=65536 B；chunkEffectiveSize=32768 B
+  GPU runTreeSplit 取 ProtoLL::calcBytePerStep()/sizeof(T)
+     =32768/4=8192 元素（不是 Host 的 lastChunkSize）
+  nLoops=ceil(16791216/(2*1*32768))=257
+  loopSize=16384 元素；末轮起点=256*16384=4194304
+  bid=0 有3500元素 → 非清理步 ceil(3500/2)*16=28000 B
+
+Tree LL128：
+  初始 chunkSize=614400 B
+  ppn=nRanks/(float)nNodes=2
+  nstepsLL128=1+log2i(nNodes)+0.1*ppn=2.2
+  第一段门槛 nstepsLL128*64/ppn=70.4
+    chunkSize(B)       614400 → 307200 → 153600 → 76800
+    nBytes/(2*size)       13        27        54      109
+  109不小于70.4；第二段门槛2.2*16/2=17.6，也不满足
+  work.lastChunkSize=76800*15/(16*4)=18000 元素
+  chunkEffectiveSize=(76800/16)*15=72000 B
+  nLoops=ceil(16791216/(2*1*72000))=117
+  loopSize=2*18000=36000 元素
+  末轮 gridOffset=116*36000=4176000
+  bid=0 offset=4176000 → 18000有效
+  bid=1 offset=4194000 → 3804有效
+  该尾块 LL128 装填=ceil(3804/480)*2048=16384 B
+  仍用原始协议物理槽614400 B，不把调整后的块长当作槽步长
+
+CollNet Simple（computeColl）：
+  初始 chunkSize=524288 B
+  第一段门槛 collTree.depth*64=128
+     chunkSize(B)          524288 → 262144 → 131072
+     nBytes/(2*2*size)          8        16       32
+  到131072 B时第一段 while 的大小条件不再成立
+  第二、三段门槛 depth*8=16；32<16不成立
+  work.lastChunkSize=131072/4=32768 元素
+  nchunksPerLoop=nHeads=2；chunkEffectiveSize=131072 B
+  nLoops=ceil(16791216/(2*2*131072))=33
+  loopSize=2*2*32768=131072 元素
+  尾轮 gridOffset=32*131072=4194304
+  offset=gridOffset+(bid*nHeads+headRank)*32768
+  bid=0,headRank=0 有3500有效元素→14000 B
+  其余3个块位置为空；每条head方向预算33步
+  插件批次由共享子项步距和 COLLNET_GROUP_NSUBS 决定，
+  不是把该 head 的14000 B 直接当成插件整组请求长度。
+```
+
+树设备函数分支条件也要分开：Simple 在 `CUDART_VERSION >= 11020 && CUDART_VERSION < 11040 && __CUDA_ARCH__ >= 800` 时走 `runTreeUpDown`，否则走 `runTreeSplit`；LL、LL128 使用 `runTreeSplit`。这里的例子输入大于基准轮，短消息对齐分支不触发。两个方向上的预算分别登记，不能因为上下行共有两阶段就把每条 Tree 单向连接的 `nstepsPerLoop` 改成2。
+
+
 | 算法和协议 | GPU 基准块长（元素） | 一轮基准跨度（元素） | `nchunksPerLoop` | Host `nLoops` | `nstepsPerLoop` | `chunkSteps / sliceSteps` | 该方向 `nsteps` |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Ring + Simple | 524,288 | 4,194,304 | 4 | 2 | 6 | 4 / 2 | 48 |
@@ -1324,12 +1402,12 @@ AllGather 与 ReduceScatter 使用 `ncclPatternRing`，一条方向边每轮完�
 
 <a name="zoom-other-collectives"></a>
 
-![四种 Ring 集合操作 · 输入输出段、用户块与分片](proxy-data-diagrams/ring-other-collectives.svg)
-
 | 图中的 Simple 算例 | 块位置怎样得到 | 从字节算轮数 | 一条有 Proxy 的连接方向 |
 | --- | --- | --- | --- |
 | AllGather / ReduceScatter | `nchunksPerLoop=4` 是四个 rank 段，每段取该通道的一块。两通道合计八个块位置 | 每段 `4,197,804 B`，每轮每段容量 `2×2,097,152=4,194,304 B`，向上取整得 `nLoops=2`。按 Host 的四段总量除以四段每轮容量也得 2 | `nstepsPerLoop=4−1=3`，每次 `chunkSteps=4`，所以 `nsteps=2×3×4=24` |
 | Broadcast / Reduce | `nchunksPerLoop=1`，每通道在整份数组中取一块。两通道合计两个块位置 | 整份 `16,791,216 B`，每轮容量 `2×524,288=1,048,576 B`，向上取整得 `nLoops=17` | 链上的 `nstepsPerLoop=1`，每次 `chunkSteps=1`，所以 `nsteps=17×1×1=17` |
+
+![四种 Ring 集合操作 · 输入输出段、用户块与分片](proxy-data-diagrams/ring-other-collectives.svg)
 
 四个子图分别从选中的用户段或首轮放大。标出输入与输出的起算位置，以及 Simple 原语的片数和连接步宽。
 
@@ -1738,15 +1816,17 @@ GPU 在协议槽内如何装填，统一放在 [第 7.1.2 节 Simple、LL、LL12
 
 ### 10.6 本次静态核对结果与适用边界
 
-对照现有三张核心 SVG（Ring Simple 逐层图、三协议同轴图、逐点通道段图）逐项复算，原算例的主要数值成立。此次主要修订是把宏定义、调用主干、两张任务单字段血缘、原语的运行时长度登记、代理连接筛选与进度状态显式连接，并将 Ring 总放大图移到计算之后。不是为了改数值而改数值。
+对照现有核心 SVG（Ring Simple 逐层图、三协议同轴图、逐点通道段图、集合模式、AllReduce 块布局、Tree 三协议、CollNet Simple 和 CPU/GPU 切分总图）的文本标注与函数体复算，原算例的主要数值成立。此次主要修订是把宏定义、调用主干、两张任务单字段血缘、原语的运行时长度登记、代理连接筛选与进度状态显式连接，并将 Ring 总放大图移到计算之后。不是为了改数值而改数值。
 
 | 核对项 | 结论与边界 |
 | --- | --- |
 | Ring Simple 的满轮和尾轮 | 4,194,304 元素/轮、尾轮 3,500 元素；选中块 428 元素，另外一片为 0；48 是一条方向连接的逻辑步，不是物理槽数 |
 | LL / LL128 对照 | 390 / 24 步、LL 非清理步 3,424 B、LL128 299,008 B 成立；三列选中尾块并非同一个 chunk，固定相同元素数比较装填另见 7.1.2 |
 | 逐点两通道 | 1536 / 800 KiB 的通道段、NET 128 / 64 KiB 原语块、12 / 13 步及尾片 32 KiB 成立；P2P/SHM 的无数据回调路径不能画成网络发送 |
+| Tree 三协议 / CollNet | 在明确的 tree.depth / collTree.depth / nNodes / nHeads 假设下，17 / 257 / 117 / 33 步成立；Tree LL128 的候选块缩小不会改变物理槽容量 |
+| 其他 Ring 集合 | 参数检查将 AllGather / Broadcast 归一化为 ncclInt8；AllGather / ReduceScatter 的 Host nBytes 再乘 rank 数，分母也含 nchunksPerLoop=nRanks；Simple 主例 24 / 17 步 |
 | 槽就绪 | sizesFifo 是长度登记，不是数据完成事件；Simple 还要检查 tail，LL/LL128 依各自标记条件 |
-| 适用边界 | 本章为源码静态分析与算术复算；没有在实际 GPU 上采集调优或网络运行 trace。图中选择的算法、协议、通道数、线程数和 base 是明示的算例条件，而不是声称某个硬件必然选中这些值。其余旧图仍是相关章节的辅助图，不表示所有图片已经逐像素或运行时验证。 |
+| 适用边界 | 本章为源码静态分析与算术复算；没有在实际 GPU 上采集调优或网络运行 trace。图中选择的算法、协议、通道数、线程数和 base 是明示的算例条件，而不是声称某个硬件必然选中这些值。其余旧图仍是相关章节的辅助图；核对了上述核心图的标注和计算，不表示所有图片已逐像素、完整覆盖所有分支或运行时验证。 |
 
 
 ## 字段与源码查阅区
