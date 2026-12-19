@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="585" viewBox="0 0 1100 585" role="img" aria-labelledby="title"><title id="title">两台机器各有两块 GPU    路径搜索先看本机</title>
+<defs><marker id="a0" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#235d9b"/></marker><marker id="a1" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#007568"/></marker><marker id="a2" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#96490b"/></marker></defs>
+<g font-family="Noto Sans CJK SC,Microsoft YaHei,PingFang SC,sans-serif">
+<rect x="0" y="0" width="1100" height="585" fill="#f7fafd" rx="14"/>
+<rect x="0" y="0" width="1100" height="72" fill="#142e47" rx="0"/>
+<text x="31" y="47" fill="#fff" font-size="27" font-weight="700" text-anchor="start">两台机器各有两块 GPU    路径搜索先看本机</text>
+<text x="32" y="111" fill="#445e74" font-size="20" font-weight="400" text-anchor="start">线上标的是每个方向的模型宽度，单位为 GB/s。两台机器的 NET 0 都是各自的本地端点。</text>
+<rect x="27" y="138" width="486" height="353" fill="#fff" rx="10"/>
+<text x="53" y="177" fill="#142e47" font-size="22" font-weight="700" text-anchor="start">节点 A</text>
+<path d="M134 230h272" fill="none" stroke="#007568" stroke-width="3"/>
+<text x="270" y="217" fill="#007568" font-size="20" font-weight="700" text-anchor="middle">NVLink 22</text>
+<path d="M134 231V323H270" fill="none" stroke="#235d9b" stroke-width="3"/>
+<text x="162" y="295" fill="#235d9b" font-size="19" font-weight="700" text-anchor="middle">50</text>
+<rect x="56" y="204" width="157" height="52" fill="#e4effd" rx="10"/>
+<text x="134" y="238" fill="#235d9b" font-size="21" font-weight="700" text-anchor="middle">GPU 0  ·  rank 0</text>
+<path d="M406 231V323H270" fill="none" stroke="#235d9b" stroke-width="3"/>
+<text x="378" y="295" fill="#235d9b" font-size="19" font-weight="700" text-anchor="middle">50</text>
+<rect x="328" y="204" width="157" height="52" fill="#e4effd" rx="10"/>
+<text x="406" y="238" fill="#235d9b" font-size="21" font-weight="700" text-anchor="middle">GPU 1  ·  rank 1</text>
+<rect x="190" y="297" width="160" height="52" fill="#dcf5ed" rx="10"/>
+<text x="270" y="331" fill="#007568" font-size="21" font-weight="700" text-anchor="middle">PCI 交换机</text>
+<path d="M270 349 V432" fill="none" stroke="#007568" stroke-width="3"/>
+<text x="298" y="394" fill="#007568" font-size="21" font-weight="700" text-anchor="middle">24</text>
+<path d="M270 432 h146" fill="none" stroke="#235d9b" stroke-width="3"/>
+<text x="343.0" y="415" fill="#235d9b" font-size="19" font-weight="700" text-anchor="middle">50</text>
+<rect x="224" y="406" width="92" height="52" fill="#e4effd" rx="10"/>
+<text x="270" y="440" fill="#235d9b" font-size="21" font-weight="700" text-anchor="middle">NIC</text>
+<rect x="362" y="406" width="109" height="52" fill="#ffedd4" rx="10"/>
+<text x="416" y="440" fill="#96490b" font-size="21" font-weight="700" text-anchor="middle">NET 0</text>
+<rect x="587" y="138" width="486" height="353" fill="#fff" rx="10"/>
+<text x="613" y="177" fill="#142e47" font-size="22" font-weight="700" text-anchor="start">节点 B</text>
+<path d="M694 230h272" fill="none" stroke="#007568" stroke-width="3"/>
+<text x="830" y="217" fill="#007568" font-size="20" font-weight="700" text-anchor="middle">NVLink 22</text>
+<path d="M694 231V323H830" fill="none" stroke="#235d9b" stroke-width="3"/>
+<text x="722" y="295" fill="#235d9b" font-size="19" font-weight="700" text-anchor="middle">50</text>
+<rect x="616" y="204" width="157" height="52" fill="#e4effd" rx="10"/>
+<text x="694" y="238" fill="#235d9b" font-size="21" font-weight="700" text-anchor="middle">GPU 0  ·  rank 2</text>
+<path d="M966 231V323H830" fill="none" stroke="#235d9b" stroke-width="3"/>
+<text x="938" y="295" fill="#235d9b" font-size="19" font-weight="700" text-anchor="middle">50</text>
+<rect x="888" y="204" width="157" height="52" fill="#e4effd" rx="10"/>
+<text x="966" y="238" fill="#235d9b" font-size="21" font-weight="700" text-anchor="middle">GPU 1  ·  rank 3</text>
+<rect x="750" y="297" width="160" height="52" fill="#dcf5ed" rx="10"/>
+<text x="830" y="331" fill="#007568" font-size="21" font-weight="700" text-anchor="middle">PCI 交换机</text>
+<path d="M830 349 V432" fill="none" stroke="#007568" stroke-width="3"/>
+<text x="858" y="394" fill="#007568" font-size="21" font-weight="700" text-anchor="middle">24</text>
+<path d="M830 432 h-146" fill="none" stroke="#235d9b" stroke-width="3"/>
+<text x="757.0" y="415" fill="#235d9b" font-size="19" font-weight="700" text-anchor="middle">50</text>
+<rect x="784" y="406" width="92" height="52" fill="#e4effd" rx="10"/>
+<text x="830" y="440" fill="#235d9b" font-size="21" font-weight="700" text-anchor="middle">NIC</text>
+<rect x="630" y="406" width="109" height="52" fill="#ffedd4" rx="10"/>
+<text x="684" y="440" fill="#96490b" font-size="21" font-weight="700" text-anchor="middle">NET 0</text>
+<path d="M471 432H629" fill="none" stroke="#96490b" stroke-width="3"/>
+<text x="550" y="409" fill="#96490b" font-size="19" font-weight="700" text-anchor="middle">跨机网络</text>
+<text x="32" y="530" fill="#142e47" font-size="19" font-weight="500" text-anchor="start">节点 A 的第一条候选按 NET 0、GPU 0、GPU 1、NET 0 的顺序走。进出网卡各过一次 PCI 交换机。</text>
+<text x="32" y="561" fill="#445e74" font-size="19" font-weight="400" text-anchor="start">为突出搜索用到的路径，图中省略了 CPU 分支。物理链路和模型数值均为本例设定。</text>
+</g></svg>

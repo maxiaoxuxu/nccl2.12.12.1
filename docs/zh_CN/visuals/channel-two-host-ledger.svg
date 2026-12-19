@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="615" viewBox="0 0 1100 615" role="img" aria-labelledby="title"><title id="title">通道 1 怎样找到另一条路    每段申请 12 GB/s</title>
+<defs><marker id="a0" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#235d9b"/></marker><marker id="a1" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#007568"/></marker><marker id="a2" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#96490b"/></marker></defs>
+<g font-family="Noto Sans CJK SC,Microsoft YaHei,PingFang SC,sans-serif">
+<rect x="0" y="0" width="1100" height="615" fill="#f7fafd" rx="14"/>
+<rect x="0" y="0" width="1100" height="72" fill="#142e47" rx="0"/>
+<text x="31" y="47" fill="#fff" font-size="27" font-weight="700" text-anchor="start">通道 1 怎样找到另一条路    每段申请 12 GB/s</text>
+<text x="32" y="112" fill="#445e74" font-size="20" font-weight="400" text-anchor="start">表中是每次动作完成后的剩余宽度。P 表示 PCI 交换机，端口列与链路列分开记账。</text>
+<text x="135" y="164" fill="#142e47" font-size="20" font-weight="700" text-anchor="middle">本次动作</text>
+<text x="327" y="164" fill="#142e47" font-size="20" font-weight="700" text-anchor="middle">端口</text>
+<text x="463" y="164" fill="#142e47" font-size="20" font-weight="700" text-anchor="middle">NIC → P</text>
+<text x="607" y="164" fill="#142e47" font-size="20" font-weight="700" text-anchor="middle">P → NIC</text>
+<text x="752" y="164" fill="#142e47" font-size="20" font-weight="700" text-anchor="middle">0 → 1</text>
+<text x="892" y="164" fill="#142e47" font-size="20" font-weight="700" text-anchor="middle">1 → 0</text>
+<text x="1024" y="164" fill="#142e47" font-size="20" font-weight="700" text-anchor="middle">跳数</text>
+<rect x="24" y="181" width="232" height="43" fill="#e9eff5" rx="5"/>
+<text x="140.0" y="210" fill="#142e47" font-size="19" font-weight="600" text-anchor="middle">开始</text>
+<rect x="265" y="181" width="124" height="43" fill="#e9eff5" rx="5"/>
+<text x="327.0" y="210" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">50</text>
+<rect x="394" y="181" width="139" height="43" fill="#e9eff5" rx="5"/>
+<text x="463.5" y="210" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">24</text>
+<rect x="538" y="181" width="139" height="43" fill="#e9eff5" rx="5"/>
+<text x="607.5" y="210" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">24</text>
+<rect x="683" y="181" width="139" height="43" fill="#e9eff5" rx="5"/>
+<text x="752.5" y="210" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">22</text>
+<rect x="828" y="181" width="130" height="43" fill="#e9eff5" rx="5"/>
+<text x="893.0" y="210" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">22</text>
+<rect x="968" y="181" width="108" height="43" fill="#e9eff5" rx="5"/>
+<text x="1022.0" y="210" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">0</text>
+<rect x="24" y="229" width="232" height="43" fill="#e4effd" rx="5"/>
+<text x="140.0" y="258" fill="#142e47" font-size="19" font-weight="600" text-anchor="middle">完成通道 0</text>
+<rect x="265" y="229" width="124" height="43" fill="#e4effd" rx="5"/>
+<text x="327.0" y="258" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">38</text>
+<rect x="394" y="229" width="139" height="43" fill="#e4effd" rx="5"/>
+<text x="463.5" y="258" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">12</text>
+<rect x="538" y="229" width="139" height="43" fill="#e4effd" rx="5"/>
+<text x="607.5" y="258" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">12</text>
+<rect x="683" y="229" width="139" height="43" fill="#e4effd" rx="5"/>
+<text x="752.5" y="258" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">10</text>
+<rect x="828" y="229" width="130" height="43" fill="#e4effd" rx="5"/>
+<text x="893.0" y="258" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">22</text>
+<rect x="968" y="229" width="108" height="43" fill="#e4effd" rx="5"/>
+<text x="1022.0" y="258" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">7</text>
+<rect x="24" y="277" width="232" height="43" fill="#ffedd4" rx="5"/>
+<text x="140.0" y="306" fill="#142e47" font-size="19" font-weight="600" text-anchor="middle">NET → GPU 0</text>
+<rect x="265" y="277" width="124" height="43" fill="#ffedd4" rx="5"/>
+<text x="327.0" y="306" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">26</text>
+<rect x="394" y="277" width="139" height="43" fill="#ffedd4" rx="5"/>
+<text x="463.5" y="306" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">0</text>
+<rect x="538" y="277" width="139" height="43" fill="#ffedd4" rx="5"/>
+<text x="607.5" y="306" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">12</text>
+<rect x="683" y="277" width="139" height="43" fill="#ffedd4" rx="5"/>
+<text x="752.5" y="306" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">10</text>
+<rect x="828" y="277" width="130" height="43" fill="#ffedd4" rx="5"/>
+<text x="893.0" y="306" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">22</text>
+<rect x="968" y="277" width="108" height="43" fill="#ffedd4" rx="5"/>
+<text x="1022.0" y="306" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">10</text>
+<rect x="24" y="325" width="232" height="43" fill="#ffedd4" rx="5"/>
+<text x="140.0" y="354" fill="#142e47" font-size="19" font-weight="600" text-anchor="middle">0 → 1 不足，退回入口</text>
+<rect x="265" y="325" width="124" height="43" fill="#ffedd4" rx="5"/>
+<text x="327.0" y="354" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">26</text>
+<rect x="394" y="325" width="139" height="43" fill="#ffedd4" rx="5"/>
+<text x="463.5" y="354" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">12</text>
+<rect x="538" y="325" width="139" height="43" fill="#ffedd4" rx="5"/>
+<text x="607.5" y="354" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">12</text>
+<rect x="683" y="325" width="139" height="43" fill="#96490b" rx="5"/>
+<text x="752.5" y="354" fill="#fff" font-size="21" font-weight="600" text-anchor="middle">10</text>
+<rect x="828" y="325" width="130" height="43" fill="#ffedd4" rx="5"/>
+<text x="893.0" y="354" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">22</text>
+<rect x="968" y="325" width="108" height="43" fill="#ffedd4" rx="5"/>
+<text x="1022.0" y="354" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">7</text>
+<rect x="24" y="373" width="232" height="43" fill="#dcf5ed" rx="5"/>
+<text x="140.0" y="402" fill="#142e47" font-size="19" font-weight="600" text-anchor="middle">改走 NET → GPU 1</text>
+<rect x="265" y="373" width="124" height="43" fill="#dcf5ed" rx="5"/>
+<text x="327.0" y="402" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">26</text>
+<rect x="394" y="373" width="139" height="43" fill="#dcf5ed" rx="5"/>
+<text x="463.5" y="402" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">0</text>
+<rect x="538" y="373" width="139" height="43" fill="#dcf5ed" rx="5"/>
+<text x="607.5" y="402" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">12</text>
+<rect x="683" y="373" width="139" height="43" fill="#dcf5ed" rx="5"/>
+<text x="752.5" y="402" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">10</text>
+<rect x="828" y="373" width="130" height="43" fill="#dcf5ed" rx="5"/>
+<text x="893.0" y="402" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">22</text>
+<rect x="968" y="373" width="108" height="43" fill="#dcf5ed" rx="5"/>
+<text x="1022.0" y="402" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">10</text>
+<rect x="24" y="421" width="232" height="43" fill="#dcf5ed" rx="5"/>
+<text x="140.0" y="450" fill="#142e47" font-size="19" font-weight="600" text-anchor="middle">通过 1 → 0</text>
+<rect x="265" y="421" width="124" height="43" fill="#dcf5ed" rx="5"/>
+<text x="327.0" y="450" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">26</text>
+<rect x="394" y="421" width="139" height="43" fill="#dcf5ed" rx="5"/>
+<text x="463.5" y="450" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">0</text>
+<rect x="538" y="421" width="139" height="43" fill="#dcf5ed" rx="5"/>
+<text x="607.5" y="450" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">12</text>
+<rect x="683" y="421" width="139" height="43" fill="#dcf5ed" rx="5"/>
+<text x="752.5" y="450" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">10</text>
+<rect x="828" y="421" width="130" height="43" fill="#007568" rx="5"/>
+<text x="893.0" y="450" fill="#fff" font-size="21" font-weight="600" text-anchor="middle">10</text>
+<rect x="968" y="421" width="108" height="43" fill="#dcf5ed" rx="5"/>
+<text x="1022.0" y="450" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">11</text>
+<rect x="24" y="469" width="232" height="43" fill="#dcf5ed" rx="5"/>
+<text x="140.0" y="498" fill="#142e47" font-size="19" font-weight="600" text-anchor="middle">完成通道 1</text>
+<rect x="265" y="469" width="124" height="43" fill="#dcf5ed" rx="5"/>
+<text x="327.0" y="498" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">26</text>
+<rect x="394" y="469" width="139" height="43" fill="#007568" rx="5"/>
+<text x="463.5" y="498" fill="#fff" font-size="21" font-weight="600" text-anchor="middle">0</text>
+<rect x="538" y="469" width="139" height="43" fill="#007568" rx="5"/>
+<text x="607.5" y="498" fill="#fff" font-size="21" font-weight="600" text-anchor="middle">0</text>
+<rect x="683" y="469" width="139" height="43" fill="#dcf5ed" rx="5"/>
+<text x="752.5" y="498" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">10</text>
+<rect x="828" y="469" width="130" height="43" fill="#dcf5ed" rx="5"/>
+<text x="893.0" y="498" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">10</text>
+<rect x="968" y="469" width="108" height="43" fill="#dcf5ed" rx="5"/>
+<text x="1022.0" y="498" fill="#142e47" font-size="21" font-weight="600" text-anchor="middle">14</text>
+<text x="32" y="553" fill="#142e47" font-size="21" font-weight="600" text-anchor="start">第一次用 0 → 1 后只剩 10，无法再扣 12。反向 1 → 0 仍有 22，所以改序能成功。</text>
+<text x="32" y="588" fill="#445e74" font-size="20" font-weight="400" text-anchor="start">通道 1 完成时，网卡端口还剩 26，两个方向的 NIC 与 P 之间却都已耗尽。</text>
+</g></svg>

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="500" viewBox="0 0 1100 500" role="img" aria-labelledby="title"><title id="title">两条本地路径怎样拼成四个集合通道</title>
+<defs><marker id="a0" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#235d9b"/></marker><marker id="a1" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#007568"/></marker><marker id="a2" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#96490b"/></marker></defs>
+<g font-family="Noto Sans CJK SC,Microsoft YaHei,PingFang SC,sans-serif">
+<rect x="0" y="0" width="1100" height="500" fill="#f7fafd" rx="14"/>
+<rect x="0" y="0" width="1100" height="72" fill="#142e47" rx="0"/>
+<text x="31" y="47" fill="#fff" font-size="27" font-weight="700" text-anchor="start">两条本地路径怎样拼成四个集合通道</text>
+<text x="32" y="111" fill="#445e74" font-size="20" font-weight="400" text-anchor="start">从 rank 0 出发看全局环。蓝色是同机 NVLink，橙色是跨机边。</text>
+<text x="35" y="196" fill="#142e47" font-size="22" font-weight="700" text-anchor="start">通道 0 和 2</text>
+<text x="35" y="227" fill="#445e74" font-size="19" font-weight="400" text-anchor="start">搜索顺序 0</text>
+<rect x="243" y="174" width="138" height="52" fill="#e4effd" rx="10"/>
+<text x="312" y="208" fill="#235d9b" font-size="21" font-weight="700" text-anchor="middle">rank 0</text>
+<path d="M382 200h70" fill="none" stroke="#235d9b" stroke-width="3" marker-end="url(#a0)"/>
+<rect x="458" y="174" width="138" height="52" fill="#e4effd" rx="10"/>
+<text x="527" y="208" fill="#235d9b" font-size="21" font-weight="700" text-anchor="middle">rank 1</text>
+<path d="M597 200h70" fill="none" stroke="#96490b" stroke-width="3" marker-end="url(#a2)"/>
+<rect x="673" y="174" width="138" height="52" fill="#dcf5ed" rx="10"/>
+<text x="742" y="208" fill="#007568" font-size="21" font-weight="700" text-anchor="middle">rank 2</text>
+<path d="M812 200h70" fill="none" stroke="#235d9b" stroke-width="3" marker-end="url(#a0)"/>
+<rect x="888" y="174" width="138" height="52" fill="#dcf5ed" rx="10"/>
+<text x="957" y="208" fill="#007568" font-size="21" font-weight="700" text-anchor="middle">rank 3</text>
+<path d="M957 226v32 H312 V230" fill="none" stroke="#96490b" stroke-width="3" marker-end="url(#a2)"/>
+<text x="35" y="342" fill="#142e47" font-size="22" font-weight="700" text-anchor="start">通道 1 和 3</text>
+<text x="35" y="373" fill="#445e74" font-size="19" font-weight="400" text-anchor="start">搜索顺序 1</text>
+<rect x="243" y="320" width="138" height="52" fill="#e4effd" rx="10"/>
+<text x="312" y="354" fill="#235d9b" font-size="21" font-weight="700" text-anchor="middle">rank 0</text>
+<path d="M382 346h70" fill="none" stroke="#96490b" stroke-width="3" marker-end="url(#a2)"/>
+<rect x="458" y="320" width="138" height="52" fill="#dcf5ed" rx="10"/>
+<text x="527" y="354" fill="#007568" font-size="21" font-weight="700" text-anchor="middle">rank 3</text>
+<path d="M597 346h70" fill="none" stroke="#235d9b" stroke-width="3" marker-end="url(#a0)"/>
+<rect x="673" y="320" width="138" height="52" fill="#dcf5ed" rx="10"/>
+<text x="742" y="354" fill="#007568" font-size="21" font-weight="700" text-anchor="middle">rank 2</text>
+<path d="M812 346h70" fill="none" stroke="#96490b" stroke-width="3" marker-end="url(#a2)"/>
+<rect x="888" y="320" width="138" height="52" fill="#e4effd" rx="10"/>
+<text x="957" y="354" fill="#235d9b" font-size="21" font-weight="700" text-anchor="middle">rank 1</text>
+<path d="M957 372v32 H312 V376" fill="none" stroke="#235d9b" stroke-width="3" marker-end="url(#a0)"/>
+<text x="32" y="459" fill="#142e47" font-size="21" font-weight="500" text-anchor="start">配对槽保留相同的环邻居。connectTrees 会分别设置两棵树的父子关系。</text>
+</g></svg>
