@@ -119,7 +119,7 @@
 <text x="69" y="1076" font-size="20" font-weight="700" fill="#142d46" text-anchor="start">下一次继续的条件要看两端各自的进度</text>
 <text x="69" y="1103" font-size="18" font-weight="400" fill="#142d46" text-anchor="start">发端确认发送完成后更新 done；专用缓冲按新 head 让 GPU 再写该槽。收端则以 GPU 消费后的 head 为准。</text>
 <text x="69" y="1127" font-size="18" font-weight="400" fill="#142d46" text-anchor="start">该块首跳的用户区间保持不变。沿环继续归约和分发以后，最终结果写回各自同一范围的 recvbuff。</text>
-<text x="69" y="1151" font-size="18" font-weight="400" fill="#142d46" text-anchor="start">Host 提前发布和回收计划描述符的循环见 6.1.2；这里复用的是协议数据区的槽。</text>
+<text x="69" y="1151" font-size="18" font-weight="400" fill="#142d46" text-anchor="start">Host 提前发布和回收计划描述符的循环见 5.2；这里复用的是协议数据区的槽。</text>
 <rect x="55" y="1226" width="1090" height="145" rx="10" fill="#f1ebff" stroke="#c1b4e4"/>
 <text x="70" y="1255" font-size="21" font-weight="700" fill="#4a397a">沿同一个尾片向上追任务：共享计划槽 → 本地运行组 → 连接状态</text>
 <text x="70" y="1283" font-size="17" fill="#19324b">Host 给本连接发布一条计划，示例 opCount=17，预算 48 步；Progress 转成 args 和 subs[0]。</text>

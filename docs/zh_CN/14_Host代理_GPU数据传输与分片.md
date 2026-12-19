@@ -98,7 +98,7 @@
 
 ![宏定义到容量、步宽、工作项和计划池的依赖图](proxy-data-diagrams/chapter14-macro-dependencies.svg)
 
-| 文件与宏定义（源码表达式） | 用途 |
+| 文件与宏定义（源码表达式） | 数值、单位、用途与使用位置 |
 | --- | --- |
 | `src/include/devcomm.h`: `#define NCCL_STEPS 8` | 每条连接的协议控制槽数量；绝对连接步取模才能得到槽编号 |
 | `#define WARP_SIZE 32` | 一个线程束的线程数，用于 `header.nWarps` 和 GPU 尾块对齐 |
@@ -119,6 +119,25 @@
 | `#define NCCL_WORK_SIZE 512`；`#define NCCL_MAX_WORK_ELEMENTS_P2P (NCCL_WORK_SIZE/sizeof(struct ncclWorkElemP2p))` | 每条逐点工作记录最多可放的工作项数，收偶发奇 |
 | `src/transport/coll_net.cc`: `#define COLLNET_GROUP_NSUBS 8`；`#define COLLNET_MAX_GROUPS (NCCL_PROXY_MAX_SUBS/COLLNET_GROUP_NSUBS)` | CollNet 插件组批的子项上限与组数，不是 Ring 的算法块数 |
 | `src/include/proxy.h`: `#define NCCL_PROXY_MAX_SUBS MAXCHANNELS`；`#define MAX_OPS_PER_PEER (2*MAXCHANNELS*NCCL_MAX_WORK_ELEMENTS_P2P)` | 本地运行组子项上限、每提交者的共享计划池分区长度；都不是数据字节数 |
+| `NCCL_LL_CLEAN_MASK=0x7ffffff8`；`NCCL_LL_FLAG(a)=((uint32_t)(a))`（正常编译）；测试分支为 `0x078`、`NCCL_LL_FLAG_MAX=0x100`、`((uint32_t)((a)%NCCL_LL_FLAG_MAX))` | `prims_ll.h::waitSend` 判断 `(sendConnHead & NCCL_LL_CLEAN_MASK)==NCCL_LL_CLEAN_MASK` 则登记整槽字节，`incSend` 补写剩余行标记；正常步用实际装填字节。标记为无符号 32 位步标记，不是长度。例如图中的 step=384，正常 flag=385。测试值不用于本章算例。 |
+| `NCCL_LL128_SHMEM_SIZE=(NCCL_LL128_SHMEM_ELEMS_PER_THREAD*NCCL_LL128_MAX_NTHREADS)` | 8×640=5,120 个 64 位字的容量尺度；`common.h::ncclShmemData.ll128warp[20][256]` 实际采用等价二维布局供每 warp 重排，不是网络缓冲的大小，也不是每片有效元素数。 |
+| `NCCL_MAX_SLICE_PER_CHUNK=2` | `collectives.h`，步宽宏的最大比值；`common.h::ncclShmemGroup.totalSendSize[2]` 按片保存发送统计。Ring AllReduce Simple 的实际比值也为 2。 |
+| `NCCL_MAX_WORK_ELEMENTS=(NCCL_WORK_SIZE/sizeof(struct ncclWorkElem))`；`NCCL_MAX_WORK_ELEMENTS_REG=(NCCL_WORK_SIZE/sizeof(struct ncclWorkElemReg))` | `devcomm.h`，512 B 工作记录内部的普通集合项、注册集合项数量上限，按不同结构大小整除；不能与逐点项的 16 混用。 |
+| `NCCL_MAX_GROUPS=16`；`NCCL_MAX_CONNS=2` | 前者限定 `ncclShmemData.groups[]` 及原语组编号；后者限定 `ncclPeer` / `ncclDevPeer` 的收发连接数组长度。索引 0、1 对应不同连接用途，不表示只有两个 peer。 |
+| `NCCL_MAX_LOCAL_RANKS=64`；`PROXYARGS_ALLOCATE_SIZE=NCCL_MAX_OPS` | `proxy.h` 的共享计划池本地提交者上限，和 `proxy.cc` 每批新分配 2,048 个 `ncclProxyArgs` 本地运行记录的数量上限；两者均不是内存字节数。 |
+| `NCCL_NUM_FUNCTIONS=5`；`NCCL_NUM_ALGORITHMS=3`；`NCCL_NUM_PROTOCOLS=3` | 集合操作种类不含 Send/Recv；算法编号 Tree=0、Ring=1、CollNet=2；协议编号 LL=0、LL128=1、Simple=2。用于 Host 调优与设备函数表的维度。 |
+| `FUNC_INDEX_P2P=0`；`FUNC_INDEX(func,devredop,ncclType,al,pr)` | `collectives.h` 中的设备分发编号，Host 写 `header.funcIndex`。逐点使用 0，单 rank 类型特化为 `1+datatype`，普通集合由下式编码；不是通道号、rank 或连接步。 |
+
+`FUNC_INDEX` 的真实计算式（源码中的参数及枚举值，不是新定义）：
+
+```c
+#define FUNC_INDEX(func, devredop, ncclType, al, pr) \
+  (1+ncclNumTypes+(((((func)*ncclNumDevRedOps + (devredop))*ncclNumTypes) \
+    + (ncclType))*NCCL_NUM_ALGORITHMS+(al))*NCCL_NUM_PROTOCOLS+(pr))
+```
+
+`NCCL_WORK_SIZE=512 B`，`sizeof(ncclWorkElemP2p)=32 B` 时，`NCCL_MAX_WORK_ELEMENTS_P2P=16` 项；因此 `MAX_OPS_PER_PEER=2×32×16=1024` 个计划描述符/本地提交者。最大 64 个本地提交者时对应 65,536 个计划位置；该数量与 8 个**协议控制槽**、16 个**NET 共享位置**、每批 2,048 个**Proxy 本地运行记录**完全不同。
+
 
 `src/include/align.h` 的源码宏如下（不是另外假设的计算规则）：
 
@@ -128,6 +147,8 @@
 #define ALIGN_SIZE(size, align) \
   size = ((size + (align) - 1) / (align)) * (align);
 ```
+
+例如 `DIVUP(3500,8)=438`（元素）；`ROUNDUP(438,512)=512`（元素）；逐点 `ALIGN_SIZE(1168 KiB,512 KiB)` 将变量改为 1536 KiB。三个宏都做整数运算，应先确定各操作数单位。
 
 设备端 `divUp(x,y)` 返回 `(x+y-1)/y`，`roundUp(x,y)` 返回 `(x+y-1)-(x+y-1)%y`。注意：Host 的 `stepSize` 通常是字节，Simple GPU 原语中的同名量是元素；LL 的 `stepLines` 是 16 B 行数，LL128 原语的 `stepSize` 是 8 B 字数。不能只按变量名互相替换。
 
@@ -315,6 +336,18 @@ buffSizes[protocol] ─→ stepSize（B）× chunkSteps → chunkSize（B）
 ```
 
 `work.bid` 由 `ncclEnqueueCollKernel` 的本次操作循环产生，并非直接由 `channelId` 计算。实际通道由 `channelId` 和设备 `blockIdx.x` 定位；两者都可能为 1，但数值相同并不意味着同一个编号空间。逐点没有集合的逻辑 `bid` 排块公式，用户区间已保存在 `work.p2pElems[segment].buff/count` 中。
+
+**按写入者与读取者查结构体。** 这里仅串联切分路径上的记录，不重复附录 A、B 的逐成员解释。下面的字段数值沿用第 4 节 Ring Simple 或第 7.2 节逐点算例；初值和通道选择是示例。
+
+| 结构体或类型 | 谁写、谁读、保存多久 | 具体字段怎样影响切分 |
+| --- | --- | --- |
+| [`ncclInfo`](#field-ncclinfo)、`ncclQueueInfo` / `ncclQueueElem` | API 和 Host 规划写，Host 入队读；一次调用/排队阶段 | `count=4,197,804` 元素、`nBytes=16,791,216` B、`nChannels=2`；产生 GPU/Proxy 两份任务。 |
+| [`ncclWorkElemHeader` / `ncclWorkElem`](#field-work)、`ncclWorkElemP2p`、`ncclWork` | Host 写通道工作队列，GPU 载入并执行；一批记录可复用 | `header.nWarps=9`、`bid=1`；逐点另用 `count=819,200 B`、`chunkSize=65,536 B`。`ncclWork` 是承载工作项的记录，不是有效块数据。 |
+| [`ncclDevComm` / `ncclDevChannel` / `ncclRing`](#field-channel)、`ncclShmem` | 初始化拓扑为设备准备；内核把当前通信器、通道、工作复制至共享区，线程读取 | `nRanks=4`、`ring.index=3`、`buffSizes[]` 决定位置和容量；`ncclShmem` 是内核工作期间的共享状态实例，不是 Proxy 缓冲。 |
+| [`ncclConnInfo`](#field-conn-info)、`ncclSendMem`、`ncclRecvMem` | Transport 建连设置指针；GPU/Proxy 运行读写进度；连接存续并跨操作复用 | `buffs[]` 选协议；`head/tail` 维护绝对进度；`sizesFifo[0]=1712 B`；`offsFifo[4]` 保存共享数据池字节偏移。 |
+| [`ncclProxyOp` / `ncclProxyOpsPool`](#field-proxy) | 提交端生成计划，Progress 领取后描述符槽可以归还；不等待数据发送完才归还计划槽 | `chunkSteps=4`、`sliceSteps=2`、`nsteps=48`；`channelId` 和 `connection` 定位真实方向连接。 |
+| [`ncclProxyArgs` / `ncclProxySubArgs` / `ncclProxyConnection`](#field-proxy) | Progress 组装运行记录，Transport 回调消费，运行结束后回收；连接对象寿命独立 | `subs[s].base/posted/transmitted/done` 计方向连接进度；`nsubs` 控制在途共享深度。不是 GPU 用户块数。 |
+| `union ncclLLFifoLine`、`ProtoSimple` / `ProtoLL` / `ProtoLL128` | 前者是 16 B 协议行布局；后者是设备原语模板规则，不是 Host 动态分配的任务结构体 | LL 每行两数据字和两标记字；Simple 的 `SlicePerChunk/StepPerSlice` 决定握手步宽；LL128 用 15/16 有效字节比。见第 6 节及 [附录 C](#43-原语小片协议槽和网络请求)。 |
 
 ### 3.3 Host 怎样把工作项交给 GPU，把计划交给 Proxy
 
@@ -1445,7 +1478,7 @@ group.cc::ncclGroupEnd
 
 **逐点收发的放大顺序**。从 2,336 KiB 用户消息框出 800 KiB 的通道段，再展开成 12 个 64 KiB 满片与 1 个 32 KiB 尾片。图底按比例对照这 32 KiB 在专用槽和共享池中的占用，并注明同机 `P2P` Transport 的默认块长和地址来源。
 
-此算例的共享计划槽、本地运行记录和 `offsFifo` 坐标在 [第 5.1 节的 32 KiB 尾片全过程](#diagram-proxy-pools-and-payload-bridge) 对照。
+此算例的共享计划槽、本地运行记录和 `offsFifo` 坐标在 [第 7.3 节的 32 KiB 尾片全过程](#diagram-proxy-pools-and-payload-bridge) 对照。
 
 <a name="p2p-gpu-path"></a>
 
@@ -1539,6 +1572,7 @@ GPU 的 `ncclKernel` 先按 `blockIdx.x` 取通道，再由 `RunWork<ncclFuncSen
 | Tree 三协议 / CollNet | 在明确的 tree.depth / collTree.depth / nNodes / nHeads 假设下，17 / 257 / 117 / 33 步成立；Tree LL128 的候选块缩小不会改变物理槽容量 |
 | 其他 Ring 集合 | 参数检查将 AllGather / Broadcast 归一化为 ncclInt8；AllGather / ReduceScatter 的 Host nBytes 再乘 rank 数，分母也含 nchunksPerLoop=nRanks；Simple 主例 24 / 17 步 |
 | 槽就绪 | sizesFifo 是长度登记，不是数据完成事件；Simple 还要检查 tail，LL/LL128 依各自标记条件 |
+| 图中数字闭环 | 逐项复查物理字节、有效字节、元素数、协议行数、64 位字数、连接步、片号、逻辑通道/实际通道、共享池偏移；本轮在原图补齐变量来源、公式及单位。图中新增推导栏对应同一算例，不另造重复的切分方案。 |
 | 适用边界 | 本章为源码静态分析与算术复算；没有在实际 GPU 上采集调优或网络运行 trace。图中选择的算法、协议、通道数、线程数和 base 是明示的算例条件，而不是声称某个硬件必然选中这些值。保留真实源码函数、原始章节链接和逐层放大图；算例依赖列出的配置，并非所有硬件或调优结果。 |
 
 <a name="chapter14-reference"></a>
@@ -2759,6 +2793,11 @@ LL 使用 16 字节协议行。`ncclLLFifoLine.data1`、`data2` 是每行两个 
 | `tid` | 当前参与线程编号 |
 | `nthreads` | 构造时传入的参与线程数；LL 按线程分布行，LL128 从中得到参与 warp 数 |
 | `wid` | warp 内线程位置，用于协作读写与识别负责控制的线程 |
+| `WireWordPerSlice`（LL128） | `WARP_SIZE*NCCL_LL128_SHMEM_ELEMS_PER_THREAD=32×8=256` 个 64 位字，装填组物理长度 2,048 B。 |
+| `DataEltPerSlice`（LL128） | `(WireWordPerSlice-WireWordPerSlice/NCCL_LL128_LINEELEMS)*(sizeof(uint64_t)/sizeof(T))`；float 时 480 个用户元素/组。 |
+| `wireOffset`、`eltInSlice`（LL128） | 起始 `wireOffset=WireWordPerSlice*warp+2*wid`（64 位字下标）；`eltInSlice=min(nelem,DataEltPerSlice)`（有效元素）；每 warp 每次再跨 `WireWordPerSlice*nwarps` 字。 |
+| `nwarps`、`eltPerTrip` | LL128 的 warp 数是 `nthreads/WARP_SIZE`，本例 20；LL 的 `eltPerTrip=nthreads*EltPerLine`，本例 512×2=1,024 元素/线程组处理轮。不是连接步。 |
+
 | `warp`（LL128） | 当前 warp 在一组中的编号，用来把首个装填单元分给本 warp |
 | `group` | 原语线程组编号，用于组内同步与共享区 |
 | `fan` | 原语连接扇入、扇出数量，用于控制每次访问的邻居范围 |
@@ -2812,9 +2851,9 @@ Tree 的 `loopSize` 还有一个细节：`runTreeSplit` 先保存 `nChannels*chu
 </details>
 
 <details>
-<summary>C.3 Proxy 协议槽、后端请求和字节偏移</summary>
+<summary>C.4 Proxy 协议槽、后端请求和字节偏移</summary>
 
-### C.3 Proxy、本地协议槽和后端再次切分
+### C.4 Proxy、本地协议槽和后端再次切分
 
 [返回字段查阅区](#chapter14-reference) · [返回阅读目录](#chapter14-reading-directory)
 

@@ -1,4 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1055" viewBox="0 0 1200 1055" role="img" aria-labelledby="title desc">
+<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1245" viewBox="0 0 1200 1245" role="img" aria-labelledby="title desc">
 <title id="title">固定 428 个 float，放大三种协议在槽里写了什么</title><desc id="desc">只对比装填 · 共同输入 nelem=428，即 1,712 B · Ring 原语 · LL 取非清理步</desc>
 <defs><marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path fill="#55738d" d="M0 0L10 4L0 8Z"/></marker></defs>
 <rect width="1200" height="1055" fill="#eff5fa"/><g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
@@ -93,4 +94,4 @@
 <rect x="37" y="918" width="1126" height="97" rx="9" fill="#fff" stroke="#bfcfe0"/>
 <text x="52" y="946" font-size="19" font-weight="700" text-anchor="start" fill="#172e45">428 个 float 在三列相同 · 大小差异来自装填方式</text>
 <text x="52" y="972" font-size="17" font-weight="400" text-anchor="start" fill="#172e45">Simple 有两次片推进；LL 的行和 LL128 的 warp 装填单位都在各自的一个协议 step 里。</text>
-</g></svg>
+</g><g font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif"><rect x="40" y="1071" width="1120" height="156" rx="12" fill="#f1f6fb" stroke="#97b5ce" stroke-width="1.5"/><text x="62" y="1106" font-size="23" fill="#174569" font-weight="bold">相同 428 个 float：有效数据与装填成本</text><text x="62" y="1140" font-size="19" fill="#26384a" font-weight="normal">Simple：428×4=1,712 B，登记实际字节；LL：ceil(428/2)×16=3,424 B（非清理步）。</text><text x="62" y="1170" font-size="19" fill="#26384a" font-weight="normal">LL128：ceil(428/480)×2,048=2,048 B；1,712 B 用户数据+128 B 标记+208 B 未用。</text><text x="62" y="1200" font-size="19" fill="#26384a" font-weight="normal">这里固定 nelem=428 只比较装填，不表示三协议实际选中相同用户块。</text></g></svg>

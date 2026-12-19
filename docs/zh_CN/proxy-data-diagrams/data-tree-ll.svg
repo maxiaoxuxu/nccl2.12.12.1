@@ -1,4 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1412" viewBox="0 0 1200 1412" role="img" aria-labelledby="title desc">
+<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1662" viewBox="0 0 1200 1662" role="img" aria-labelledby="title desc">
 <title id="title">Tree LL 数据逐层放大图</title><desc id="desc">从末轮展开块，选中一个块裁出有效元素，再看实际协议数据布局。</desc>
 <g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
 <rect x="0" y="0" width="1200" height="1270" rx="0" fill="#edf4fa" stroke="none" stroke-width="1"/>
@@ -75,4 +76,4 @@
 <text x="59" y="1318" font-size="21" font-weight="700" fill="#153f68">Tree LL 的单边连接预算</text>
 <text x="59" y="1345" font-size="17" fill="#172e45">每条活跃父子方向边 nstepsPerLoop=1、chunkSteps=1、sliceSteps=1；nsteps=257 × 1 × 1=257。</text>
 <text x="59" y="1370" font-size="17" fill="#172e45">nchunksPerLoop=1，每通道每轮一块；本尾块的 1,750 个协议行占一个连接 step。</text>
-</g></svg>
+</g><g font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif"><rect x="40" y="1428" width="1120" height="216" rx="12" fill="#f1f6fb" stroke="#97b5ce" stroke-width="1.5"/><text x="62" y="1463" font-size="23" fill="#174569" font-weight="bold">Tree LL：有效块与槽内行不是同一层级</text><text x="62" y="1497" font-size="19" fill="#26384a" font-weight="normal">物理 stepSize=65,536 B；calcBytePerStep=32,768 B；GPU chunkSize=8,192 元素。</text><text x="62" y="1527" font-size="19" fill="#26384a" font-weight="normal">runTree 使用名义块长：loopSize=2×8,192；offset=gridOffset+bid×chunkSize。</text><text x="62" y="1557" font-size="19" fill="#26384a" font-weight="normal">选 bid=0：nelem=3,500；EltPerLine=2；nFifoLines=1,750；sizesFifo[0]=28,000 B。</text><text x="62" y="1587" font-size="19" fill="#26384a" font-weight="normal">连接 base=0 时，尾轮 step=256、slot=0、flag=NCCL_LL_FLAG(257)=257（正常编译）。</text><text x="62" y="1617" font-size="19" fill="#26384a" font-weight="normal">这是非清理步；Host LL 的 lastChunkSize 不直接决定该设备 Tree 块长。</text></g></svg>

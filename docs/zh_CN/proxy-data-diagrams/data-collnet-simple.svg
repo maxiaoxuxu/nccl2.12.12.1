@@ -1,4 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1196" viewBox="0 0 1200 1196" role="img" aria-labelledby="title desc">
+<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1566" viewBox="0 0 1200 1566" role="img" aria-labelledby="title desc">
 <title id="title">CollNet Simple 数据逐层放大图</title><desc id="desc">从末轮展开块，选中一个块裁出有效元素，再看实际协议数据布局。</desc>
 <g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
 <rect x="0" y="0" width="1200" height="1054" rx="0" fill="#edf4fa" stroke="none" stroke-width="1"/>
@@ -69,4 +70,4 @@
 <text x="59" y="1102" font-size="21" font-weight="700" fill="#153f68">CollNet 的 head、连接 step 和组内子项</text>
 <text x="59" y="1129" font-size="17" fill="#172e45">每通道每轮 nchunksPerLoop=nHeads=2；一条 head 虚拟网络方向边的 nstepsPerLoop=1、chunkSteps=1、sliceSteps=1。</text>
 <text x="59" y="1154" font-size="17" fill="#172e45">本例 nsteps=33 × 1 × 1=33。组批中的子项数量又由 args-&gt;nsubs 及 CollNet 的每组上限决定。</text>
-</g></svg>
+</g><g font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif"><rect x="40" y="1212" width="1120" height="336" rx="12" fill="#f1f6fb" stroke="#97b5ce" stroke-width="1.5"/><text x="62" y="1247" font-size="23" fill="#174569" font-weight="bold">CollNet：用户块、共享子项和插件组批</text><text x="62" y="1281" font-size="19" fill="#26384a" font-weight="normal">collTree.depth=2，nHeads=2；Host chunkSize 从 524,288 B 降至 131,072 B。</text><text x="62" y="1311" font-size="19" fill="#26384a" font-weight="normal">依次比较整除比 8、16、32 与 depth×64、depth×8、depth×8 的阈值（128、16、16）；</text><text x="62" y="1341" font-size="19" fill="#26384a" font-weight="normal">第一阶段在 131,072 B 下限停下；32≥16，后两阶段不减；lastChunkSize=131,072/4=32,768 元素。</text><text x="62" y="1371" font-size="19" fill="#26384a" font-weight="normal">offset=gridOffset+(bid×nHeads+headRank)×chunkSize（GPU 元素坐标）。</text><text x="62" y="1401" font-size="19" fill="#26384a" font-weight="normal">headRank 是 head 序号，不是全局 rank；s 是 Proxy 子项下标，二者不同。</text><text x="62" y="1431" font-size="19" fill="#26384a" font-weight="normal">假设 base=0：尾轮 step=32，buffSlot=0；sharedBuffSlot=posted%8=0。</text><text x="62" y="1461" font-size="19" fill="#26384a" font-weight="normal">offsFifo[0]=共享区 offset+s×args-&gt;chunkSize；args-&gt;chunkSize=131,072 B。</text><text x="62" y="1491" font-size="19" fill="#26384a" font-weight="normal">group=s/COLLNET_GROUP_NSUBS（8）；组末 totalSize=(s−group×8+1)×sharedSize。</text><text x="62" y="1521" font-size="19" fill="#26384a" font-weight="normal">若组内仅 1 子项，则插件 count=131,072/4=32,768 float，而非 3,500 个有效元素。</text></g></svg>

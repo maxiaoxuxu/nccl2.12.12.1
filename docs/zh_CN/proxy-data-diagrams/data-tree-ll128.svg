@@ -1,4 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1437" viewBox="0 0 1200 1437" role="img" aria-labelledby="title desc">
+<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1717" viewBox="0 0 1200 1717" role="img" aria-labelledby="title desc">
 <title id="title">Tree LL128 数据逐层放大图</title><desc id="desc">从末轮展开块，选中一个块裁出有效元素，再看实际协议数据布局。</desc>
 <g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
 <rect x="0" y="0" width="1200" height="1295" rx="0" fill="#edf4fa" stroke="none" stroke-width="1"/>
@@ -118,4 +119,4 @@
 <text x="59" y="1343" font-size="21" font-weight="700" fill="#153f68">Tree LL128 的单边连接预算</text>
 <text x="59" y="1370" font-size="17" fill="#172e45">每条活跃父子方向边 nstepsPerLoop=1、chunkSteps=1、sliceSteps=1；nsteps=117 × 1 × 1=117。</text>
 <text x="59" y="1395" font-size="17" fill="#172e45">nchunksPerLoop=1，每通道每轮一块；本尾块的 8 个装填单位占一个连接 step。</text>
-</g></svg>
+</g><g font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif"><rect x="40" y="1453" width="1120" height="246" rx="12" fill="#f1f6fb" stroke="#97b5ce" stroke-width="1.5"/><text x="62" y="1488" font-size="23" fill="#174569" font-weight="bold">Tree LL128：Host 调整块长，GPU 使用 lastChunkSize</text><text x="62" y="1522" font-size="19" fill="#26384a" font-weight="normal">ppn=4/2=2；nstepsLL128=1+log2i(2)+0.1×2=2.2，是调块启发值，不是 nsteps。</text><text x="62" y="1552" font-size="19" fill="#26384a" font-weight="normal">第一阶段阈值 70.4：614,400→307,200→153,600→76,800 B；第二阶段阈值 17.6。</text><text x="62" y="1582" font-size="19" fill="#26384a" font-weight="normal">整除比 109≥17.6，最后物理块候选 76,800 B；lastChunkSize=76,800×15/(16×4)=18,000 元素。</text><text x="62" y="1612" font-size="19" fill="#26384a" font-weight="normal">协议物理 stepSize 始终 614,400 B，并不随 Host 候选块缩小。</text><text x="62" y="1642" font-size="19" fill="#26384a" font-weight="normal">base=0：step=116，slot=4，协议槽基址=buf+4×614,400 B；flag=117。</text><text x="62" y="1672" font-size="19" fill="#26384a" font-weight="normal">DataEltPerSlice=480；ceil(3,804/480)=8 组，最后 444 元素；8×2,048=16,384 B。</text></g></svg>

@@ -1,4 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="2060" viewBox="0 0 1200 2060" role="img" aria-labelledby="title desc">
+<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="2370" viewBox="0 0 1200 2370" role="img" aria-labelledby="title desc">
 <title id="title">四种 Ring API 的逐层放大图</title><desc id="desc">分别追踪 AllGather、ReduceScatter、Broadcast 和 Reduce 从输入或输出的所属段到用户块和原语片。</desc>
 <g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
 <rect x="0" y="0" width="1200" height="1593" rx="0" fill="#edf4fa" stroke="none" stroke-width="1"/>
@@ -117,4 +118,4 @@
 <text x="66" y="1943" font-size="16" font-weight="700" fill="#172e45">bid=1</text>
 <text x="137" y="1943" font-size="18" font-weight="400" fill="#172e45">Broadcast / Reduce：整份数组只取该通道的这一个块位置；本轮用相同位置在链上逐跳推进。</text>
 <text x="55" y="1999" font-size="17" font-weight="400" fill="#172e45">橙块和蓝块只示意位置。上面放大图给出实际元素数、片数和步数。</text>
-</g></svg>
+</g><g font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif"><rect x="40" y="2076" width="1120" height="276" rx="12" fill="#f1f6fb" stroke="#97b5ce" stroke-width="1.5"/><text x="62" y="2111" font-size="23" fill="#174569" font-weight="bold">统一对照：用户段内单位与 Host 总字节预算</text><text x="62" y="2145" font-size="19" fill="#26384a" font-weight="normal">AllGather 设备 size 按 B：每 rank 段长 4,197,804 B；Host nBytes=4×4,197,804 B。</text><text x="62" y="2175" font-size="19" fill="#26384a" font-weight="normal">ReduceScatter 设备 size=1,049,451 个 float/输出段；Host nBytes=4×size×4 B。</text><text x="62" y="2205" font-size="19" fill="#26384a" font-weight="normal">两者 Host 一轮聚合容量=nChannels×nRanks×chunkEffectiveSize=16 MiB。</text><text x="62" y="2235" font-size="19" fill="#26384a" font-weight="normal">设备段内 loopSize=nChannels×chunkSize；chunkOffset=gridOffset+bid×chunkSize。</text><text x="62" y="2265" font-size="19" fill="#26384a" font-weight="normal">rankDest 由 ring-&gt;userRanks[] 选目标段，不能与 ringIx（环位置）互换。</text><text x="62" y="2295" font-size="19" fill="#26384a" font-weight="normal">Broadcast 设备按 B，Reduce 设备按元素；nBytes=16,791,216 B，nLoops=17。</text><text x="62" y="2325" font-size="19" fill="#26384a" font-weight="normal">以上选中块的片数由 ProtoSimple&lt;2,2&gt; 或 ProtoSimple&lt;1,1&gt; 决定。</text></g></svg>

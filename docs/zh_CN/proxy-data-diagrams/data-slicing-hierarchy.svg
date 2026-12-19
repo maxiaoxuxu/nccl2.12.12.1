@@ -1,4 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="3310" viewBox="0 0 1200 3310" role="img" aria-labelledby="title desc">
+<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="3944" viewBox="0 0 1200 3944" role="img" aria-labelledby="title desc">
 <title id="title">同一次 Ring AllReduce 从用户输入推到协议槽</title>
 <desc id="desc">先用用户数组定位轮、块、片，再按 Ring 的固定发送方向计算步数，最后在同一个协议槽上把实际片长交给 Proxy。</desc>
 <defs><marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path fill="#527087" d="M0 0L10 4L0 8Z"/></marker></defs>
@@ -25,7 +26,7 @@
 <text x="629" y="291" font-size="16" font-weight="400" fill="#19344c" text-anchor="start">上面两个除数 2、4 来自 AllReduce 各自的宏。</text>
 <text x="629" y="314" font-size="16" font-weight="400" fill="#19344c" text-anchor="start">满块容量 = 4 步/块 × 512 KiB/步 = 2 MiB</text>
 <text x="36" y="364" font-size="17" font-weight="400" fill="#19344c" text-anchor="start">GPU 按元素算：单槽 524,288 B ÷ 4 B/元素 = 131,072 元素；满块 2,097,152 B ÷ 4 B/元素 = 524,288 元素。</text>
-<text x="36" y="391" font-size="17" font-weight="400" fill="#19344c" text-anchor="start">同一连接从 base=0 开始是本例的初始条件。连接步按槽编号循环，用户偏移按元素计算。</text>
+<text x="36" y="391" font-size="17" font-weight="400" fill="#19344c" text-anchor="start">同一连接从 base=0 开始是本例的初始条件。绝对 step 递增，槽编号循环，用户偏移按元素计算。</text>
 <path d="M600 399v16" fill="none" stroke="#527087" stroke-width="2" marker-end="url(#arrow)"/>
 <g transform="translate(0 66)">
 <rect x="36" y="346" width="32" height="30" rx="7" fill="#ffffff" stroke="#bfcedd"/>
@@ -41,8 +42,8 @@
 <path d="M36 447V575 M923 447L1164 575" fill="none" stroke="#17466b" stroke-width="1.7" stroke-dasharray="6 5"/>
 <text x="55" y="472" font-size="18" font-weight="700" fill="#19344c" text-anchor="start">轮数 nLoops=⌈本 rank 总字节数 ÷ 每轮有效字节数⌉=⌈16,791,216 B ÷ 16,777,216 B⌉=2。</text>
 <text x="55" y="501" font-size="17" font-weight="400" fill="#19344c" text-anchor="start">向上取整保留尾轮。尾轮起点是 4,194,304，输入终点 count=4,197,804，相减余 3,500 元素。</text>
-<text x="55" y="530" font-size="17" font-weight="700" fill="#19344c" text-anchor="start">块位置 = bid × nRanks + chunk。bid 是通道号，nRanks=4 即 nchunksPerLoop，chunk 是通道内块号。</text>
-<text x="55" y="559" font-size="16" font-weight="400" fill="#19344c" text-anchor="start">表中高亮位置号 6 = 通道号 1 × 每通道 4 块 + 块号 2。每格下方的数是它在用户数组里的起始元素下标。</text>
+<text x="55" y="530" font-size="17" font-weight="700" fill="#19344c" text-anchor="start">块位置 = bid × nRanks + chunk。bid 是逻辑通道序号，nRanks=4 即 nchunksPerLoop，chunk 是通道内块号。</text>
+<text x="55" y="559" font-size="16" font-weight="400" fill="#19344c" text-anchor="start">表中高亮位置号 6 = 逻辑通道 1 × 每通道 4 块 + 块号 2。每格下方的数是它在用户数组里的起始元素下标。</text>
 <g transform="translate(0 47)">
 <rect x="36" y="528" width="141" height="60" rx="0" fill="#e8f3ff" stroke="#a7c7e4"/>
 <text x="106.5" y="553" font-size="16" font-weight="700" text-anchor="middle" fill="#19344c">bid 0 · chunk 0</text>
@@ -346,4 +347,4 @@
 <text x="629" y="2482" font-size="17" font-weight="400" fill="#19344c" text-anchor="start">tail 超过片首步 24，且长度有效时，按 1,712 B 提交。</text>
 <text x="629" y="2507" font-size="17" font-weight="400" fill="#19344c" text-anchor="start">48 是子任务总步数；每片 2 步，所以共处理 24 片。</text>
 </g>
-</g></svg>
+</g><g font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif"><rect x="40" y="3326" width="1120" height="306" rx="12" fill="#f1f6fb" stroke="#97b5ce" stroke-width="1.5"/><text x="62" y="3361" font-size="23" fill="#174569" font-weight="bold">补齐图 1–3：Host 字节预算与 GPU 元素坐标</text><text x="62" y="3395" font-size="19" fill="#26384a" font-weight="normal">getPatternInfo → RingTwice；getLoopInfo → nchunksPerLoop=4、nstepsPerLoop=6。</text><text x="62" y="3425" font-size="19" fill="#26384a" font-weight="normal">Host：stepSize=524,288 B；chunkSize=chunkEffectiveSize=2,097,152 B。</text><text x="62" y="3455" font-size="19" fill="#26384a" font-weight="normal">GPU：header.nWarps=288/32=9；nthreads=288；Simple 发送 nworkers=256。</text><text x="62" y="3485" font-size="19" fill="#26384a" font-weight="normal">Proto::calcBytePerStep=524,288 B；原语 stepSize=131,072 个 float。</text><text x="62" y="3515" font-size="19" fill="#26384a" font-weight="normal">ringIx=3；首发 chunk=modRanks(3+4−1)=2；bid=1 是逻辑通道序号。</text><text x="62" y="3545" font-size="19" fill="#26384a" font-weight="normal">SlicePerChunk=chunkSteps/sliceSteps=2；StepPerSlice=sliceSteps=2。</text><text x="62" y="3575" font-size="19" fill="#26384a" font-weight="normal">尾块 srcIx=4,197,376；genericOp 的片内 offset 从 0 到 428（元素）。</text><text x="62" y="3605" font-size="19" fill="#26384a" font-weight="normal">最后一格 size−offset=−84，原语将有效长度限制为 0；仍推进协议步。</text></g><g font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif"><rect x="40" y="3650" width="1120" height="276" rx="12" fill="#f1f6fb" stroke="#97b5ce" stroke-width="1.5"/><text x="62" y="3685" font-size="23" fill="#174569" font-weight="bold">补齐图 5–6：逻辑进度、信用与实际发送长度</text><text x="62" y="3719" font-size="19" fill="#26384a" font-weight="normal">sub.base=ROUNDUP(resources-&gt;step,chunkSteps)；算例取初值 0。</text><text x="62" y="3749" font-size="19" fill="#26384a" font-weight="normal">waitPeer：step=24，sliceSteps=2；需 head+8≥26（即 head≥18）。</text><text x="62" y="3779" font-size="19" fill="#26384a" font-weight="normal">第 0 片：nelts=428，sizesFifo[0]=1,712 B，postPeer 发布 tail=26。</text><text x="62" y="3809" font-size="19" fill="#26384a" font-weight="normal">第 1 片：nelts=0，sizesFifo[2]=0 B，tail=28；没有有效用户元素。</text><text x="62" y="3839" font-size="19" fill="#26384a" font-weight="normal">proxyOp.nbytes=stepSize×sliceSteps=1,048,576 B，是接收容量上界。</text><text x="62" y="3869" font-size="19" fill="#26384a" font-weight="normal">NET 发送实长来自 sizesFifo（1,712 B 或 0 B），不是上述容量。</text><text x="62" y="3899" font-size="19" fill="#26384a" font-weight="normal">nsteps=48→24 片/方向（含空片）；绝对 step 持续递增，仅 slot 循环。</text></g></svg>

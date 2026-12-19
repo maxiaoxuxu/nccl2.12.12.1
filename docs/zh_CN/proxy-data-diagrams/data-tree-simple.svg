@@ -1,4 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1196" viewBox="0 0 1200 1196" role="img" aria-labelledby="title desc">
+<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1446" viewBox="0 0 1200 1446" role="img" aria-labelledby="title desc">
 <title id="title">Tree Simple 数据逐层放大图</title><desc id="desc">从末轮展开块，选中一个块裁出有效元素，再看实际协议数据布局。</desc>
 <g font-family="Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
 <rect x="0" y="0" width="1200" height="1054" rx="0" fill="#edf4fa" stroke="none" stroke-width="1"/>
@@ -63,4 +64,4 @@
 <text x="59" y="1102" font-size="21" font-weight="700" fill="#153f68">Tree Simple 的单边连接预算</text>
 <text x="59" y="1129" font-size="17" fill="#172e45">每通道 nchunksPerLoop=1；每条活跃父子方向边的 nstepsPerLoop=1、chunkSteps=1、sliceSteps=1。</text>
 <text x="59" y="1154" font-size="17" fill="#172e45">本例 nsteps=17 × 1 × 1=17。尾块实际写 14,000 B，仍推进 1 个连接 step。</text>
-</g></svg>
+</g><g font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif"><rect x="40" y="1212" width="1120" height="216" rx="12" fill="#f1f6fb" stroke="#97b5ce" stroke-width="1.5"/><text x="62" y="1247" font-size="23" fill="#174569" font-weight="bold">Tree 的容量、地址与方向边：computeColl / runTree</text><text x="62" y="1281" font-size="19" fill="#26384a" font-weight="normal">depth=2；Host 候选 chunkSize=524,288 B；16,791,216/(2×524,288) 整除为 16。</text><text x="62" y="1311" font-size="19" fill="#26384a" font-weight="normal">16 不小于 depth×8=16，保持原块；lastChunkSize=524,288/4=131,072 元素。</text><text x="62" y="1341" font-size="19" fill="#26384a" font-weight="normal">loopSize=2×131,072；offset=gridOffset+bid×chunkSize；nelem=min(块长,剩余)。</text><text x="62" y="1371" font-size="19" fill="#26384a" font-weight="normal">连接从 base=0 起：尾轮 step=16，slot=16%8=0；sizesFifo[0]=14,000 B。</text><text x="62" y="1401" font-size="19" fill="#26384a" font-weight="normal">GPU 只写 3,500 个元素，Proxy 的接收容量上界仍是 524,288 B；尾轮 nsteps=17。</text></g></svg>
