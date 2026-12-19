@@ -2,7 +2,9 @@
 
 [返回总览](README.md) · [Proxy 与 RDMA](04_Proxy_RDMA与QP_MR资源核算.md)
 
-分析基线：`04832308d0885226169b9376c1ba4f17b0cb6484`。以下调用链区分普通 collective、group、P2P 和 CUDA Graph 分支；“API 返回”“kernel 已提交”“网络完成”“GPU 可消费数据”是不同事件。
+原始源码基线为 `04832308d0885226169b9376c1ba4f17b0cb6484`。通道计算与行号按 [中文注释分支 1f9fd5b](https://github.com/maxiaoxuxu/nccl2.12.12.1/tree/1f9fd5b39c492d17c1a44e473154ab5ad855b37d) 核对。以下调用链区分普通 collective、group、P2P 和 CUDA Graph 分支。“API 返回”“kernel 已提交”“网络完成”“GPU 可消费数据”是不同事件。
+
+**按问题跳转**　[拓扑搜索从哪里得到条数](#channel-count) · [为什么复制和翻倍](#channel-global) · [一次集合操作用多少条](#channel-op) · [如何切分给 GPU](#channel-work) · [P2P 总数与每个对端的预算](#channel-p2p) · [128 个 rank 的发送算例](#channel-send-example) · [日志与断点](#channel-debug)
 
 ## 1. communicator 初始化的完整主线
 
@@ -105,18 +107,137 @@ peerInfo 中的 hostHash 与 pidHash 帮助区分同主机、同进程。相同�
 
 PXN 不能只理解为“关闭一些 GPU 网口”。它涉及实际出口 GPU、代理 rank、缓冲映射及共享连接条件。对你设计的集成 GPU/RDMA 芯片，还需让 provider 与拓扑发现正确表达设备关系；源码不会仅根据“集成在同一芯片”的口头设定自动生成这种关系。
 
-## 6. Ring/Tree 搜索与全局拼接
+<a name="6-ringtree-搜索与全局拼接"></a>
+<a name="channel-count"></a>
 
-[search.cc](../../src/graph/search.cc) 在本机硬件图上搜索 channel 内 GPU 次序及网络端点，使用路径带宽、跳数、跨 NIC 等约束，并限制搜索预算。可从 XML 载入图。
+## 6. 从硬件路径算到集合通信通道数
 
-[connect.cc](../../src/graph/connect.cc) 的两步值得单独理解：
+假设某个 rank 在初始化结束时打印 `16 coll channels, 4 p2p channels, 2 p2p channels per peer`。做一次 AllReduce 时要把数据切成 16 份吗？给同一个对端发消息时一定会用 2 条通道吗？
 
-- `ncclTopoPreset`：把本地搜索结果转成待交换的 rank 邻居信息。
-- `ncclTopoPostset`：结合其他节点信息连成全局 Ring/Tree，应用 channel 数复制和上下限等规则。
+**先看谁持有这个数。** 通信器为集合通信准备了 16 个逻辑通道。点对点发送和接收可以使用其中编号 0 到 3 的通道，每个对端有 2 个候选偏移。单次操作还要根据消息大小和调度规则挑选通道。下面把这组数字算到底。示例的搜索结果和参数是给定条件，实际机器的读数可按 [第 17.5 节](#channel-debug) 核对。
 
-初始化使用 `NCCL_TOPO_PATTERN_BALANCED_TREE` 搜索 Tree。在本版本中，BALANCED_TREE/SPLIT_TREE/TREE 描述跨节点树流量如何落在节点内 GPU 上；设备端 `runTreeSplit` 则描述线程组拆分，两者不应仅凭“Split”字样混同。
+![从搜索结果到通信器，再分成集合通信与点对点两条路径](visuals/channel-count-stages.svg)
 
-Ring 中 `prev/next` 是实际邻居，`userRanks/devUserRanks` 帮助把内部环顺序映射回公开 API 所要求的 rank 布局。拓扑优化可以改变内部次序，不能改变 AllGather 输出按用户 rank 排列的语义。
+| 先找哪个变量 | 存在哪里、何时写入 | 本例中的含义 |
+| --- | --- | --- |
+| `graph->nChannels` | [ncclTopoGraph](../../src/include/graph.h#L229-L296) 保存一张通信图。搜索中有工作副本和已保存的较优图 | Ring、Tree 各算一次。假设对齐后各为 8 |
+| `comm->nChannels` | [ncclComm](../../src/include/comm.h#L437-L454) 的集合通信通道数，初始化中会改写多次 | 全局拼接结束为 16，可用编号 0…15 |
+| `comm->p2pnChannels` | 同一通信器中 Send/Recv 可用的编号范围 | 假设 `NCCL_MAX_P2P_NCHANNELS=4`，结果为 4 |
+| `comm->p2pnChannelsPerPeer` | 本通信器在该 rank 上给各对端共用的偏移表长度 | 有远端 rank，且本例所有候选值至少为 2，默认网络候选为 2 |
+| `info->nChannels` → `work->nChannels` | 本次集合操作的分片路数，复制到 [ncclWorkElem](../../src/include/devcomm.h#L707-L715) | [第 9 节](#channel-op) 的 160 KiB 例子会得到 5 |
+| `channelId`、`bid` | 前者选 `comm->channels[]` 中的槽，后者给同一次集合操作的分片编号 | 分 5 路时 `bid=0…4`，对应的槽位取决于排队方式 |
+
+**跟踪一个槽位。** [`comm->channels[3]`](../../src/include/comm.h#L293) 内有 [`ring`、`tree`、`peers` 和工作队列](../../src/include/devcomm.h#L880-L962)。运行 Ring 时用它的前驱和后继，运行 Tree 时用它的父子节点，向 rank 9 显式发送时可选它的 `peers[9].send[1]`。这些用途共享编号。通道数相加会重复计算，通道数也不能直接换算成物理链路条数或网卡队列对数。
+
+### 6.1 先建硬件图，再搜通信图
+
+[`ncclCommInitRankSync`](../../src/init.cc#L2412-L2429) 调用 `initTransportsRank`，后者完成搜索、拼接和建链，返回后才执行 `devCommSetup`。下表沿 [初始化入口](../../src/init.cc#L1607-L1618) 追踪一次搜索的输入。
+
+| 执行次序 | 读什么，算什么 | 对通道数量的影响 |
+| --- | --- | --- |
+| ① `ncclTopoGetSystem` | 建立 GPU、交换机、处理器和网络端点之间的连接。网络端口的 `net.width = mbps / 8000.0`，`maxconn` 写入 `net.maxChannels`，缺省为 32 | [端口建图](../../src/graph/topo.cc#L1024-L1046) 中 400,000 Mb/s 对应 50 GB/s。一个端口同时有带宽和连接数量两种限制 |
+| ② `ncclTopoComputePaths` → `ncclTopoTrimSystem` → 再算路径 | 扩展路径时用 `min(path->width, link->width)`，同时检查跳数、可达性等约束。裁剪后重新计算 | [路径更新](../../src/graph/paths.cc#L239-L275) 中，经过宽度 50、24、50 的三段链路，这条路径最多按 24 计算 |
+| ③ `ncclTopoSearchInit` | 有 NET 端点时取 GPU 到 NET 的最大有效路径宽度，否则看 GPU 到 GPU。单 GPU 且无 NET 时单独取 `LOC_WIDTH` | [`system->maxWidth`](../../src/graph/search.cc#L137-L161) 用来选初始速率档。它取最大值，其他候选路径仍要逐一检查 |
+| ④ 同一函数计算 `totalWidth` | [`getTotalWidth`](../../src/graph/search.cc#L89-L111) 对每块 GPU 取 `max(PCIe 宽度, 所有直连 NVLink 的宽度之和)`，再跨 GPU 取最大值 | 用作搜索提前结束的参考值。无需把全机的 GPU 带宽相加 |
+
+例如某 GPU 的 PCIe 宽度为 24，四条 NVLink 的模型宽度各为 22。该卡贡献的总宽度是 `max(24, 4×22)=88`。如果到网络端点的最佳路径受 PCIe 限制为 24，且其他 GPU 都不更好，`maxWidth` 就是 24。一个数控制从哪一档开始尝试，另一个数用于判断继续搜索是否值得。
+
+### 6.2 三张图按什么顺序搜索
+
+[`initTransportsRank` 的三次 `ncclTopoCompute`](../../src/init.cc#L1651-L1692) 依次执行。下表给出普通自动搜索的输入。`MAXCHANNELS=32` 来自 [devcomm.h](../../src/include/devcomm.h#L178-L198)。
+
+| 图 | `pattern` 初值 | `minChannels … maxChannels` | 假设 Ring 返回 8 |
+| --- | --- | --- | --- |
+| `ringGraph`，id 0 | `RING` | `1 … MAXCHANNELS/2` | 最多搜 16 条，给后面成对拼接留位置 |
+| `treeGraph`，id 1 | `BALANCED_TREE` | `1 … ringGraph.nChannels` | 上限 8，仍可能只找到 6 条 |
+| `collNetGraph`，id 2 | `TREE` 且 `collNet=1` | 上下限都为 `ringGraph.nChannels` | 目标为 8，搜索失败可返回 0。能否启用另行判断 |
+
+本版本的 `BALANCED_TREE / SPLIT_TREE / TREE` 用来描述跨节点树的流量在本机如何安排，设备端 `runTreeSplit` 描述执行线程怎样分组。三次调用都发生在 [检查 CollNet 启用条件](../../src/init.cc#L1694-L1708) 之前。`NCCL_GRAPH_FILE` 是另一条入口，若 [成功读入通道数大于零的图](../../src/graph/search.cc#L2655-L2675)，该次调用直接返回，跳过下面的自动搜索和搜索末尾的高速复制。后续跨 rank 对齐和全局拼接仍会执行。
+
+### 6.3 搜索怎样从 0 找到第 1 条、第 2 条
+
+`ncclTopoCompute` 让 `tmpGraph` 尝试不同走法，`graph` 保存目前较优的结果。进入递归函数后，形参 `graph` 代表正在试的图，`saveGraph` 才是保存结果的地方。读到 `graph->nChannels--` 时要先分清这两个指针。
+
+| 调用位置 | 这一步做什么 |
+| --- | --- |
+| [`ncclTopoCompute`](../../src/graph/search.cc#L2699-L2747) | 依据是否存在 NET 选择[速率表](../../src/graph/search.cc#L2426-L2432)，从高向低找到首个不超过 `maxWidth` 的档位，最低档兜底。起初 `speedIntra=speedInter`。例如有 NET 且宽度 50 时从 48 开始，宽度 24 时从 24 开始 |
+| [`ncclTopoSearchRec`](../../src/graph/search.cc#L1916-L1957) | 有 NET 就由 `ncclTopoSearchRecNet` 选入口。没有 NET 时，第一条先试 PCI 顺序，后续可重放上一条的 GPU 顺序。允许改变次序时再试其他选择 |
+| [`ncclTopoSearchRecNet`](../../src/graph/search.cc#L1699-L1716) | 检查端点能力、剩余带宽和 `maxChannels`。相同 `asic + port` 的网络节点一起扣减宽度，选中端点的通道额度减一。[回溯时恢复](../../src/graph/search.cc#L1796-L1809)。这里的局部 `speed` 为整数，路径检查另用浮点速率 |
+| [`ncclTopoSearchTryGpu`](../../src/graph/search.cc#L1040-L1058) → [`ncclTopoFollowPath`](../../src/graph/search.cc#L398-L453) → [`followPath`](../../src/graph/search.cc#L277-L347) | 按 `typeIntra/typeInter` 筛路径。GPU 间使用 `speedIntra`，涉及 NET 使用 `speedInter`。逐跳检验并扣减可用宽度，特定平台还要计算反向流量或 PCIe 开销。中途失败只退回已扣部分，成功递归返回后用 `mult=-1` 撤销占用 |
+| [`ncclTopoSearchRecGpu`](../../src/graph/search.cc#L1401-L1430) | `intra[c*ngpus+step]` 记录第 c 条图中第 step 个 GPU 的 rank，`inter[2*c]`、`inter[2*c+1]` 记录网络两端。走完整条路径后 `step==ngpus`，才执行 `nChannels++` |
+| [`ncclTopoCompareGraphs`](../../src/graph/search.cc#L1099-L1111) | 达到最少条数后比较 `nChannels × speedIntra`。乘积大者优先。只有乘积相等且 `pattern`、`crossNic` 相同时才用更少的 `nHops` 决胜。保存较优结果后，尚有额度就保留当前占用继续搜下一条，返回时撤销本层计数 |
+
+**用两条共享路径看一次回溯。** 假设同方向的瓶颈链路宽度为 50，其他链路、反向流量和端点额度不限制本例。以 24 为单通道速率，第一条完整路径走通后余 26，第二条走通后余 2。第三条在此处需要 24，尝试失败。此时可以尝试不经过该链路的走法。退回第二层后可用宽度恢复为 26，已保存的两条路径仍在 `saveGraph` 中。单独计算 `floor(50/24)=2` 只能解释这条共享链路在这一档的约束。
+
+**比较两张已走通的图。** 图 A 为 `3×22=66`，图 B 为 `4×15=60`，A 胜出。若另一组可行结果为 `2×30` 和 `4×15`，两者均为 60，才进入相同模式和跨网卡条件下的跳数比较。这里的乘积是搜索评分，实际运行带宽还要看协议和通信算法。
+
+[回到网络或闭环的条件](../../src/graph/search.cc#L1867-L1878) 也会影响路径能否走通。无 NET 的 Ring 要从最后一块 GPU 回到第一块。有 NET 的 Ring 从网络进入，最后一块 GPU 再接回网络。[Balanced Tree](../../src/graph/search.cc#L1491-L1507) 在前两块 GPU 的回网检查中各按一半 `speedInter` 记账，第二块还要匹配第一个出口。
+
+### 6.4 搜索何时停止，为什么图中也会翻倍
+
+[第一次搜索](../../src/graph/search.cc#L2768-L2825) 先尝试相同顺序，再允许不同通道采用不同顺序，按条件放宽路径类型和跨网卡限制、降低速率档。有已保存结果时，继续降档要求 `下一档 / 已保存的 speedInter > 0.49`。达到通道上限并保存较优图时置 `time=-1`。若 `nChannels × speedInter >= totalWidth` 时进入结束阶段。这里和比较图时使用的速率字段不同。
+
+`time` 是递归搜索预算，每进入一次有效的 `ncclTopoSearchRecGpu` 就减一。[相同顺序预算为 256，普通预算为 16384，全局预算初值为 262144](../../src/graph/search.cc#L916-L931)。因此记录的图是预算内找到的较优解。[第二轮](../../src/graph/search.cc#L2827-L2849) 用已找到的条数作下限，非 Ring 图在条件满足时尝试提高 `speedIntra`。普通非 CollNet 图最终仍为 0 时，回退到简单顺序的 1 条路径，速率设为 0.1。
+
+[搜索末尾的复制](../../src/graph/search.cc#L2851-L2876) 只在 `speedIntra >= 25.0` 时执行。把复制前的条数记为 `old`，以下按正条数计算。
+
+```cpp
+dupChannels = min(2 * old, graph->maxChannels);
+divisor = DIVUP(dupChannels, old);  // 整数向上取整
+graph->speedIntra /= divisor;
+graph->speedInter /= divisor;
+graph->nChannels = dupChannels;
+```
+
+| 复制前条数 × 节点内速率 | 上限 | 复制后 | 复制了什么 |
+| --- | ---: | --- | --- |
+| 4 × 30 | 16 | 8 × 15 | 把前 4 条 GPU 顺序和网络端点复制到后 4 条，两种速率都除以 2 |
+| 3 × 30 | 4 | 4 × 15 | 只补第 4 条。`DIVUP(4,3)=2`，总评分也可能下降 |
+| 4 × 30 | 4 | 4 × 30 | 已到上限，除数为 1 |
+| 4 × 24 | 16 | 4 × 24 | 未到 25，不执行复制 |
+
+此时 [`ncclTopoPrintGraph`](../../src/graph/search.cc#L2913-L2955) 打印的已经是返回值。只看到 `8 × 15`，还不能判断最初就是 8 条还是由 4 条复制而来。
+
+<a name="channel-global"></a>
+
+### 6.5 本地已有 8 条，其他 rank 只有 6 条，怎样统一
+
+1. **先准备本地邻居。** [`initTransportsRank`](../../src/init.cc#L1785-L1810) 保存三张图各自的字段，令 `L=min(本地 Ring, 本地 Tree)`。随后 [`ncclTopoPreset`](../../src/graph/connect.cc#L109-L203) 对前 L 个槽写入邻居，复制到后 L 个槽。此时 `comm->nChannels` 仍是 L。假设某条本地 Ring 顺序为 `[2,0,3,1]`，rank 0 得到 `prev=2, next=3`。rank 2 的前驱、rank 1 的后继暂留 `-1`，本机入口为 2、出口为 1。
+2. **交换后再收缩。** `bootstrapAllGather` 交换 `allGather3Data`。[逐 rank 合并](../../src/init.cc#L1916-L1955) 分别对 Ring 和 Tree 的条数、速率取最小值，对路径类型取较大值。最后把 `B=min(所有 rank 的 Ring 条数, 所有 rank 的 Tree 条数)` 同时写给 `comm->nChannels`、`ringGraph.nChannels`、`treeGraph.nChannels`。CollNet 图有自己的汇总值，不参与这个最小值。
+3. **把副本移到正确的位置。** 本地 `L=8`，若其他 rank 最少只支持 `B=6`，就把旧槽 `8…13` 依次移到 `6…11`。后续代码按 `c+B` 寻找配对通道。若仍从 8 开始，通道 0 就会错配到旧的通道 6。
+4. **再接跨机边。** [`connectRings`](../../src/graph/connect.cc#L304-L343) 将前一节点的出口接到本节点入口，本节点出口接到下一节点入口，两份使用相同环邻居。[`connectTrees`](../../src/graph/connect.cc#L560-L596) 给 `c` 和 `c+B` 分别填入两棵树的跨机父子关系。[`ncclGetDtree`](../../src/graph/trees.cc#L203-L243) 对偶数节点做镜像，对奇数节点做移位，能让不同节点分担树中的转发任务。
+
+![8 条本地路径缩到 6 条后，副本起点从 8 移到 6，成对生成 12 个通道](visuals/channel-preset-pairs.svg)
+
+### 6.6 从共同条数 B 得到最终的 comm->nChannels
+
+[`ncclTopoPostset`](../../src/graph/connect.cc#L1066-L1103) 先拼接，再确定有效槽数。下面用 C 表示每一步更新后的 `comm->nChannels`，除法按整数执行。
+
+| 顺序 | 生效条件 | 本步算式 |
+| --- | --- | --- |
+| ① 使用两份拓扑 | 已完成上一节的拼接 | `C = min(32, 2*B)`。Preset 准备副本和这里更新数量共同完成**一次**翻倍 |
+| ② 为 CollNet 增加通道 | `comm->collNetSupport == 1` 且 `collNetGraph.speedIntra > collNetGraph.speedInter` 且 `nRanks > nNodes` | `C = min(32, C + C/2)`。已支持 CollNet 时，即使不扩容也会调用 `connectCollNet` |
+| ③ 应用上限 | 始终 | `C = min(C, ncclMaxNchannels())` |
+| ④ 补到下限 | [`copyChannels`](../../src/graph/connect.cc#L918-L934) 从当前 C 开始复制，目标不大于当前值就不循环 | 数量等价于 `C = max(C, ncclMinNchannels())`，随后 `ncclBuildRings` 生成各通道的完整顺序 |
+
+[上下限解析](../../src/graph/connect.cc#L786-L891) 先读旧参数 `NCCL_MIN_NRINGS / NCCL_MAX_NRINGS`，再由对应的 `NCCL_MIN_NCHANNELS / NCCL_MAX_NCHANNELS` 覆盖，未指定的哨兵值是 `-2`。有效下限默认为 0，约束在 0…32，有效上限默认为 32，约束在 1…32。若人为设置下限 12、上限 8，代码先裁到最多 8，再补到 12。排查时要看两个设置及先后顺序。
+
+| 假定各 rank 的图已返回 | B | 成对拼接 | CollNet 后 | 参数限制后 |
+| --- | ---: | ---: | ---: | ---: |
+| 主例，所有 rank 的 Ring 和 Tree 均为 8，关闭 CollNet | 8 | 16 | 16 | 默认 16 |
+| 上图，某 rank 的 Tree 为 6，其他值至少为 6 | 6 | 12 | 12 | 默认 12 |
+| 同上，满足 CollNet 扩容条件 | 6 | 12 | 18 | `NCCL_MAX_NCHANNELS=16` 时为 16 |
+| 所有 rank 的较小值为 4，关闭 CollNet | 4 | 8 | 8 | `NCCL_MIN_NCHANNELS=16` 时复制到 16 |
+
+CollNet 还要检查插件、显式启用、有效图、各 rank 的支持情况、[节点数阈值和单节点 rank 数](../../src/init.cc#L1958-L1980)。[默认节点阈值为 2](../../src/init.cc#L1156-L1162)，单节点最多 [`7+1` 个 rank](../../src/include/devcomm.h#L505)。后续 [建链失败也可能关闭 CollNet](../../src/init.cc#L2170-L2192)。仅凭最终通道数不能反推出使用了哪个算法。
+
+### 6.7 复制拓扑后，通道各自拥有什么
+
+[`setupChannel`](../../src/init.cc#L803-L836) 调用 [`initChannel`](../../src/channel.cc#L66-L107)，为该编号初始化 `peers` 和 `workFifo`，并把完整环旋转到以本 rank 开头的 `userRanks`。`ring.index` 是本 rank 沿环相对 rank 0 的位置。即使两个槽的环顺序相同，也能各自排入不同数据片。
+
+等到 [Ring 与 Tree 建链](../../src/init.cc#L2033-L2067)，才按实际邻接关系请求连接。增加通道可能增加队列和连接开销，瓶颈链路的物理带宽仍由硬件决定。[第 7 节](#channel-transport) 继续看选用哪种传输，[第 9 节](#channel-op) 看一次集合操作要用其中几条，[第 17 节](#channel-p2p) 看显式收发怎样共享编号。
+
+<a name="channel-transport"></a>
 
 ## 7. transport 如何选，以及何时真正建链
 
@@ -170,26 +291,110 @@ ncclAllReduce
 
 `ncclLaunchBarrier` 及 launch mode 还涉及同进程多个 GPU 的协调与 cooperative launch。并非所有配置都会在 `ncclLaunchKernel` 内走完全相同的一次 CUDA 调用。
 
-## 9. 算法和协议怎样选
+<a name="9-算法和协议怎样选"></a>
+<a name="channel-op"></a>
 
-`ncclTopoTuneModel` 在初始化时建立模型，`getAlgoInfo` 在操作时枚举候选组合，调用 `ncclTopoGetAlgoTime` 估算耗时并选最小值。
+## 9. 通信器有 16 条，一次 AllReduce 用几条
 
-核心估算形式为：
+一次普通、未聚合、多个 rank 的集合操作经过 [`ncclSetupCollKernel`](../../src/enqueue.cc#L1914-L1946) → [`computeColl`](../../src/enqueue.cc#L1501-L1528) → [`getAlgoInfo`](../../src/enqueue.cc#L1143-L1249)。先选算法和协议，再确定这次的通道数和每个线程块的线程数。单 rank 的内置归约有直接复制或无需复制的快捷路径。
+
+### 9.1 调优模型用哪一个通道数
+
+[`ncclTopoTuneModel`](../../src/graph/tuning.cc#L548-L599) 的起点是 `busBw = graphs[a]->nChannels × speed`。当节点数不超过 2 或算法为 CollNet 时取 `speedIntra`，其他情况取 `speedInter`。Ring 和 Tree 图在第 6.5 节被写成 B，第 6.6 节扩展的是 `comm->nChannels`。所以主例若 Ring 图为 8、模型选择的速率为 15，起始值是 `8×15=120 GB/s`。即使通信器有 16 条，也不能直接按 `16×15` 预测。
+
+代码还按架构、算法和协议修正带宽。例如 Ring AllReduce 用 `nRanks / (2*(nRanks-1))` 把总线带宽折算为算法带宽。非 AllReduce 的普通集合在这段建模代码中只为 Ring 建模。随后 [`ncclTopoGetAlgoTime`](../../src/graph/tuning.cc#L886-L917) 按下式估算耗时。
 
 ```text
-time = latency * latencyCount + nBytes / (1000 * bandwidth)
+time = lat * latCount + info->nBytes / (1000 * bw)
 ```
 
-实际还有 Tree 的消息大小修正、Ring 多节点大包延迟修正、操作聚合与已有 channel 数等因素。bandwidth=0 的组合被视为不可用。
+`lat` 为模型延迟，`latCount` 取决于算法与聚合操作数，`bw` 为修正后的算法带宽。带宽为 0 的组合返回负值，被排除。若 `info->nChannels` 已有非零预算，带宽还会按 `info->nChannels / comm->nChannels` 的比例缩放。`getAlgoInfo` 选择非负耗时最小的组合，之后才进行下面的缩减。`NCCL_ALGO` 和 `NCCL_PROTO` 可筛选已有组合。
 
-选择算法/协议后，getAlgoInfo 继续根据消息大小缩减 channel 和线程数。因此：
+### 9.2 消息大小、线程数和阈值各从哪里来
 
-- communicator 有 16 个 collective channel，不代表所有消息都启用 16 个。
-- 模型能枚举 Tree/Ring/CollNet，不代表每个 collective 都实现所有组合。
-- 可以用 NCCL_ALGO/NCCL_PROTO 筛选，但不能把不可用组合凭环境变量变成有效实现。
-- 小包倾向低延迟、大包倾向高吞吐只是理解趋势，不是此版本代码里唯一固定的分界公式。
+[`ArgsCheck`](../../src/misc/argcheck.cc#L169-L174) 先算 `count × ncclTypeSize(datatype)`。AllGather 与 ReduceScatter 的接口参数给的是每个 rank 对应的份量，调度用的 `nBytes` 还要乘 `nRanks`。例如 8 个 rank，每份 32 KiB，调度时比较的是 256 KiB。AllReduce 的 32 KiB 输入直接按 32 KiB 比较。
 
-本版本设备 AllGather 与 ReduceScatter 的实现重点是 Ring；AllReduce 提供 Ring、Tree 和相应 CollNet 路径。
+[线程数初始化](../../src/graph/tuning.cc#L442-L451) 和 [阈值初始化](../../src/graph/tuning.cc#L776-L821) 给出以下默认值。`nt` 是调优循环开始时的线程数，`threadThreshold` 乘线程数后表示一条通道参与判断的字节门槛。
+
+| 算法和协议 | 初始 `nt` | 默认 `threadThreshold` | 每条通道的比较值 |
+| --- | ---: | ---: | --- |
+| Ring + Simple | 图的 `speedIntra × nChannels ≤ PCI_WIDTH` 时 256，否则 512 | 64 | 16 KiB 或 32 KiB |
+| Tree + Simple | 512 | 64 | 32 KiB |
+| Ring + LL | 512 | `8 × nRanks` | `4 KiB × nRanks` |
+| Tree + LL | 512 | 8 | 4 KiB |
+| Ring 或 Tree + LL128 | 640 | 8 | 5 KiB |
+| CollNet + Simple | 512 | 512 | 起始为 `256 KiB × nHeads`，分段调整 |
+
+[`PCI_WIDTH` 在本版为 12](../../src/graph/topo.h#L26-L46)。[线程数常量](../../src/include/devcomm.h#L178-L255) 与 [阈值常量](../../src/include/comm.h#L72-L82) 可以对照阅读。`NCCL_NTHREADS`、`NCCL_LL128_NTHREADS` 和 `NCCL_THREAD_THRESHOLDS` 会影响对应设置，核对日志时优先使用实际值。
+
+### 9.3 Ring 和 Tree 怎样逐条减少通道
+
+[源码核心循环](../../src/enqueue.cc#L1203-L1249) 如下，`nc` 是本操作当前候选通道数，初值为已有正预算或 `comm->nChannels`。
+
+```cpp
+while (info->nBytes < nc*nt*threadThreshold) {
+  if (nc >= 2) nc--;
+  else if ((nt % 128) == 0) nt/=2;
+  else break;
+}
+```
+
+只要 `nc≥2`，每轮只减一条。减到 1 条仍过小时，才检查线程数能否减半。判断是严格小于，正好达到门槛就停止。默认正阈值且乘积在整数范围内时，可以用下面的等价式手算**通道数**，线程数仍要继续按循环判断。
+
+```text
+每条门槛 = 初始 nt × threadThreshold
+本次通道数 = min(初始 nc, max(1, floor(nBytes / 每条门槛)))
+```
+
+**主例固定为 Ring + Simple，初始 nc=16、nt=512、阈值=64。** 这样可以单独观察消息大小的影响。若交给模型自动选择，小消息可能走 LL 或 Tree，需改用相应行。
+
+| `nBytes` | 最后几次判断 | `info->nChannels` | `info->nThreads` |
+| --- | --- | ---: | ---: |
+| 512 KiB | `512 < 16×32` 不成立，保持原值 | 16 | 544 |
+| 511 KiB | `511 < 512`，降到 15。`511 < 480` 不成立 | 15 | 544 |
+| 160 KiB | 从 16 逐条减到 6。`160 < 192` 成立，`160 < 160` 不成立 | 5 | 544 |
+| 8 KiB | 通道先降到 1。`nt` 依次从 512 降到 256、128，`128×64=8192` 字节 | 1 | 160 |
+
+Simple 在循环结束后才加同步线程。Ring 加 1 个线程束，即 32 个线程。Tree 和 CollNet 再加 3 个线程束，合计加 128。LL、LL128 不执行这段加法。举例说，不能把日志中最终的 544 代回上面的初始门槛。`NCCL_MIN_NCHANNELS=16` 影响通信器，单次小消息仍然能降到 1 条。
+
+**CollNet 单独计算。** [`ncSwitch` 分支](../../src/enqueue.cc#L1214-L1232) 按 16、8、4、2、1 逐档处理。消息小于 `nc × nt × nHeads × threadThreshold` 且 `nc > ncSwitch` 时可减一。减之前若 `nc == ncSwitch + ncSwitch/2` 则先把阈值减半。比如 `nc=12`、`ncSwitch=8` 时，满足减通道条件就会先把默认 512 降为 256，再把 12 降为 11。此分支没有 Ring/Tree 的线程减半循环。
+
+### 9.4 聚合多次操作时怎样预分配通道
+
+[`ncclSetupAsyncKernels`](../../src/enqueue.cc#L2154-L2262) 对同一通信器只有一个集合操作时，将 `info->nChannels` 清零再走普通流程。多操作聚合时，先估算每条通道应承载多少数据。
+
+1. `channelSize` 优先取正的 `NCCL_AGG_CHANNEL_SIZE`。否则，支持 CollNet 且首个操作为 AllReduce 时取 256 KiB，其他情况取 [`2 MiB × min(16,nRanks)`](../../src/include/enqueue.h#L22-L27)。
+2. 当 `asyncTotalSize < channelSize × comm->nChannels` 且 `channelSize > 512` 字节时，持续把 `channelSize` 减半。每个操作分到 `min(comm->nChannels, max(1, DIVUP(nBytes,channelSize)))` 条。这里按覆盖容量**向上**取整。
+3. 操作类型、归约操作码和数据类型都相同，就给合成的 `total` 计算算法、协议、线程数，再将这三项写回各操作。每个操作保留自己的通道数。[`computeColl`](../../src/enqueue.cc#L1506-L1516) 看到通道和线程均已指定会跳过单独选择。异构操作则可从预分配通道数出发分别调优。
+
+例如 4 个 rank、8 条集合通道、关闭 CollNet，聚合两次同类型的 AllReduce，输入各为 3 MiB 和 5 MiB。初始 `channelSize=8 MiB`，总量 8 MiB 不足以填满 8 条，依次减到 4、2、1 MiB。最终分给两个操作 3 条和 5 条。合成操作以 `min(3+5,8)=8` 条和 `DIVUP(8,8)=1` 个每通道操作参与选型。
+
+<a name="channel-work"></a>
+
+### 9.5 从通道数量追到工作队列、GPU 地址和 Proxy 步数
+
+| 位置 | 哪个数字被谁使用 |
+| --- | --- |
+| [`computeColl`](../../src/enqueue.cc#L1513-L1528) | 将 `info->nChannels` 写进 `work->nChannels`，线程数换算成 `header.nWarps` |
+| [`ncclEnqueueHostSetup`](../../src/enqueue.cc#L3142-L3160) → [`ncclEnqueueCollKernel`](../../src/enqueue.cc#L2999-L3068) | 循环遍历本操作的 `bid`。用 `getNextChannel` 选实际 `channelId`，把它交给 `proxyOp`，把 `bid` 交给工作项，并入选中通道的队列 |
+| [`getNextChannel`](../../src/enqueue.cc#L2006-L2069) | 普通轮转用 `lastChannel % comm->nChannels` 再自增。聚合默认按 `channel->totalSize` 最小者选，支持 [`NCCL_AGG_ALLOC_MODE=ROUND_ROBIN`](../../src/init.cc#L546-L555) |
+| [`setupLaunch`](../../src/enqueue.cc#L456-L516) → [设备入口](../../src/collectives/device/common.h#L538-L562) | 非 CUDA Graph 模式按最大有任务通道号加一确定网格宽度，空洞补空操作。设备用 `blockIdx.x` 定位通道。第 0 个线程块还可能直接取内联的首个工作项 |
+| [Ring AllReduce](../../src/collectives/device/all_reduce.h#L147-L249) | 设备入口的局部 `bid=blockIdx.x` 用于找通道。进入算法后，`args->bid` 才是操作内分片编号，`args->nChannels` 是本操作路数 |
+
+例如同一批操作按轮转分配，前面的任务已占用 14 个位置，[本批结束才清零](../../src/enqueue.cc#L896-L906)。下一次轮转起点为 14，通信器有 16 条，当前操作分 5 路。其 `bid=0,1,2,3,4` 分别落在 `channelId=14,15,0,1,2`。其中通道 0 处理的是本操作第 3 路。Simple 的元素偏移按 `gridOffset + (bid*nranks + chunk)*realChunkSize` 计算，LL 与 LL128 则按 `gridOffset + (chunk*nChannels + bid)*realChunkSize` 计算。
+
+**通道数怎样改变传输轮数。** 另取 4 个 rank、每个 rank 输入 128 MiB 的 Ring AllReduce，固定 Simple、缓冲区 4 MiB。[`NCCL_STEPS=8`](../../src/include/devcomm.h#L124)，[`ALLREDUCE_CHUNKSTEPS=4`](../../src/include/collectives.h#L234)，所以 `stepSize=512 KiB`，`chunkSize=2 MiB`。[`getLoopInfo`](../../src/enqueue.cc#L1348-L1362) 给出每条通道每轮 4 块，归约分散和全收集各走 3 步，共 6 个算法步。
+
+| 操作实际路数 | 所有通道一轮覆盖的用户数据 | `nLoops` | [每条相应 Proxy 操作的 `nsteps`](../../src/enqueue.cc#L1628-L1661) |
+| ---: | --- | ---: | --- |
+| 8 | `8 × 4 × 2 MiB = 64 MiB` | 2 | `6 × 2 × 4 = 48` |
+| 16 | `16 × 4 × 2 MiB = 128 MiB` | 1 | `6 × 1 × 4 = 24` |
+
+![Ring Simple 输入在 8 路与 16 路下的轮次和分片范围](visuals/channel-ring-split.svg)
+
+上图两行使用不同的通道预算，每格标记 `bid`。第二行的 `bid=3` 负责 `[24,32)` MiB。每条通道的工作减少，通信器的 rank 数和环上每轮的算法步数保持不变。实际需要 Proxy 推进的连接由传输方式决定。继续看 [第 14 章的数据切分图](14_Host代理_GPU数据传输与分片.md#diagram-slicing-hierarchy)。
+
+**再看第 14 章为什么可以设为 2 条、288 个线程。** [该章的 4,197,804 个 float](14_Host代理_GPU数据传输与分片.md#51-先从物理缓冲换算到用户数组) 共 16,791,216 字节。一种满足算例的配置是通信器有 2 条集合通道，选中 Ring + Simple，初始 `nt=256`，阈值 64。总门槛只有 `2×256×64=32,768` 字节，不会减通道。再加 32 个同步线程，得到 288。首轮按 `2×4×2 MiB=16 MiB` 覆盖，还剩 14,000 字节，因此也有两轮、每条相应代理操作 48 步。这解释了示例的前提，不能仅由输入长度反推通信器有 2 条。
 
 ## 10. step、slice、chunk、loop 怎样联系
 
@@ -202,7 +407,7 @@ time = latency * latencyCount + nBytes / (1000 * bandwidth)
 | chunk | 算法层分块，可跨 chunkSteps 个 step |
 | loop | 覆盖一批 channel/rank 分块的一轮算法处理 |
 
-本版本 `NCCL_STEPS=8`。在主机侧，基础 `stepSize` 为协议缓冲大小除以 8。Simple 的默认缓冲受主机 CPU 架构影响，见 [协议缓冲默认值与覆盖方式](14_Host代理_GPU数据传输与分片.md#5-proxy-怎样拿到发送长度并发给网络)。LL/LL128 因为携带 flag，有效数据大小还要打折；不能直接按原始 buffer 字节数估算有效 payload。
+本版本 `NCCL_STEPS=8`。在主机侧，基础 `stepSize` 为协议缓冲大小除以 8。Simple 的默认缓冲受主机 CPU 架构影响，见 [协议缓冲默认值与覆盖方式](../../src/init.cc#L1053-L1147)。LL/LL128 因为携带 flag，有效数据大小还要打折；不能直接按原始 buffer 字节数估算有效 payload。
 
 对 Ring：
 
@@ -322,19 +527,117 @@ group 的节点调度和分块使互相匹配的收发能够推进，减少某�
 
 显式 0 字节发送/接收被保留为同步操作，因此不能一律认为 count=0 就没有协议或连接行为。另一方面，没有调用对应 peer 的操作也不等于框架会自动补一个空发送；要看应用生成了哪些 API 调用。
 
-## 17. “8 p2p channels，2 per peer”的精确读法
+<a name="17-8-p2p-channels2-per-peer的精确读法"></a>
+<a name="channel-p2p"></a>
 
-见 [paths.cc](../../src/graph/paths.cc) 和 [channel.h](../../src/include/channel.h)。
+## 17. 点对点通道总数、每个对端的候选数和实际编号
 
-- `p2pnChannels=8`：P2P 调度可以使用编号 0…7 的 channel 空间。
-- `p2pnChannelsPerPeer=2`：每个 peer 的 P2P 拆分/预连接通道预算。
-- `p2pChannels`：经过位反转得到的偏移序列。
-- `ncclChannelComputeBase`：由节点与 localRank 相对关系算基准。
-- `ncclChannelComputeFromBase`：加偏移并对总数取模。
+### 17.1 为什么 16 条集合通道可以配 4 条点对点通道
 
-例如 8 通道时前两个偏移是 0、4。若某 peer 的 base=1，就会映射到 channel 1 和 5；另一个 peer 可映射到其他通道，也可以部分重叠。
+[`initTransportsRank`](../../src/init.cc#L2216-L2224) 在调优模型之后调用 [`ncclTopoComputeP2pChannels`](../../src/graph/paths.cc#L2096-L2165)。此处 P2P 表示显式 `ncclSend/ncclRecv` 的调度，跨机走 NET 也用这套编号。下文用 P 表示 `comm->p2pnChannels`，K 表示 `comm->p2pnChannelsPerPeer`。
 
-因此不是“8 个全局通道之外，每个 peer 又额外创建 2 个全局通道”，也不是“每个 peer 必定创建 8×2 个连接”。但同一个 channel 面向不同 peer 的 connector 仍可分别建链，资源总数会随曾经访问的 peer 增长。
+| 步骤 | 源码运算 | 主例 |
+| --- | --- | --- |
+| ① 求总数初值 P₀ | `min(comm->nChannels, NCCL_MAX_P2P_NCHANNELS)` 后再与 `NCCL_MIN_P2P_NCHANNELS` 取最大值。[默认上限 32、下限 1](../../src/graph/paths.cc#L2009-L2015) | `max(1,min(16,4))=4`。若两个参数都未设置，此例为 16 |
+| ② 求每个对端的预算初值 | 先令 `minChannels=P₀`。遍历本地拓扑的**每块 GPU** 和通信器的**每个 rank**，把非负的候选值一起取最小值 | 有远端 rank，网络候选默认 2，本例没有更小候选，结果为 2 |
+| ③ 分别向上取 2 的幂 | `K=nextPow2(minChannels)`，`P=nextPow2(P₀)`。函数[从 1 开始左移](../../src/graph/paths.cc#L2034-L2042) | `P=4, K=2`。若 P₀ 为 6，P 会变成 8，即使之前写了上限 6 |
+| ④ 补齐通道 | 只对 `comm->nChannels ≤ c < P` 调用 `initChannel`。[`devCommSetup`](../../src/init.cc#L648-L649) 复制 `max(comm->nChannels,P)` 个通道结构 | 主例复用 0…3，仍复制 16 个。若集合为 6、P 为 8，才会补 6、7 两个编号 |
+
+[`ncclTopoGetNchannels`](../../src/graph/paths.cc#L1968-L2001) 每次返回一个候选值。最终的 K 是遍历后得到的一个字段，通信器中各个 peer 都使用同一个 K。
+
+| 对端关系 | 返回值 | 例子 |
+| --- | --- | --- |
+| 本地拓扑能找到该 rank，且 `g==peer` | `-1`，外层跳过 | 自身不会把最小值降至 0 |
+| 本地 `path->type == PATH_NVL` | `2 × max(1, int(path->width / nvlWidth))`，先截断再乘 2 | [计算能力 80 的模型宽度为 22](../../src/graph/topo.h#L640-L646)。路径宽度 44 得 4，66 得 6 |
+| 本地其他路径，包括 `PATH_NVB` | 2 | 即使其他路径都得到 6，一条此类路径也能把最小值降至 2 |
+| 本地 GPU 表中找不到该 rank | [`NCCL_NCHANNELS_PER_NET_PEER`](../../src/graph/paths.cc#L1932)，默认 2 | 多机有远端 rank 时常见这一项。设为 4 后，本地仍有候选 2 就仍取 2 |
+
+例如 P₀ 为 16、所有非自身候选最小值为 6，最后 K 为 8。若同一组里加入默认网络候选 2，K 就变成 2，P 仍为 16。参数排查要分清 `NCCL_MAX_P2P_NCHANNELS` 改的是总编号范围，`NCCL_NCHANNELS_PER_NET_PEER` 只改网络那一项。总数和候选数都要考虑最后的向上取整，配置时应确保结果在 [32 个静态槽位](../../src/include/comm.h#L293) 内。
+
+<a name="channel-map"></a>
+
+### 17.2 同一条消息的两端怎么算到同一个 channelId
+
+[构造偏移表](../../src/graph/paths.cc#L2142-L2164) 时，按总数 P 的二进制编号位宽逐位反转索引。P=8 时用 3 位，索引 1 的 `001` 翻为 `100`，得到 4。K=2 就只生成前两个偏移 `[0,4]`。若 P=4 则只用 2 位，前两个偏移是 `[0,2]`。
+
+[`ncclChannelComputeBase` 与 `ncclChannelComputeFromBase`](../../src/include/channel.h#L63-L161) 还需要知道双方的节点编号和节点内位置。统一按“接收方减发送方”书写如下。发送端用 peer 减自己，接收端用自己减 peer。
+
+```text
+step  = (maxLocalRanks + 接收方本地序号 - 发送方本地序号) % maxLocalRanks
+delta = (nNodes + 接收方节点号 - 发送方节点号) % nNodes
+p2pGroupSize = NCCL_MAX_WORK_ELEMENTS_P2P / 2
+base = 单节点时取 step，多节点时取 delta + floor(step / p2pGroupSize)
+channelInc = chunk % K
+channelId  = (base + comm->p2pChannels[channelInc]) % P
+```
+
+这里的 `step` 描述节点内位置差，`chunk` 从 0 开始数本次发送或接收的通道段。`p2pGroupSize` 来源见 [工作项大小](../../src/include/devcomm.h#L737-L775) 与 [工作项容量](../../src/include/devcomm.h#L805-L816)。主例 P=4、K=2、base=1 时，候选通道为 1、3。换成 P=8、K=2、base=1 时，候选通道为 1、5。
+
+<a name="channel-send-example"></a>
+
+### 17.3 候选数为 2，为什么发大消息也可能只用 1 条
+
+[`ncclSaveP2p`](../../src/enqueue.cc#L2370-L2419) 先遍历 K 个偏移，为非自身且未连接的 `send[1]` 或 `recv[1]` 设置预连接位。排程时 [`ncclGroupEnd`](../../src/group.cc#L1020-L1035) 独立计算本次能怎样切段。源码使用整个通信器的 `nRanks`，即使这次只给一个 peer 发消息也用这个数。
+
+```cpp
+int nChannelsMin = K, nChannelsMax = K;
+while (nChannelsMin*nRanks > P   && nChannelsMin > 1) nChannelsMin /= 2;
+while (nChannelsMax*nRanks > P*4 && nChannelsMax > 1) nChannelsMax /= 2;
+```
+
+[`getP2pChunkSize`](../../src/group.cc#L510-L526) 从 `nChannelsMin` 开始均分。令 `S=buffSizes[SIMPLE]/NCCL_STEPS`，取 `size=max(S,DIVUP(totalSize,nChannelsMin))`。当 `size > 4*S` 且候选通道数还能在 `nChannelsMax` 范围内翻倍时，翻倍后重新向上均分，最后将 `size` 向上对齐到 S 的整数倍。`4*S` 是继续尝试翻倍的门槛，通道不足时允许最终段长超过它。
+
+[切段循环](../../src/group.cc#L1158-L1216) 截断尾段，[`scheduleSend`](../../src/group.cc#L379-L382) 和 [`scheduleRecv`](../../src/group.cc#L427-L430) 用段号映射通道。对正长度的一条消息，实际段数是 `DIVUP(totalSize, 对齐后的段长)`。显式 0 字节按同步操作处理。下面固定 Simple 缓冲为 [非 ARM 默认 4 MiB](../../src/init.cc#L1053-L1140)，S 为 512 KiB，翻倍门槛为 [4 倍 S](../../src/include/collectives.h#L279)，即 2 MiB。
+
+![同样 8 MiB 的一次跨节点发送，128 个 rank 和 8 个 rank 的取值、候选通道与实际切段对比](visuals/channel-p2p-selection.svg)
+
+**主例采用 16 台机器，每台 8 块 GPU，一个通信器覆盖 128 个 rank。** 假设按节点连续编号，rank 0 发给 rank 8，两端的本地序号均为 0。`step=0`、`delta=1`，所以 `base=1`。
+
+| 追踪量 | 128 个 rank，P=4，K=2 | 改用 2 台 × 4 卡，8 个 rank，P=8，K=2，rank 0 发给 rank 4 |
+| --- | --- | --- |
+| 预连接候选 | 1、3 | 1、5 |
+| `nChannelsMin` | `2×128>4`，降至 1 | `2×8>8`，降至 1 |
+| `nChannelsMax` | `2×128>4×4`，降至 1 | `2×8≤8×4`，保持 2 |
+| 发送 8 MiB | 初分 8 MiB，无法再翻倍，最后一段 8 MiB | 初分 8 MiB，可以再翻倍一次，最后两段各 4 MiB |
+| 实际传数据的编号 | 只有 `channelId=1` | `channelId=1,5` |
+
+128 个 rank 的例子中，8 MiB 仍会在通道内部拆成更小的传输块。向多个对端发送时，其他 peer 可有不同的 `base`。例如 rank 0 同时发给 rank 8、16、24、32，各自第一段分别落在 1、2、3、0。一个对端仅用一条与多个对端合起来用满四条可以同时成立。若只启动编号 1、5 的工作，普通非 Graph 发射可能包含 6 个线程块，其中 0、2、3、4 对应空操作。
+
+<a name="channel-p2p-2336"></a>
+
+### 17.4 接回第 14 章的 2,336 KiB 算例
+
+[第 14 章](14_Host代理_GPU数据传输与分片.md#p2p-channel-id) 设定 2 台 × 4 卡、P=8、K=4。要在普通跨机配置下得到这组预算，可以令 `comm->nChannels=8`、点对点总数采用默认设置、`NCCL_NCHANNELS_PER_NET_PEER=4`，同时保证本地所有非自身候选至少为 4。多机默认的网络候选 2 无法直接给出 K=4。
+
+- rank 1 发给 rank 6。节点内序号分别为 1、2，`step=1`、`delta=1`，通常 64 位构建下 `p2pGroupSize=8`，得到 `base=1`。偏移 `[0,4,2,6]` 对应候选 `[1,5,3,7]`。
+- `nChannelsMin` 从 4 降到 2 再降到 1，`nChannelsMax` 因 `4×8=8×4` 保持 4。初分 2,336 KiB 超过 2,048 KiB，试用 2 条后每段 1,168 KiB，已不超过门槛。
+- 1,168 KiB 向上对齐到 1,536 KiB，尾段剩 800 KiB。实际只用 1、5 两条。若其他条件不变、K 改成默认网络限制下的 2，这条消息仍会切成相同的两段，但预连接候选从 4 个减为 2 个。
+
+`NCCL_IB_QPS_PER_CONNECTION` 在 [内置 InfiniBand 后端](../../src/transport/net_ib.cc#L1966) 决定每个相应连接的队列对数量，不进入以上通道计算。估算实际资源还需追踪 peer、方向、连接索引、网络连接复用和注册缓存，见 [第 04 章](04_Proxy_RDMA与QP_MR资源核算.md)。
+
+<a name="channel-debug"></a>
+
+### 17.5 在自己的机器上复核这些数字
+
+运行已有 NCCL 程序前可先打开初始化和拓扑日志。多进程分别写文件时可用主机名和进程号区分。
+
+```bash
+export NCCL_DEBUG=INFO
+export NCCL_DEBUG_SUBSYS=INIT,GRAPH,COLL
+export NCCL_DEBUG_FILE=/tmp/nccl.%h.%p.log
+export NCCL_GRAPH_DUMP_FILE=/tmp/nccl-graph.xml
+export NCCL_GRAPH_DUMP_FILE_RANK=0
+```
+
+| 要核对的问题 | 看哪个输出或断点 | 如何判断 |
+| --- | --- | --- |
+| 本机搜到几条 | [`Pattern … nChannels … speed …`](../../src/graph/search.cc#L2913-L2914)，或[指定 rank 导出的图](../../src/init.cc#L1685-L1692) | 依次看 Ring、Tree、CollNet。此时还没跨 rank 对齐。确认高速复制前的数量要在 `search.cc:2864` 看 `graph->nChannels` |
+| 哪一步从 8 变 6、又从 6 变 12 | `init.cc:1947` 执行后，`connect.cc:1081` 和 `1100` 执行后 | 依次记录共同条数、成对条数、最终条数。检查 CollNet 条件以及新旧环境变量 |
+| 通信器最终给多少 | [`coll channels, … p2p channels, … p2p channels per peer`](../../src/graph/paths.cc#L2164) | 依次记录 C、P、K，不要把第 3 项乘上 peer 数作为总通道数 |
+| 单次集合到底用了多少 | [`getAlgoInfo` 的算法日志](../../src/enqueue.cc#L1196) 和 [`computeColl` 的 `nchannels / nthreads / nloops / nsteps`](../../src/enqueue.cc#L1659-L1661) | 需要编译时 [`TRACE=1`](../../makefiles/common.mk#L86-L87)，运行时 `NCCL_DEBUG=TRACE` 并包含 `COLL`。未开启 [`ENABLE_TRACE`](../../src/include/debug.h#L76-L91) 的构建可用调试器看 `info->nChannels` |
+| 给某个对端的哪一段走哪条 | `group.cc:1035` 后看上下界，在 `group.cc:381/429` 看 `peer, chunk, channelId` | 对比 `enqueue.cc:2392/2415` 的候选编号。候选多、实际少可先检查 `nRanks` 和对齐后的段长 |
+
+**排查顺序**　先确认正在看的通信器包含多少 rank，再核对图、C、P、K，最后对照单次操作的通道数与编号。16 台机器各 8 卡的集群上，一个只含 8 个 rank 的通信器应代入 8。不同通信器需要分别计算。
 
 ## 18. AllGather、ReduceScatter、Broadcast、Reduce 的差别
 

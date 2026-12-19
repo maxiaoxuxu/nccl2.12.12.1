@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="568" viewBox="0 0 1100 568" role="img" aria-labelledby="title"><title id="title">04    同样发送 8 MiB，实际用了哪些通道</title>
+<defs><marker id="arr" markerWidth="8" markerHeight="8" refX="6.7" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 Z" fill="#56758c"/></marker></defs>
+<g font-family="Noto Sans CJK SC,Microsoft YaHei,PingFang SC,sans-serif">
+<rect x="0" y="0" width="1100" height="568" fill="#f7fafd" rx="16"/>
+<rect x="0" y="0" width="1100" height="72" fill="#142e47" rx="0"/>
+<text x="32" y="47" font-size="28" fill="#fff" font-weight="700" text-anchor="start">04    同样发送 8 MiB，实际用了哪些通道</text>
+<text x="32" y="113" font-size="21" fill="#486079" font-weight="400" text-anchor="start">两端节点内序号相同，目标在下一台机器，base = 1。每个对端都预留 2 个候选编号。</text>
+<rect x="30" y="143" width="510" height="340" fill="#e5effc" rx="12"/>
+<text x="52" y="184" font-size="24" fill="#245ea2" font-weight="700" text-anchor="start">128 个 rank    ·    P = 4</text>
+<text x="52" y="223" font-size="21" fill="#142e47" font-weight="400" text-anchor="start">2 × 128 > 4 × 4，上限降到 1</text>
+<rect x="53" y="245" width="110" height="48" fill="#fff" rx="6"/>
+<text x="108" y="276" font-size="21" fill="#486079" font-weight="700" text-anchor="middle">0</text>
+<rect x="169" y="245" width="110" height="48" fill="#245ea2" rx="6"/>
+<text x="224" y="276" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">1</text>
+<rect x="285" y="245" width="110" height="48" fill="#fff" rx="6"/>
+<text x="340" y="276" font-size="21" fill="#486079" font-weight="700" text-anchor="middle">2</text>
+<rect x="401" y="245" width="110" height="48" fill="#245ea2" rx="6"/>
+<text x="456" y="276" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">3</text>
+<path d="M224 295 L285 357" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<rect x="53" y="361" width="464" height="62" fill="#245ea2" rx="6"/>
+<text x="285" y="400" font-size="22" fill="#fff" font-weight="700" text-anchor="middle">通道 1  ·  8 MiB</text>
+<text x="285" y="462" font-size="21" fill="#245ea2" font-weight="600" text-anchor="middle">通道 3 是候选，本条消息未用到</text>
+<rect x="560" y="143" width="510" height="340" fill="#dbf4ec" rx="12"/>
+<text x="582" y="184" font-size="24" fill="#00746a" font-weight="700" text-anchor="start">8 个 rank    ·    P = 8</text>
+<text x="582" y="223" font-size="21" fill="#142e47" font-weight="400" text-anchor="start">2 × 8 ≤ 4 × 8，上限仍是 2</text>
+<rect x="583" y="245" width="53" height="48" fill="#fff" rx="6"/>
+<text x="609.5" y="276" font-size="21" fill="#486079" font-weight="700" text-anchor="middle">0</text>
+<rect x="641" y="245" width="53" height="48" fill="#00746a" rx="6"/>
+<text x="667.5" y="276" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">1</text>
+<rect x="699" y="245" width="53" height="48" fill="#fff" rx="6"/>
+<text x="725.5" y="276" font-size="21" fill="#486079" font-weight="700" text-anchor="middle">2</text>
+<rect x="757" y="245" width="53" height="48" fill="#fff" rx="6"/>
+<text x="783.5" y="276" font-size="21" fill="#486079" font-weight="700" text-anchor="middle">3</text>
+<rect x="815" y="245" width="53" height="48" fill="#fff" rx="6"/>
+<text x="841.5" y="276" font-size="21" fill="#486079" font-weight="700" text-anchor="middle">4</text>
+<rect x="873" y="245" width="53" height="48" fill="#00746a" rx="6"/>
+<text x="899.5" y="276" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">5</text>
+<rect x="931" y="245" width="53" height="48" fill="#fff" rx="6"/>
+<text x="957.5" y="276" font-size="21" fill="#486079" font-weight="700" text-anchor="middle">6</text>
+<rect x="989" y="245" width="53" height="48" fill="#fff" rx="6"/>
+<text x="1015.5" y="276" font-size="21" fill="#486079" font-weight="700" text-anchor="middle">7</text>
+<path d="M667 295 L695 357" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<path d="M899 295 L933 357" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<rect x="583" y="361" width="230" height="62" fill="#00746a" rx="6"/>
+<text x="698" y="400" font-size="22" fill="#fff" font-weight="700" text-anchor="middle">通道 1  ·  4 MiB</text>
+<rect x="817" y="361" width="230" height="62" fill="#00746a" rx="6"/>
+<text x="932" y="400" font-size="22" fill="#fff" font-weight="700" text-anchor="middle">通道 5  ·  4 MiB</text>
+<text x="815" y="462" font-size="21" fill="#00746a" font-weight="600" text-anchor="middle">两条都有数据，各承担一半</text>
+<text x="32" y="533" font-size="21" fill="#486079" font-weight="400" text-anchor="start">上排是可选编号，深色标出该对端的候选。下排按用户消息的字节范围画出实际切段。</text>
+</g></svg>

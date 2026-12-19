@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="574" viewBox="0 0 1100 574" role="img" aria-labelledby="title"><title id="title">02    本地 8 条缩到 6 条，副本为什么要前移</title>
+<defs><marker id="arr" markerWidth="8" markerHeight="8" refX="6.7" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 Z" fill="#56758c"/></marker></defs>
+<g font-family="Noto Sans CJK SC,Microsoft YaHei,PingFang SC,sans-serif">
+<rect x="0" y="0" width="1100" height="574" fill="#f7fafd" rx="16"/>
+<rect x="0" y="0" width="1100" height="72" fill="#142e47" rx="0"/>
+<text x="32" y="47" font-size="28" fill="#fff" font-weight="700" text-anchor="start">02    本地 8 条缩到 6 条，副本为什么要前移</text>
+<text x="32" y="112" font-size="21" fill="#486079" font-weight="400" text-anchor="start">每格是一个通道槽。A 表示原始拓扑，B 表示对应副本，数字表示原来的路径序号。</text>
+<text x="30" y="160" font-size="20" fill="#486079" font-weight="400" text-anchor="start">槽编号</text>
+<text x="184" y="160" font-size="19" fill="#486079" font-weight="400" text-anchor="middle">0</text>
+<text x="241" y="160" font-size="19" fill="#486079" font-weight="400" text-anchor="middle">1</text>
+<text x="298" y="160" font-size="19" fill="#486079" font-weight="400" text-anchor="middle">2</text>
+<text x="355" y="160" font-size="19" fill="#486079" font-weight="400" text-anchor="middle">3</text>
+<text x="412" y="160" font-size="19" fill="#486079" font-weight="400" text-anchor="middle">4</text>
+<text x="469" y="160" font-size="19" fill="#486079" font-weight="400" text-anchor="middle">5</text>
+<text x="526" y="160" font-size="19" fill="#486079" font-weight="400" text-anchor="middle">6</text>
+<text x="583" y="160" font-size="19" fill="#486079" font-weight="400" text-anchor="middle">7</text>
+<text x="640" y="160" font-size="19" fill="#486079" font-weight="400" text-anchor="middle">8</text>
+<text x="697" y="160" font-size="19" fill="#486079" font-weight="400" text-anchor="middle">9</text>
+<text x="754" y="160" font-size="19" fill="#486079" font-weight="400" text-anchor="middle">10</text>
+<text x="811" y="160" font-size="19" fill="#486079" font-weight="400" text-anchor="middle">11</text>
+<text x="868" y="160" font-size="19" fill="#486079" font-weight="400" text-anchor="middle">12</text>
+<text x="925" y="160" font-size="19" fill="#486079" font-weight="400" text-anchor="middle">13</text>
+<text x="982" y="160" font-size="19" fill="#486079" font-weight="400" text-anchor="middle">14</text>
+<text x="1039" y="160" font-size="19" fill="#486079" font-weight="400" text-anchor="middle">15</text>
+<text x="30" y="211" font-size="21" fill="#142e47" font-weight="700" text-anchor="start">Preset 后</text>
+<rect x="158" y="177" width="52" height="54" fill="#e5effc" rx="6"/>
+<text x="184" y="211" font-size="21" fill="#245ea2" font-weight="700" text-anchor="middle">A0</text>
+<rect x="215" y="177" width="52" height="54" fill="#e5effc" rx="6"/>
+<text x="241" y="211" font-size="21" fill="#245ea2" font-weight="700" text-anchor="middle">A1</text>
+<rect x="272" y="177" width="52" height="54" fill="#e5effc" rx="6"/>
+<text x="298" y="211" font-size="21" fill="#245ea2" font-weight="700" text-anchor="middle">A2</text>
+<rect x="329" y="177" width="52" height="54" fill="#e5effc" rx="6"/>
+<text x="355" y="211" font-size="21" fill="#245ea2" font-weight="700" text-anchor="middle">A3</text>
+<rect x="386" y="177" width="52" height="54" fill="#e5effc" rx="6"/>
+<text x="412" y="211" font-size="21" fill="#245ea2" font-weight="700" text-anchor="middle">A4</text>
+<rect x="443" y="177" width="52" height="54" fill="#e5effc" rx="6"/>
+<text x="469" y="211" font-size="21" fill="#245ea2" font-weight="700" text-anchor="middle">A5</text>
+<rect x="500" y="177" width="52" height="54" fill="#e5effc" rx="6"/>
+<text x="526" y="211" font-size="21" fill="#245ea2" font-weight="700" text-anchor="middle">A6</text>
+<rect x="557" y="177" width="52" height="54" fill="#e5effc" rx="6"/>
+<text x="583" y="211" font-size="21" fill="#245ea2" font-weight="700" text-anchor="middle">A7</text>
+<rect x="614" y="177" width="52" height="54" fill="#dbf4ec" rx="6"/>
+<text x="640" y="211" font-size="21" fill="#00746a" font-weight="700" text-anchor="middle">B0</text>
+<rect x="671" y="177" width="52" height="54" fill="#dbf4ec" rx="6"/>
+<text x="697" y="211" font-size="21" fill="#00746a" font-weight="700" text-anchor="middle">B1</text>
+<rect x="728" y="177" width="52" height="54" fill="#dbf4ec" rx="6"/>
+<text x="754" y="211" font-size="21" fill="#00746a" font-weight="700" text-anchor="middle">B2</text>
+<rect x="785" y="177" width="52" height="54" fill="#dbf4ec" rx="6"/>
+<text x="811" y="211" font-size="21" fill="#00746a" font-weight="700" text-anchor="middle">B3</text>
+<rect x="842" y="177" width="52" height="54" fill="#dbf4ec" rx="6"/>
+<text x="868" y="211" font-size="21" fill="#00746a" font-weight="700" text-anchor="middle">B4</text>
+<rect x="899" y="177" width="52" height="54" fill="#dbf4ec" rx="6"/>
+<text x="925" y="211" font-size="21" fill="#00746a" font-weight="700" text-anchor="middle">B5</text>
+<rect x="956" y="177" width="52" height="54" fill="#dbf4ec" rx="6"/>
+<text x="982" y="211" font-size="21" fill="#00746a" font-weight="700" text-anchor="middle">B6</text>
+<rect x="1013" y="177" width="52" height="54" fill="#dbf4ec" rx="6"/>
+<text x="1039" y="211" font-size="21" fill="#00746a" font-weight="700" text-anchor="middle">B7</text>
+<path d="M640 234 l-114 94" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<path d="M697 234 l-114 94" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<path d="M754 234 l-114 94" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<path d="M811 234 l-114 94" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<path d="M868 234 l-114 94" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<path d="M925 234 l-114 94" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<text x="30" y="280" font-size="22" fill="#00746a" font-weight="700" text-anchor="start">旧槽 8…13 → 新槽 6…11</text>
+<text x="30" y="314" font-size="19" fill="#486079" font-weight="400" text-anchor="start">原来的 A6、A7 被覆盖</text>
+<text x="30" y="366" font-size="21" fill="#142e47" font-weight="700" text-anchor="start">对齐后</text>
+<rect x="158" y="332" width="52" height="54" fill="#e5effc" rx="6"/>
+<text x="184" y="366" font-size="21" fill="#245ea2" font-weight="700" text-anchor="middle">A0</text>
+<rect x="215" y="332" width="52" height="54" fill="#e5effc" rx="6"/>
+<text x="241" y="366" font-size="21" fill="#245ea2" font-weight="700" text-anchor="middle">A1</text>
+<rect x="272" y="332" width="52" height="54" fill="#e5effc" rx="6"/>
+<text x="298" y="366" font-size="21" fill="#245ea2" font-weight="700" text-anchor="middle">A2</text>
+<rect x="329" y="332" width="52" height="54" fill="#e5effc" rx="6"/>
+<text x="355" y="366" font-size="21" fill="#245ea2" font-weight="700" text-anchor="middle">A3</text>
+<rect x="386" y="332" width="52" height="54" fill="#e5effc" rx="6"/>
+<text x="412" y="366" font-size="21" fill="#245ea2" font-weight="700" text-anchor="middle">A4</text>
+<rect x="443" y="332" width="52" height="54" fill="#e5effc" rx="6"/>
+<text x="469" y="366" font-size="21" fill="#245ea2" font-weight="700" text-anchor="middle">A5</text>
+<rect x="500" y="332" width="52" height="54" fill="#dbf4ec" rx="6"/>
+<text x="526" y="366" font-size="21" fill="#00746a" font-weight="700" text-anchor="middle">B0</text>
+<rect x="557" y="332" width="52" height="54" fill="#dbf4ec" rx="6"/>
+<text x="583" y="366" font-size="21" fill="#00746a" font-weight="700" text-anchor="middle">B1</text>
+<rect x="614" y="332" width="52" height="54" fill="#dbf4ec" rx="6"/>
+<text x="640" y="366" font-size="21" fill="#00746a" font-weight="700" text-anchor="middle">B2</text>
+<rect x="671" y="332" width="52" height="54" fill="#dbf4ec" rx="6"/>
+<text x="697" y="366" font-size="21" fill="#00746a" font-weight="700" text-anchor="middle">B3</text>
+<rect x="728" y="332" width="52" height="54" fill="#dbf4ec" rx="6"/>
+<text x="754" y="366" font-size="21" fill="#00746a" font-weight="700" text-anchor="middle">B4</text>
+<rect x="785" y="332" width="52" height="54" fill="#dbf4ec" rx="6"/>
+<text x="811" y="366" font-size="21" fill="#00746a" font-weight="700" text-anchor="middle">B5</text>
+<rect x="842" y="332" width="52" height="54" fill="#ebeff4" rx="6"/>
+<text x="868" y="366" font-size="21" fill="#486079" font-weight="700" text-anchor="middle">–</text>
+<rect x="899" y="332" width="52" height="54" fill="#ebeff4" rx="6"/>
+<text x="925" y="366" font-size="21" fill="#486079" font-weight="700" text-anchor="middle">–</text>
+<rect x="956" y="332" width="52" height="54" fill="#ebeff4" rx="6"/>
+<text x="982" y="366" font-size="21" fill="#486079" font-weight="700" text-anchor="middle">–</text>
+<rect x="1013" y="332" width="52" height="54" fill="#ebeff4" rx="6"/>
+<text x="1039" y="366" font-size="21" fill="#486079" font-weight="700" text-anchor="middle">–</text>
+<rect x="158" y="400" width="337" height="58" fill="#245ea2" rx="12"/>
+<rect x="500" y="400" width="337" height="58" fill="#00746a" rx="12"/>
+<text x="327" y="437" font-size="22" fill="#fff" font-weight="700" text-anchor="middle">槽 0…5   ·   第一棵树</text>
+<text x="669" y="437" font-size="22" fill="#fff" font-weight="700" text-anchor="middle">槽 6…11   ·   第二棵树</text>
+<text x="950" y="436" font-size="20" fill="#486079" font-weight="400" text-anchor="middle">超出有效范围</text>
+<text x="32" y="506" font-size="21" fill="#142e47" font-weight="500" text-anchor="start">配对示例    槽 0 与槽 6 对应同一条本地路径。两者的环邻居相同，跨机树边分别填写。</text>
+<text x="32" y="546" font-size="21" fill="#486079" font-weight="400" text-anchor="start">Postset 更新数量    min(32, 2 × 6) = 12。之后才判断 CollNet 扩容和用户上下限。</text>
+</g></svg>

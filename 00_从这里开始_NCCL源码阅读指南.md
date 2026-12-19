@@ -27,7 +27,7 @@ GitHub不会直接运行仓库中的HTML：打开文件页面，使用 Download 
 | --- | --- | --- |
 | 01 | [通信原语与算法图解](docs/zh_CN/01_通信原语与算法图解.md) | 分片、slice/step、七类原语、Simple/LL/LL128、Ring/Tree/CollNet/P2P |
 | 02 | [Ring五类集合通信源码精读](docs/zh_CN/02_Ring五类集合通信_源码精读.md) | AllReduce、AllGather、ReduceScatter、Broadcast、Reduce逐段推导 |
-| 03 | [初始化、Channel生成与Kernel执行](docs/zh_CN/03_初始化_Channel生成与Kernel执行.md) | 拓扑搜索、图拼接、调优、入队、Group、CUDA Graph与kernel提交 |
+| 03 | [初始化、Channel生成与Kernel执行](docs/zh_CN/03_初始化_Channel生成与Kernel执行.md) | [集合通道生成](docs/zh_CN/03_初始化_Channel生成与Kernel执行.md#channel-count)、[单次操作选通道](docs/zh_CN/03_初始化_Channel生成与Kernel执行.md#channel-op)、[P2P 计算](docs/zh_CN/03_初始化_Channel生成与Kernel执行.md#channel-p2p)、入队与 GPU 执行 |
 | 04 | [Proxy、RDMA与QP/MR资源核算](docs/zh_CN/04_Proxy_RDMA与QP_MR资源核算.md) | 网络状态机、IB连接、注册缓存、flush、资源作用域和计数 |
 | 05 | [全部函数内部步骤文件索引](docs/zh_CN/05_全部函数内部步骤_文件索引.md) | 按文件查找函数与分支、循环和完整函数体 |
 | 06 | [按问题查找源码](docs/zh_CN/06_按问题查找源码.md) | 需求/问题到源码入口的映射，以及逐文件覆盖表 |

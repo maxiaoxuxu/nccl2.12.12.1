@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="560" viewBox="0 0 1100 560" role="img" aria-labelledby="title"><title id="title">03    同一份 128 MiB 输入，8 路走两轮，16 路走一轮</title>
+<defs><marker id="arr" markerWidth="8" markerHeight="8" refX="6.7" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 Z" fill="#56758c"/></marker></defs>
+<g font-family="Noto Sans CJK SC,Microsoft YaHei,PingFang SC,sans-serif">
+<rect x="0" y="0" width="1100" height="560" fill="#f7fafd" rx="16"/>
+<rect x="0" y="0" width="1100" height="72" fill="#142e47" rx="0"/>
+<text x="32" y="47" font-size="28" fill="#fff" font-weight="700" text-anchor="start">03    同一份 128 MiB 输入，8 路走两轮，16 路走一轮</text>
+<text x="32" y="112" font-size="21" fill="#486079" font-weight="400" text-anchor="start">Ring AllReduce   /   4 个 rank   /   Simple   /   每格是一个 bid 在一轮中负责的 8 MiB</text>
+<text x="32" y="161" font-size="24" fill="#142e47" font-weight="700" text-anchor="start">8 路</text>
+<text x="363" y="160" font-size="20" fill="#245ea2" font-weight="700" text-anchor="middle">第 1 轮   ·   0 到 64 MiB</text>
+<text x="835" y="160" font-size="20" fill="#00746a" font-weight="700" text-anchor="middle">第 2 轮   ·   64 到 128 MiB</text>
+<rect x="128" y="178" width="56" height="54" fill="#245ea2" rx="6"/>
+<text x="156" y="212" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">0</text>
+<rect x="187" y="178" width="56" height="54" fill="#245ea2" rx="6"/>
+<text x="215" y="212" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">1</text>
+<rect x="246" y="178" width="56" height="54" fill="#245ea2" rx="6"/>
+<text x="274" y="212" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">2</text>
+<rect x="305" y="178" width="56" height="54" fill="#245ea2" rx="6"/>
+<text x="333" y="212" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">3</text>
+<rect x="364" y="178" width="56" height="54" fill="#245ea2" rx="6"/>
+<text x="392" y="212" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">4</text>
+<rect x="423" y="178" width="56" height="54" fill="#245ea2" rx="6"/>
+<text x="451" y="212" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">5</text>
+<rect x="482" y="178" width="56" height="54" fill="#245ea2" rx="6"/>
+<text x="510" y="212" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">6</text>
+<rect x="541" y="178" width="56" height="54" fill="#245ea2" rx="6"/>
+<text x="569" y="212" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">7</text>
+<rect x="600" y="178" width="56" height="54" fill="#00746a" rx="6"/>
+<text x="628" y="212" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">0</text>
+<rect x="659" y="178" width="56" height="54" fill="#00746a" rx="6"/>
+<text x="687" y="212" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">1</text>
+<rect x="718" y="178" width="56" height="54" fill="#00746a" rx="6"/>
+<text x="746" y="212" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">2</text>
+<rect x="777" y="178" width="56" height="54" fill="#00746a" rx="6"/>
+<text x="805" y="212" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">3</text>
+<rect x="836" y="178" width="56" height="54" fill="#00746a" rx="6"/>
+<text x="864" y="212" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">4</text>
+<rect x="895" y="178" width="56" height="54" fill="#00746a" rx="6"/>
+<text x="923" y="212" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">5</text>
+<rect x="954" y="178" width="56" height="54" fill="#00746a" rx="6"/>
+<text x="982" y="212" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">6</text>
+<rect x="1013" y="178" width="56" height="54" fill="#00746a" rx="6"/>
+<text x="1041" y="212" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">7</text>
+<text x="32" y="282" font-size="24" fill="#142e47" font-weight="700" text-anchor="start">16 路</text>
+<text x="600" y="280" font-size="21" fill="#245ea2" font-weight="700" text-anchor="middle">第 1 轮   ·   0 到 128 MiB</text>
+<rect x="128" y="298" width="56" height="54" fill="#245ea2" rx="6"/>
+<text x="156" y="332" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">0</text>
+<rect x="187" y="298" width="56" height="54" fill="#245ea2" rx="6"/>
+<text x="215" y="332" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">1</text>
+<rect x="246" y="298" width="56" height="54" fill="#245ea2" rx="6"/>
+<text x="274" y="332" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">2</text>
+<rect x="305" y="298" width="56" height="54" fill="#245ea2" rx="6"/>
+<text x="333" y="332" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">3</text>
+<rect x="364" y="298" width="56" height="54" fill="#245ea2" rx="6"/>
+<text x="392" y="332" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">4</text>
+<rect x="423" y="298" width="56" height="54" fill="#245ea2" rx="6"/>
+<text x="451" y="332" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">5</text>
+<rect x="482" y="298" width="56" height="54" fill="#245ea2" rx="6"/>
+<text x="510" y="332" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">6</text>
+<rect x="541" y="298" width="56" height="54" fill="#245ea2" rx="6"/>
+<text x="569" y="332" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">7</text>
+<rect x="600" y="298" width="56" height="54" fill="#245ea2" rx="6"/>
+<text x="628" y="332" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">8</text>
+<rect x="659" y="298" width="56" height="54" fill="#245ea2" rx="6"/>
+<text x="687" y="332" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">9</text>
+<rect x="718" y="298" width="56" height="54" fill="#245ea2" rx="6"/>
+<text x="746" y="332" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">10</text>
+<rect x="777" y="298" width="56" height="54" fill="#245ea2" rx="6"/>
+<text x="805" y="332" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">11</text>
+<rect x="836" y="298" width="56" height="54" fill="#245ea2" rx="6"/>
+<text x="864" y="332" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">12</text>
+<rect x="895" y="298" width="56" height="54" fill="#245ea2" rx="6"/>
+<text x="923" y="332" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">13</text>
+<rect x="954" y="298" width="56" height="54" fill="#245ea2" rx="6"/>
+<text x="982" y="332" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">14</text>
+<rect x="1013" y="298" width="56" height="54" fill="#245ea2" rx="6"/>
+<text x="1041" y="332" font-size="21" fill="#fff" font-weight="700" text-anchor="middle">15</text>
+<path d="M332 355 L195 416" stroke="#56758c" stroke-width="2.5" fill="none"/>
+<path d="M361 355 L650 416" stroke="#56758c" stroke-width="2.5" fill="none"/>
+<text x="32" y="451" font-size="22" fill="#142e47" font-weight="700" text-anchor="start">放大 bid 3</text>
+<rect x="195" y="417" width="112" height="56" fill="#e5effc" rx="6"/>
+<text x="251" y="452" font-size="21" fill="#245ea2" font-weight="700" text-anchor="middle">块 0</text>
+<rect x="311" y="417" width="112" height="56" fill="#e5effc" rx="6"/>
+<text x="367" y="452" font-size="21" fill="#245ea2" font-weight="700" text-anchor="middle">块 1</text>
+<rect x="427" y="417" width="112" height="56" fill="#e5effc" rx="6"/>
+<text x="483" y="452" font-size="21" fill="#245ea2" font-weight="700" text-anchor="middle">块 2</text>
+<rect x="543" y="417" width="112" height="56" fill="#e5effc" rx="6"/>
+<text x="599" y="452" font-size="21" fill="#245ea2" font-weight="700" text-anchor="middle">块 3</text>
+<text x="195" y="512" font-size="19" fill="#486079" font-weight="400" text-anchor="start">24 MiB</text>
+<text x="653" y="512" font-size="19" fill="#486079" font-weight="400" text-anchor="middle">32 MiB</text>
+<text x="424" y="512" font-size="21" fill="#245ea2" font-weight="700" text-anchor="middle">4 块 × 2 MiB</text>
+<text x="710" y="425" font-size="22" fill="#142e47" font-weight="600" text-anchor="start">每轮 6 个算法步</text>
+<text x="710" y="466" font-size="21" fill="#486079" font-weight="400" text-anchor="start">每个算法步占 4 个协议步</text>
+<text x="710" y="507" font-size="21" fill="#486079" font-weight="400" text-anchor="start">每条代理操作每轮计 24 步</text>
+</g></svg>

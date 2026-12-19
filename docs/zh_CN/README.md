@@ -116,6 +116,8 @@ CUDA stream 则描述应用侧执行顺序。它既不是 channel，也不等同
 
 同一 channel 存在 Ring 和 Tree 信息，并不意味着一次操作同时运行两套算法。调度器为工作选定其中一种。另一方面，初始化已经建立的不同算法连接可能同时驻留，因此“当前使用的边”与“已经分配的边”必须分别统计。
 
+[第 03 章逐步推导通道数](03_初始化_Channel生成与Kernel执行.md#channel-count)，可直接看 [单次 AllReduce 的通道数](03_初始化_Channel生成与Kernel执行.md#channel-op)、[128 个 rank 时一次发送如何选通道](03_初始化_Channel生成与Kernel执行.md#channel-send-example) 和 [日志核对方法](03_初始化_Channel生成与Kernel执行.md#channel-debug)。
+
 本版本 `MAXCHANNELS=32`，但这只是结构容量上限。Ring 初始搜索上限为 16，后续可以复制/限制；某个操作又可能只用其中一部分 channel。历史日志中的 8 或 16 通道都需要结合实际配置和搜索结果解读。
 
 ## 6. peer、connector 与 connIndex
