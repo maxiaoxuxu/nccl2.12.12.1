@@ -10,6 +10,8 @@
 
 ## 阅读目录
 
+**图示更新说明：** 核心图文件已重绘，不只增加正文。每层以源码函数为入口、结构体字段为输入输出，显示变量计算及下层用途。Ring 三协议、Tree 三协议、CollNet 的独立放大图保留原有协议行/有效区细节，并在前面增加字段传递和逐层推导图。
+
 章节、算例和查阅区都可以返回本节开头或阅读目录。离线版右下角的「返回上次阅读位置」会回到点击内部链接之前的页面位置。
 
 **正文顺读**
@@ -153,7 +155,7 @@ flowchart TD
 
 #### 1.2.1 切分计算所需的宏与单位
 
-![ 宏定义到容量、步宽、工作项和计划池的依赖图](proxy-data-diagrams/chapter14-macro-dependencies.svg)
+![宏定义到容量、步宽、工作项和计划池的依赖图](proxy-data-diagrams/chapter14-macro-dependencies.svg)
 
 
 | 文件与宏定义（源码表达式） | 用途 |
@@ -193,7 +195,7 @@ flowchart TD
 
 #### 1.2.2 集合通信与逐点通信：完整主干调用图
 
-![ 从集合或逐点 API 到 Host 工作项、GPU 执行和 Proxy 运行时的主干调用图](proxy-data-diagrams/chapter14-call-chain.svg)
+![从集合或逐点 API 到 Host 工作项、GPU 执行和 Proxy 运行时的主干调用图](proxy-data-diagrams/chapter14-call-chain.svg)
 
 
 以下是正常非 CUDA Graph 路径；箭头表示直接调用或明确标注的函数表分发，两个运行线程之间用发布/读取表示，不画成互相调用。
@@ -251,6 +253,9 @@ ncclEnqueueHostSetup<0> [enqueue.cc]
 源码：[enqueue.cc](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/enqueue.cc) · [group.cc](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/group.cc) · [proxy.cc](https://github.com/maxiaoxuxu/nccl2.12.12.1/blob/ace0cc995277ceeeb48dc404073c561ba5630a45/src/proxy.cc)。
 
 #### 1.2.3 两张任务单如何共享同一份切分语义（字段血缘图）
+
+![ncclInfo 到 ncclWorkElem、ncclProxyOp、ncclProxyArgs 与协议槽的字段传递关系](proxy-data-diagrams/chapter14-field-flow.svg)
+
 
 ```text
 应用参数           ncclInfo（Host 临时规划）
@@ -498,7 +503,7 @@ Host 按 `AllReduce + Ring` 写入 `info->pattern=ncclPatternRingTwice`。`getLo
 
 #### 5.3.1 计算完成后的 Ring Simple 总放大图
 
-![Ring Simple 数据切分图，在每个算式旁标明参数和单位，沿虚线放大整轮、首尾块、片、协议槽和槽内元素](proxy-data-diagrams/data-slicing-hierarchy.svg)
+![新版 Ring Simple 数据切分图：宏、Host 规划、两张任务单、GPU 轮块片、连接进度和网络交接](proxy-data-diagrams/data-slicing-hierarchy.svg)
 
 **新版图按函数和结构体逐层连接。** 从 API 和宏推导容量、步宽、轮数，再通过 ncclWorkElem 与 ncclProxyOp 分成两条路径。用户块、原语片、连接逻辑步和物理槽都有独立的可视化条带，最终汇合到同一片的 sizesFifo、tail 和网络请求。
 
@@ -517,7 +522,7 @@ Host 按 `AllReduce + Ring` 写入 `info->pattern=ncclPatternRingTwice`。`getLo
 
 #### 6.0.1 不是“集合走 NET、逐点走 P2P”：按方向连接的回调分发
 
-![ 连接回调筛选、共享计划池、本地运行组和运行态进度图](proxy-data-diagrams/chapter14-proxy-dispatch.svg)
+![连接回调筛选、共享计划池、本地运行组和运行态进度图](proxy-data-diagrams/chapter14-proxy-dispatch.svg)
 
 
 ```text
