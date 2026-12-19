@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="656" viewBox="0 0 1100 656" role="img" aria-labelledby="title"><title id="title">机器 A 怎样选第二条环    先看方向，再看余额</title>
+<defs><marker id="a0" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#235d9b"/></marker><marker id="a1" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#007568"/></marker><marker id="a2" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#96490b"/></marker></defs>
+<g font-family="Noto Sans CJK SC,Microsoft YaHei,PingFang SC,sans-serif">
+<rect x="0" y="0" width="1100" height="656" fill="#f7fafd" rx="14"/>
+<rect x="0" y="0" width="1100" height="72" fill="#142e47" rx="0"/>
+<text x="31" y="47" fill="#fff" font-size="27" font-weight="700" text-anchor="start">机器 A 怎样选第二条环    先看方向，再看余额</text>
+<text x="31" y="110" fill="#142e47" font-size="21" font-weight="500" text-anchor="start">每段都要 12 GB/s。箭头上是尝试前的可用带宽，入口与出口各自最多 24 GB/s。</text>
+<rect x="25" y="135" width="1050" height="151" fill="#fff" rx="10"/>
+<text x="48" y="167" fill="#007568" font-size="21" font-weight="700" text-anchor="start">第一条通过</text>
+<rect x="57" y="187" width="155" height="52" fill="#e9eff5" rx="10"/>
+<text x="134" y="221" fill="#445e74" font-size="21" font-weight="700" text-anchor="middle">网卡接收</text>
+<rect x="328" y="187" width="155" height="52" fill="#e4effd" rx="10"/>
+<text x="405" y="221" fill="#235d9b" font-size="21" font-weight="700" text-anchor="middle">GPU 0</text>
+<rect x="618" y="187" width="155" height="52" fill="#e4effd" rx="10"/>
+<text x="695" y="221" fill="#235d9b" font-size="21" font-weight="700" text-anchor="middle">GPU 1</text>
+<rect x="889" y="187" width="155" height="52" fill="#e9eff5" rx="10"/>
+<text x="966" y="221" fill="#445e74" font-size="21" font-weight="700" text-anchor="middle">网卡发送</text>
+<path d="M215 213L322 213" fill="none" stroke="#007568" stroke-width="3" marker-end="url(#a1)"/>
+<text x="267" y="199" fill="#007568" font-size="22" font-weight="700" text-anchor="middle">24</text>
+<path d="M486 213L612 213" fill="none" stroke="#235d9b" stroke-width="3" marker-end="url(#a0)"/>
+<text x="550" y="199" fill="#235d9b" font-size="22" font-weight="700" text-anchor="middle">22</text>
+<path d="M776 213L885 213" fill="none" stroke="#007568" stroke-width="3" marker-end="url(#a1)"/>
+<text x="830" y="199" fill="#007568" font-size="22" font-weight="700" text-anchor="middle">24</text>
+<text x="48" y="270" fill="#142e47" font-size="19" font-weight="500" text-anchor="start">正向用掉 12，剩 10。反向还没用过，仍有 22。</text>
+<rect x="25" y="303" width="1050" height="151" fill="#fff" rx="10"/>
+<text x="48" y="335" fill="#96490b" font-size="21" font-weight="700" text-anchor="start">第二条照原顺序走，失败</text>
+<rect x="57" y="355" width="155" height="52" fill="#e9eff5" rx="10"/>
+<text x="134" y="389" fill="#445e74" font-size="21" font-weight="700" text-anchor="middle">网卡接收</text>
+<rect x="328" y="355" width="155" height="52" fill="#e4effd" rx="10"/>
+<text x="405" y="389" fill="#235d9b" font-size="21" font-weight="700" text-anchor="middle">GPU 0</text>
+<rect x="618" y="355" width="155" height="52" fill="#e4effd" rx="10"/>
+<text x="695" y="389" fill="#235d9b" font-size="21" font-weight="700" text-anchor="middle">GPU 1</text>
+<rect x="889" y="355" width="155" height="52" fill="#e9eff5" rx="10"/>
+<text x="966" y="389" fill="#445e74" font-size="21" font-weight="700" text-anchor="middle">网卡发送</text>
+<path d="M215 381L322 381" fill="none" stroke="#007568" stroke-width="3" marker-end="url(#a1)"/>
+<text x="267" y="367" fill="#007568" font-size="22" font-weight="700" text-anchor="middle">12</text>
+<path d="M486 381h49M565 381h47" fill="none" stroke="#96490b" stroke-width="3"/>
+<path d="M541 372l18 18M541 390l18 -18" fill="none" stroke="#96490b" stroke-width="3"/>
+<text x="550" y="360" fill="#96490b" font-size="20" font-weight="700" text-anchor="middle">10 &lt; 12</text>
+<text x="831" y="387" fill="#445e74" font-size="18" font-weight="400" text-anchor="middle">未尝试</text>
+<text x="48" y="438" fill="#142e47" font-size="19" font-weight="500" text-anchor="start">10 小于 12，走不到 GPU 1。退还本次入口，第一条继续保留。</text>
+<rect x="25" y="471" width="1050" height="151" fill="#fff" rx="10"/>
+<text x="48" y="503" fill="#007568" font-size="21" font-weight="700" text-anchor="start">第二条交换两张卡的顺序，通过</text>
+<rect x="57" y="523" width="155" height="52" fill="#e9eff5" rx="10"/>
+<text x="134" y="557" fill="#445e74" font-size="21" font-weight="700" text-anchor="middle">网卡接收</text>
+<rect x="328" y="523" width="155" height="52" fill="#e4effd" rx="10"/>
+<text x="405" y="557" fill="#235d9b" font-size="21" font-weight="700" text-anchor="middle">GPU 1</text>
+<rect x="618" y="523" width="155" height="52" fill="#e4effd" rx="10"/>
+<text x="695" y="557" fill="#235d9b" font-size="21" font-weight="700" text-anchor="middle">GPU 0</text>
+<rect x="889" y="523" width="155" height="52" fill="#e9eff5" rx="10"/>
+<text x="966" y="557" fill="#445e74" font-size="21" font-weight="700" text-anchor="middle">网卡发送</text>
+<path d="M215 549L322 549" fill="none" stroke="#007568" stroke-width="3" marker-end="url(#a1)"/>
+<text x="267" y="535" fill="#007568" font-size="22" font-weight="700" text-anchor="middle">12</text>
+<path d="M486 549L612 549" fill="none" stroke="#235d9b" stroke-width="3" marker-end="url(#a0)"/>
+<text x="550" y="535" fill="#235d9b" font-size="22" font-weight="700" text-anchor="middle">22</text>
+<path d="M776 549L885 549" fill="none" stroke="#007568" stroke-width="3" marker-end="url(#a1)"/>
+<text x="830" y="535" fill="#007568" font-size="22" font-weight="700" text-anchor="middle">12</text>
+<text x="48" y="606" fill="#142e47" font-size="19" font-weight="500" text-anchor="start">反向有 22，能扣 12。两条都通过后，入口和出口各剩 0。</text>
+</g></svg>
