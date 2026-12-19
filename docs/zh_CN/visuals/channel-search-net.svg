@@ -1,0 +1,300 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="2575" viewBox="0 0 1200 2575" role="img" aria-labelledby="title desc">
+<title id="title">有 NET　两机各四卡，为什么 Tree 要降到 7？</title><desc id="desc">上方画出本机接线。按事件编号向下读 Ring 和 Tree 的占用、失败、恢复和拼接。</desc>
+<defs>
+<marker id="arr0" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8Z" fill="#205d9a"/></marker>
+<marker id="arr1" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8Z" fill="#006e61"/></marker>
+<marker id="arr2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8Z" fill="#9f4611"/></marker>
+<marker id="arr3" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8Z" fill="#445e74"/></marker>
+<marker id="arr4" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8Z" fill="#a52c27"/></marker>
+</defs><g font-family="Noto Sans CJK SC,Microsoft YaHei,PingFang SC,sans-serif">
+<rect x="0" y="0" width="1200" height="2700" rx="0" fill="#f3f7fb" stroke="none" stroke-width="2" />
+<rect x="0" y="0" width="1200" height="115" rx="0" fill="#142f49" stroke="none" stroke-width="2" />
+<text x="38" y="52" text-anchor="start" fill="#ffffff" font-size="35" font-weight="700">有 NET　两机各四卡，为什么 Tree 要降到 7？</text>
+<text x="40" y="92" text-anchor="start" fill="#cce2f0" font-size="21" font-weight="500">NCCL 2.12.12    /    rank 0 本地搜索    /    数值均为单方向 GB/s    /    # 表示所选轮次内的事件</text>
+<rect x="32" y="137" width="50" height="47" rx="9" fill="#142f49" stroke="none" stroke-width="2" />
+<text x="57" y="170" text-anchor="middle" fill="#ffffff" font-size="26" font-weight="700">1</text>
+<text x="100" y="171" text-anchor="start" fill="#142f49" font-size="28" font-weight="700">先看算例的接线，再看搜索走了哪几跳</text>
+<text x="1166" y="170" text-anchor="end" fill="#445e74" font-size="20" font-weight="500">ncclTopoComputePaths</text>
+<rect x="32" y="202" width="1136" height="246" rx="10" fill="#ffffff" stroke="#c3d4e4" stroke-width="2" />
+<rect x="62" y="231" width="136" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="130.0" y="263" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">GPU 0</text>
+<path d="M130 279v66" fill="none" stroke="#205d9a" stroke-width="4" stroke-linejoin="round"  />
+<text x="140" y="319" text-anchor="start" fill="#205d9a" font-size="20" font-weight="600">PCIe 12</text>
+<rect x="324" y="231" width="136" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="392.0" y="263" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">GPU 2</text>
+<path d="M392 279v66" fill="none" stroke="#205d9a" stroke-width="4" stroke-linejoin="round"  />
+<text x="402" y="319" text-anchor="start" fill="#205d9a" font-size="20" font-weight="600">PCIe 12</text>
+<rect x="622" y="231" width="136" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="690.0" y="263" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">GPU 1</text>
+<path d="M690 279v66" fill="none" stroke="#205d9a" stroke-width="4" stroke-linejoin="round"  />
+<text x="700" y="319" text-anchor="start" fill="#205d9a" font-size="20" font-weight="600">PCIe 12</text>
+<rect x="884" y="231" width="136" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="952.0" y="263" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">GPU 3</text>
+<path d="M952 279v66" fill="none" stroke="#205d9a" stroke-width="4" stroke-linejoin="round"  />
+<text x="962" y="319" text-anchor="start" fill="#205d9a" font-size="20" font-weight="600">PCIe 12</text>
+<path d="M198 255h126" fill="none" stroke="#006e61" stroke-width="5" stroke-linejoin="round"  />
+<text x="261" y="242" text-anchor="middle" fill="#006e61" font-size="19" font-weight="600">NVLink 22</text>
+<path d="M758 255h126" fill="none" stroke="#006e61" stroke-width="5" stroke-linejoin="round"  />
+<text x="821" y="242" text-anchor="middle" fill="#006e61" font-size="19" font-weight="600">NVLink 22</text>
+<rect x="63" y="345" width="958" height="46" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="542" y="376" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="600">PCIe 交换机 P     ·     四个独立的双向端口</text>
+<path d="M1021 368H1094V315" fill="none" stroke="#9f4611" stroke-width="4" stroke-linejoin="round"  />
+<path d="M1094 262V237" fill="none" stroke="#9f4611" stroke-width="4" stroke-linejoin="round"  />
+<rect x="1043" y="213" width="102" height="48" rx="10" fill="#ffefd5" stroke="none" stroke-width="2" />
+<text x="1094.0" y="245" text-anchor="middle" fill="#9f4611" font-size="22" font-weight="700">N0</text>
+<rect x="1043" y="270" width="102" height="48" rx="10" fill="#ffefd5" stroke="none" stroke-width="2" />
+<text x="1094.0" y="302" text-anchor="middle" fill="#9f4611" font-size="22" font-weight="700">C0</text>
+<text x="1102" y="347" text-anchor="start" fill="#9f4611" font-size="19" font-weight="600">24</text>
+<text x="45" y="427" text-anchor="start" fill="#445e74" font-size="21" font-weight="500">C0 为网卡控制器，P ↔ C0 ↔ N0 每方向 24。N0 另计端口额度 24。机器 B 的卡号加 4。</text>
+<rect x="32" y="472" width="50" height="47" rx="9" fill="#142f49" stroke="none" stroke-width="2" />
+<text x="57" y="505" text-anchor="middle" fill="#ffffff" font-size="26" font-weight="700">2</text>
+<text x="100" y="506" text-anchor="start" fill="#142f49" font-size="28" font-weight="700">Ring　首卡接收，末卡送出，单机不闭环</text>
+<text x="1166" y="505" text-anchor="end" fill="#445e74" font-size="20" font-weight="500">第 6 轮   ·   每跳扣 12</text>
+<rect x="32" y="536" width="1136" height="62" rx="10" fill="#ffffff" stroke="#c3d4e4" stroke-width="2" />
+<text x="50" y="576" text-anchor="start" fill="#142f49" font-size="21" font-weight="700">第 0 条  #106 起</text>
+<rect x="225.0" y="543" width="56" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="253.0" y="575" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">N0</text>
+<path d="M284.0 578H392.8" fill="none" stroke="#9f4611" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr2)" />
+<text x="338.9" y="567" text-anchor="middle" fill="#9f4611" font-size="18" font-weight="600">NET经C0/P</text>
+<rect x="396.8" y="543" width="56" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="424.8" y="575" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">0</text>
+<path d="M455.8 578H564.6" fill="none" stroke="#006e61" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr1)" />
+<text x="510.70000000000005" y="567" text-anchor="middle" fill="#006e61" font-size="18" font-weight="600">NVLink</text>
+<rect x="568.6" y="543" width="56" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="596.6" y="575" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">2</text>
+<path d="M627.6000000000001 578H736.4000000000001" fill="none" stroke="#205d9a" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr0)" />
+<text x="682.5000000000001" y="567" text-anchor="middle" fill="#205d9a" font-size="18" font-weight="600">PCIe经P</text>
+<rect x="740.4000000000001" y="543" width="56" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="768.4000000000001" y="575" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">1</text>
+<path d="M799.4000000000001 578H908.2" fill="none" stroke="#006e61" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr1)" />
+<text x="854.3000000000001" y="567" text-anchor="middle" fill="#006e61" font-size="18" font-weight="600">NVLink</text>
+<rect x="912.2" y="543" width="56" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="940.2" y="575" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">3</text>
+<path d="M971.2 578H1080.0" fill="none" stroke="#9f4611" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr2)" />
+<text x="1026.1" y="567" text-anchor="middle" fill="#9f4611" font-size="18" font-weight="600">NET经P/C0</text>
+<rect x="1084.0" y="543" width="56" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="1112.0" y="575" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">N0</text>
+<rect x="32" y="617" width="1136" height="56" rx="10" fill="#ffffff" stroke="none" stroke-width="2" />
+<rect x="32" y="617" width="160" height="56" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="112" y="653.0" text-anchor="middle" fill="#205d9a" font-size="20" font-weight="600">#135</text>
+<text x="212" y="653.0" text-anchor="start" fill="#142f49" font-size="21" font-weight="600">第 0 条完成，占 10 跳</text>
+<text x="637" y="653.0" text-anchor="start" fill="#205d9a" font-size="20" font-weight="500">入口占 P → 0，中间占 P → 1，二者都余 0。</text>
+<rect x="32" y="677" width="1136" height="56" rx="10" fill="#ffffff" stroke="none" stroke-width="2" />
+<rect x="32" y="677" width="160" height="56" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="112" y="713.0" text-anchor="middle" fill="#205d9a" font-size="20" font-weight="600">#137</text>
+<text x="212" y="713.0" text-anchor="start" fill="#142f49" font-size="21" font-weight="600">第 1 条先预留端口</text>
+<text x="637" y="713.0" text-anchor="start" fill="#205d9a" font-size="20" font-weight="500">端口 12 → 0，接下来在同一端口试不同首卡。</text>
+<rect x="32" y="737" width="1136" height="56" rx="10" fill="#ffffff" stroke="none" stroke-width="2" />
+<rect x="32" y="737" width="160" height="56" rx="10" fill="#fce5df" stroke="none" stroke-width="2" />
+<text x="112" y="773.0" text-anchor="middle" fill="#a52c27" font-size="20" font-weight="600">#139–142</text>
+<text x="212" y="773.0" text-anchor="start" fill="#142f49" font-size="21" font-weight="600">重放 N0 → C0 → P → 0</text>
+<text x="637" y="773.0" text-anchor="start" fill="#a52c27" font-size="20" font-weight="500">前两跳 12 → 0。第三跳余 0，无法再扣 12。</text>
+<rect x="32" y="797" width="1136" height="56" rx="10" fill="#ffffff" stroke="none" stroke-width="2" />
+<rect x="32" y="797" width="160" height="56" rx="10" fill="#ffefd5" stroke="none" stroke-width="2" />
+<text x="112" y="833.0" text-anchor="middle" fill="#9f4611" font-size="20" font-weight="600">#143–145</text>
+<text x="212" y="833.0" text-anchor="start" fill="#142f49" font-size="21" font-weight="600">rewind 只退已通过的两跳</text>
+<text x="637" y="833.0" text-anchor="start" fill="#9f4611" font-size="20" font-weight="500">N0 → C0 和 C0 → P 都恢复到 12。端口仍余 0。</text>
+<rect x="32" y="857" width="1136" height="56" rx="10" fill="#ffffff" stroke="none" stroke-width="2" />
+<rect x="32" y="857" width="160" height="56" rx="10" fill="#dcf5ec" stroke="none" stroke-width="2" />
+<text x="112" y="893.0" text-anchor="middle" fill="#006e61" font-size="20" font-weight="600">#158–168</text>
+<text x="212" y="893.0" text-anchor="start" fill="#142f49" font-size="21" font-weight="600">首卡 1 也失败，换 2</text>
+<text x="637" y="893.0" text-anchor="start" fill="#006e61" font-size="20" font-weight="500">P → 2 还有 12，入口的三跳全部通过。</text>
+<rect x="32" y="917" width="1136" height="56" rx="10" fill="#ffffff" stroke="none" stroke-width="2" />
+<rect x="32" y="917" width="160" height="56" rx="10" fill="#dcf5ec" stroke="none" stroke-width="2" />
+<text x="112" y="953.0" text-anchor="middle" fill="#006e61" font-size="20" font-weight="600">#169–192</text>
+<text x="212" y="953.0" text-anchor="start" fill="#142f49" font-size="21" font-weight="600">再走 2 → 0 → P → 3 → 1，出网</text>
+<text x="637" y="953.0" text-anchor="start" fill="#006e61" font-size="20" font-weight="500">共 20 跳。保存 2 条，端口已用满。</text>
+<rect x="32" y="992" width="1136" height="62" rx="10" fill="#ffffff" stroke="#c3d4e4" stroke-width="2" />
+<text x="50" y="1032" text-anchor="start" fill="#142f49" font-size="21" font-weight="700">第 1 条  #192 存</text>
+<rect x="225.0" y="999" width="56" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="253.0" y="1031" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">N0</text>
+<path d="M284.0 1034H392.8" fill="none" stroke="#9f4611" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr2)" />
+<text x="338.9" y="1023" text-anchor="middle" fill="#9f4611" font-size="18" font-weight="600">NET经C0/P</text>
+<rect x="396.8" y="999" width="56" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="424.8" y="1031" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">2</text>
+<path d="M455.8 1034H564.6" fill="none" stroke="#006e61" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr1)" />
+<text x="510.70000000000005" y="1023" text-anchor="middle" fill="#006e61" font-size="18" font-weight="600">NVLink</text>
+<rect x="568.6" y="999" width="56" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="596.6" y="1031" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">0</text>
+<path d="M627.6000000000001 1034H736.4000000000001" fill="none" stroke="#205d9a" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr0)" />
+<text x="682.5000000000001" y="1023" text-anchor="middle" fill="#205d9a" font-size="18" font-weight="600">PCIe经P</text>
+<rect x="740.4000000000001" y="999" width="56" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="768.4000000000001" y="1031" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">3</text>
+<path d="M799.4000000000001 1034H908.2" fill="none" stroke="#006e61" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr1)" />
+<text x="854.3000000000001" y="1023" text-anchor="middle" fill="#006e61" font-size="18" font-weight="600">NVLink</text>
+<rect x="912.2" y="999" width="56" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="940.2" y="1031" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">1</text>
+<path d="M971.2 1034H1080.0" fill="none" stroke="#9f4611" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr2)" />
+<text x="1026.1" y="1023" text-anchor="middle" fill="#9f4611" font-size="18" font-weight="600">NET经P/C0</text>
+<rect x="1084.0" y="999" width="56" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="1112.0" y="1031" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">N0</text>
+<rect x="32" y="1083" width="50" height="47" rx="9" fill="#142f49" stroke="none" stroke-width="2" />
+<text x="57" y="1116" text-anchor="middle" fill="#ffffff" font-size="26" font-weight="700">3</text>
+<text x="100" y="1117" text-anchor="start" fill="#142f49" font-size="28" font-weight="700">Balanced Tree　同一跳要经得住两次扣减</text>
+<text x="1166" y="1116" text-anchor="end" fill="#445e74" font-size="20" font-weight="500">第 156 轮   ·   入口 7，两个出口各 3.5</text>
+<rect x="32" y="1148" width="1136" height="62" rx="10" fill="#ffffff" stroke="#c3d4e4" stroke-width="2" />
+<text x="50" y="1188" text-anchor="start" fill="#142f49" font-size="21" font-weight="700">第 0 条  #117 起</text>
+<rect x="225.0" y="1155" width="56" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="253.0" y="1187" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">N0</text>
+<path d="M284.0 1190H435.75" fill="none" stroke="#9f4611" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr2)" />
+<text x="360.375" y="1179" text-anchor="middle" fill="#9f4611" font-size="18" font-weight="600">NET经C0/P</text>
+<rect x="439.75" y="1155" width="56" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="467.75" y="1187" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">0</text>
+<path d="M498.75 1190H650.5" fill="none" stroke="#006e61" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr1)" />
+<text x="575.125" y="1179" text-anchor="middle" fill="#006e61" font-size="18" font-weight="600">NVLink</text>
+<rect x="654.5" y="1155" width="56" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="682.5" y="1187" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">2</text>
+<path d="M713.5 1190H865.25" fill="none" stroke="#205d9a" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr0)" />
+<text x="789.875" y="1179" text-anchor="middle" fill="#205d9a" font-size="18" font-weight="600">PCIe经P</text>
+<rect x="869.25" y="1155" width="56" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="897.25" y="1187" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">3</text>
+<path d="M928.25 1190H1080.0" fill="none" stroke="#006e61" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr1)" />
+<text x="1004.625" y="1179" text-anchor="middle" fill="#006e61" font-size="18" font-weight="600">NVLink</text>
+<rect x="1084.0" y="1155" width="56" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="1112.0" y="1187" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">1</text>
+<rect x="32" y="1225" width="1136" height="56" rx="10" fill="#ffffff" stroke="none" stroke-width="2" />
+<rect x="32" y="1225" width="160" height="56" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="112" y="1261.0" text-anchor="middle" fill="#205d9a" font-size="20" font-weight="600">#123–140</text>
+<text x="212" y="1261.0" text-anchor="start" fill="#142f49" font-size="21" font-weight="600">位置 0 和 1 分别是 GPU 0、2</text>
+<text x="637" y="1261.0" text-anchor="start" fill="#205d9a" font-size="20" font-weight="500">0 → P、2 → P 各扣 3.5，两条出口都到 N0。</text>
+<rect x="32" y="1285" width="1136" height="56" rx="10" fill="#ffffff" stroke="none" stroke-width="2" />
+<rect x="32" y="1285" width="160" height="56" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="112" y="1321.0" text-anchor="middle" fill="#205d9a" font-size="20" font-weight="600">#141–152</text>
+<text x="212" y="1321.0" text-anchor="start" fill="#142f49" font-size="21" font-weight="600">2 再去 3，再次经过 2 → P</text>
+<text x="637" y="1321.0" text-anchor="start" fill="#205d9a" font-size="20" font-weight="500">该跳 12 − 3.5 − 7 = 1.5。9 档需 13.5，超限。</text>
+<rect x="32" y="1345" width="1136" height="56" rx="10" fill="#ffffff" stroke="none" stroke-width="2" />
+<rect x="32" y="1345" width="160" height="56" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="112" y="1381.0" text-anchor="middle" fill="#205d9a" font-size="20" font-weight="600">#159–194</text>
+<text x="212" y="1381.0" text-anchor="start" fill="#142f49" font-size="21" font-weight="600">第 1 条改从 1 入，再选 3</text>
+<text x="637" y="1381.0" text-anchor="start" fill="#205d9a" font-size="20" font-weight="500">1 和 3 各接一次出口。3 → P 余 8.5。</text>
+<rect x="32" y="1405" width="1136" height="56" rx="10" fill="#ffffff" stroke="none" stroke-width="2" />
+<rect x="32" y="1405" width="160" height="56" rx="10" fill="#fce5df" stroke="none" stroke-width="2" />
+<text x="112" y="1441.0" text-anchor="middle" fill="#a52c27" font-size="20" font-weight="600">#196–199</text>
+<text x="212" y="1441.0" text-anchor="start" fill="#142f49" font-size="21" font-weight="600">3 → P → 0，先扣后遇阻</text>
+<text x="637" y="1441.0" text-anchor="start" fill="#a52c27" font-size="20" font-weight="500">3 → P 余 1.5，但 P → 0 仅余 5，小于 7。</text>
+<rect x="32" y="1465" width="1136" height="56" rx="10" fill="#ffffff" stroke="none" stroke-width="2" />
+<rect x="32" y="1465" width="160" height="56" rx="10" fill="#ffefd5" stroke="none" stroke-width="2" />
+<text x="112" y="1501.0" text-anchor="middle" fill="#9f4611" font-size="20" font-weight="600">#200–206</text>
+<text x="212" y="1501.0" text-anchor="start" fill="#142f49" font-size="21" font-weight="600">退 3 → P 到 8.5，改试 3 → P → 2</text>
+<text x="637" y="1501.0" text-anchor="start" fill="#9f4611" font-size="20" font-weight="500">P → 2 还有 12，两跳都能扣 7。</text>
+<rect x="32" y="1525" width="1136" height="56" rx="10" fill="#ffffff" stroke="none" stroke-width="2" />
+<rect x="32" y="1525" width="160" height="56" rx="10" fill="#dcf5ec" stroke="none" stroke-width="2" />
+<text x="112" y="1561.0" text-anchor="middle" fill="#006e61" font-size="20" font-weight="600">#207–213</text>
+<text x="212" y="1561.0" text-anchor="start" fill="#142f49" font-size="21" font-weight="600">2 → 0 走 NVLink，保存 2 条</text>
+<text x="637" y="1561.0" text-anchor="start" fill="#006e61" font-size="20" font-weight="500">每条 3 + 3 + 3 + 1 + 2 + 1 = 13 跳。</text>
+<rect x="32" y="1600" width="1136" height="62" rx="10" fill="#ffffff" stroke="#c3d4e4" stroke-width="2" />
+<text x="50" y="1640" text-anchor="start" fill="#142f49" font-size="21" font-weight="700">第 1 条  #213 存</text>
+<rect x="225.0" y="1607" width="56" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="253.0" y="1639" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">N0</text>
+<path d="M284.0 1642H435.75" fill="none" stroke="#9f4611" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr2)" />
+<text x="360.375" y="1631" text-anchor="middle" fill="#9f4611" font-size="18" font-weight="600">NET经C0/P</text>
+<rect x="439.75" y="1607" width="56" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="467.75" y="1639" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">1</text>
+<path d="M498.75 1642H650.5" fill="none" stroke="#006e61" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr1)" />
+<text x="575.125" y="1631" text-anchor="middle" fill="#006e61" font-size="18" font-weight="600">NVLink</text>
+<rect x="654.5" y="1607" width="56" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="682.5" y="1639" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">3</text>
+<path d="M713.5 1642H865.25" fill="none" stroke="#205d9a" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr0)" />
+<text x="789.875" y="1631" text-anchor="middle" fill="#205d9a" font-size="18" font-weight="600">PCIe经P</text>
+<rect x="869.25" y="1607" width="56" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="897.25" y="1639" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">2</text>
+<path d="M928.25 1642H1080.0" fill="none" stroke="#006e61" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr1)" />
+<text x="1004.625" y="1631" text-anchor="middle" fill="#006e61" font-size="18" font-weight="600">NVLink</text>
+<rect x="1084.0" y="1607" width="56" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="1112.0" y="1639" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">0</text>
+<text x="45" y="1703" text-anchor="start" fill="#445e74" font-size="21" font-weight="500">上面两条 Tree 横线只画入口和机内主链。两条半速出口是搜索预留，最终跨机父子边见下表。</text>
+<rect x="32" y="1730" width="50" height="47" rx="9" fill="#142f49" stroke="none" stroke-width="2" />
+<text x="57" y="1763" text-anchor="middle" fill="#ffffff" font-size="26" font-weight="700">4</text>
+<text x="100" y="1764" text-anchor="start" fill="#142f49" font-size="28" font-weight="700">拼成四条集合通道，后半组树的根换到 B</text>
+<text x="1166" y="1763" text-anchor="end" fill="#445e74" font-size="20" font-weight="500">下表仅列跨机边，树按广播方向</text>
+<rect x="32" y="1800" width="1136" height="53" rx="10" fill="#ffffff" stroke="none" stroke-width="2" />
+<rect x="32" y="1800" width="160" height="53" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="112" y="1834.5" text-anchor="middle" fill="#205d9a" font-size="20" font-weight="600">通道 0</text>
+<text x="212" y="1834.5" text-anchor="start" fill="#142f49" font-size="21" font-weight="600">Ring　3 → 4，7 → 0</text>
+<text x="637" y="1834.5" text-anchor="start" fill="#205d9a" font-size="20" font-weight="500">Tree　0 → 4，根 0</text>
+<rect x="32" y="1857" width="1136" height="53" rx="10" fill="#ffffff" stroke="none" stroke-width="2" />
+<rect x="32" y="1857" width="160" height="53" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="112" y="1891.5" text-anchor="middle" fill="#205d9a" font-size="20" font-weight="600">通道 1</text>
+<text x="212" y="1891.5" text-anchor="start" fill="#142f49" font-size="21" font-weight="600">Ring　1 → 6，5 → 2</text>
+<text x="637" y="1891.5" text-anchor="start" fill="#205d9a" font-size="20" font-weight="500">Tree　1 → 5，根 1</text>
+<rect x="32" y="1914" width="1136" height="53" rx="10" fill="#ffffff" stroke="none" stroke-width="2" />
+<rect x="32" y="1914" width="160" height="53" rx="10" fill="#dcf5ec" stroke="none" stroke-width="2" />
+<text x="112" y="1948.5" text-anchor="middle" fill="#006e61" font-size="20" font-weight="600">通道 2</text>
+<text x="212" y="1948.5" text-anchor="start" fill="#142f49" font-size="21" font-weight="600">Ring　3 → 4，7 → 0</text>
+<text x="637" y="1948.5" text-anchor="start" fill="#006e61" font-size="20" font-weight="500">Tree　4 → 0，根 4</text>
+<rect x="32" y="1971" width="1136" height="53" rx="10" fill="#ffffff" stroke="none" stroke-width="2" />
+<rect x="32" y="1971" width="160" height="53" rx="10" fill="#dcf5ec" stroke="none" stroke-width="2" />
+<text x="112" y="2005.5" text-anchor="middle" fill="#006e61" font-size="20" font-weight="600">通道 3</text>
+<text x="212" y="2005.5" text-anchor="start" fill="#142f49" font-size="21" font-weight="600">Ring　1 → 6，5 → 2</text>
+<text x="637" y="2005.5" text-anchor="start" fill="#006e61" font-size="20" font-weight="500">Tree　5 → 1，根 5</text>
+<text x="45" y="2070" text-anchor="start" fill="#445e74" font-size="21" font-weight="500">例如 3 → 4 经过 A 的 P、C0、N0，再跨网络到 B 的 N0、C0、P，最后到 GPU 4。</text>
+<rect x="32" y="2108" width="50" height="47" rx="9" fill="#142f49" stroke="none" stroke-width="2" />
+<text x="57" y="2141" text-anchor="middle" fill="#ffffff" font-size="26" font-weight="700">5</text>
+<text x="100" y="2142" text-anchor="start" fill="#142f49" font-size="28" font-weight="700">放大通道 0 和 2　同样的本地树，跨机方向相反</text>
+<text x="1166" y="2141" text-anchor="end" fill="#445e74" font-size="20" font-weight="500">广播方向   ·   蓝色为 PCIe</text>
+<rect x="32" y="2176" width="560" height="320" rx="10" fill="#ffffff" stroke="#c3d4e4" stroke-width="2" />
+<text x="312" y="2217" text-anchor="middle" fill="#142f49" font-size="23" font-weight="600">通道 0    /    根为 0</text>
+<rect x="118" y="2240" width="88" height="48" rx="10" fill="#ffefd5" stroke="none" stroke-width="2" />
+<text x="162.0" y="2272" text-anchor="middle" fill="#9f4611" font-size="22" font-weight="700">A 0</text>
+<path d="M162 2288V2304" fill="none" stroke="#006e61" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr1)" />
+<text x="213" y="2303" text-anchor="start" fill="#006e61" font-size="17" font-weight="600">NVLink</text>
+<rect x="118" y="2305" width="88" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="162.0" y="2337" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">A 2</text>
+<path d="M162 2353V2369" fill="none" stroke="#205d9a" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr0)" />
+<text x="213" y="2368" text-anchor="start" fill="#205d9a" font-size="17" font-weight="600">PCIe 经 P</text>
+<rect x="118" y="2370" width="88" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="162.0" y="2402" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">A 3</text>
+<path d="M162 2418V2434" fill="none" stroke="#006e61" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr1)" />
+<text x="213" y="2433" text-anchor="start" fill="#006e61" font-size="17" font-weight="600">NVLink</text>
+<rect x="118" y="2435" width="88" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="162.0" y="2467" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">A 1</text>
+<rect x="418" y="2240" width="88" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="462.0" y="2272" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">B 4</text>
+<path d="M462 2288V2304" fill="none" stroke="#006e61" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr1)" />
+<text x="513" y="2303" text-anchor="start" fill="#006e61" font-size="17" font-weight="600">NVLink</text>
+<rect x="418" y="2305" width="88" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="462.0" y="2337" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">B 6</text>
+<path d="M462 2353V2369" fill="none" stroke="#205d9a" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr0)" />
+<text x="513" y="2368" text-anchor="start" fill="#205d9a" font-size="17" font-weight="600">PCIe 经 P</text>
+<rect x="418" y="2370" width="88" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="462.0" y="2402" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">B 7</text>
+<path d="M462 2418V2434" fill="none" stroke="#006e61" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr1)" />
+<text x="513" y="2433" text-anchor="start" fill="#006e61" font-size="17" font-weight="600">NVLink</text>
+<rect x="418" y="2435" width="88" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="462.0" y="2467" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">B 5</text>
+<path d="M208 2266H416" fill="none" stroke="#9f4611" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr2)" />
+<text x="312" y="2256" text-anchor="middle" fill="#9f4611" font-size="18" font-weight="600">跨机 NET</text>
+<rect x="608" y="2176" width="560" height="320" rx="10" fill="#ffffff" stroke="#c3d4e4" stroke-width="2" />
+<text x="888" y="2217" text-anchor="middle" fill="#142f49" font-size="23" font-weight="600">通道 2    /    根为 4</text>
+<rect x="694" y="2240" width="88" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="738.0" y="2272" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">A 0</text>
+<path d="M738 2288V2304" fill="none" stroke="#006e61" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr1)" />
+<text x="789" y="2303" text-anchor="start" fill="#006e61" font-size="17" font-weight="600">NVLink</text>
+<rect x="694" y="2305" width="88" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="738.0" y="2337" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">A 2</text>
+<path d="M738 2353V2369" fill="none" stroke="#205d9a" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr0)" />
+<text x="789" y="2368" text-anchor="start" fill="#205d9a" font-size="17" font-weight="600">PCIe 经 P</text>
+<rect x="694" y="2370" width="88" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="738.0" y="2402" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">A 3</text>
+<path d="M738 2418V2434" fill="none" stroke="#006e61" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr1)" />
+<text x="789" y="2433" text-anchor="start" fill="#006e61" font-size="17" font-weight="600">NVLink</text>
+<rect x="694" y="2435" width="88" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="738.0" y="2467" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">A 1</text>
+<rect x="994" y="2240" width="88" height="48" rx="10" fill="#ffefd5" stroke="none" stroke-width="2" />
+<text x="1038.0" y="2272" text-anchor="middle" fill="#9f4611" font-size="22" font-weight="700">B 4</text>
+<path d="M1038 2288V2304" fill="none" stroke="#006e61" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr1)" />
+<text x="1089" y="2303" text-anchor="start" fill="#006e61" font-size="17" font-weight="600">NVLink</text>
+<rect x="994" y="2305" width="88" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="1038.0" y="2337" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">B 6</text>
+<path d="M1038 2353V2369" fill="none" stroke="#205d9a" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr0)" />
+<text x="1089" y="2368" text-anchor="start" fill="#205d9a" font-size="17" font-weight="600">PCIe 经 P</text>
+<rect x="994" y="2370" width="88" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="1038.0" y="2402" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">B 7</text>
+<path d="M1038 2418V2434" fill="none" stroke="#006e61" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr1)" />
+<text x="1089" y="2433" text-anchor="start" fill="#006e61" font-size="17" font-weight="600">NVLink</text>
+<rect x="994" y="2435" width="88" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="1038.0" y="2467" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">B 5</text>
+<path d="M992 2266H784" fill="none" stroke="#9f4611" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr2)" />
+<text x="888" y="2256" text-anchor="middle" fill="#9f4611" font-size="18" font-weight="600">跨机 NET</text>
+<text x="45" y="2542" text-anchor="start" fill="#445e74" font-size="21" font-weight="500">归约时箭头全部反向。通道 1 和 3 的本地顺序换成 1、3、2、0 和 5、7、6、4。</text>
+</g></svg>
