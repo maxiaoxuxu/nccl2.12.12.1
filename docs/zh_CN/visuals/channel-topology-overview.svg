@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="987" viewBox="0 0 1100 987" role="img" aria-labelledby="title"><title id="title">通道计算总图    initTransportsRank 依次调用哪些函数</title>
+<defs><marker id="arr" markerWidth="8" markerHeight="8" refX="6.7" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 Z" fill="#56758c"/></marker></defs>
+<g font-family="Noto Sans CJK SC,Microsoft YaHei,PingFang SC,sans-serif">
+<rect x="0" y="0" width="1100" height="987" fill="#f7fafd" rx="16"/>
+<rect x="0" y="0" width="1100" height="72" fill="#142e47" rx="0"/>
+<text x="32" y="47" font-size="28" fill="#fff" font-weight="700" text-anchor="start">通道计算总图    initTransportsRank 依次调用哪些函数</text>
+<text x="32" y="111" font-size="21" fill="#486079" font-weight="400" text-anchor="start">左侧是调用顺序，右侧是本步留下的数据。两次路径计算之间可能裁剪设备。</text>
+<rect x="32" y="134" width="460" height="68" fill="#e5effc" rx="12"/>
+<text x="262" y="176" font-size="21" fill="#245ea2" font-weight="700" text-anchor="middle">ncclTopoGetSystem</text>
+<path d="M494 168 h40" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<text x="555" y="159" font-size="21" fill="#142e47" font-weight="600" text-anchor="start">建硬件图</text>
+<text x="555" y="189" font-size="19" fill="#486079" font-weight="400" text-anchor="start">nodes[] 与 links[] 保存节点和相邻链路。</text>
+<path d="M262 202 v23" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<rect x="32" y="227" width="460" height="68" fill="#e5effc" rx="12"/>
+<text x="262" y="269" font-size="21" fill="#245ea2" font-weight="700" text-anchor="middle">ncclTopoComputePaths   ①</text>
+<path d="M494 261 h40" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<text x="555" y="252" font-size="21" fill="#142e47" font-weight="600" text-anchor="start">第一次建立路径表</text>
+<text x="555" y="282" font-size="19" fill="#486079" font-weight="400" text-anchor="start">可达性用于分组，供下一步裁剪。</text>
+<path d="M262 295 v23" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<rect x="32" y="320" width="460" height="68" fill="#e5effc" rx="12"/>
+<text x="262" y="362" font-size="21" fill="#245ea2" font-weight="700" text-anchor="middle">ncclTopoTrimSystem</text>
+<path d="M494 354 h40" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<text x="555" y="345" font-size="21" fill="#142e47" font-weight="600" text-anchor="start">只保留当前 rank 所在的可达域</text>
+<text x="555" y="375" font-size="19" fill="#486079" font-weight="400" text-anchor="start">全部 rank 都在本域时，移除 NET 端点。</text>
+<path d="M262 388 v23" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<rect x="32" y="413" width="460" height="68" fill="#e5effc" rx="12"/>
+<text x="262" y="455" font-size="21" fill="#245ea2" font-weight="700" text-anchor="middle">ncclTopoComputePaths   ②</text>
+<path d="M494 447 h40" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<text x="555" y="438" font-size="21" fill="#142e47" font-weight="600" text-anchor="start">清空旧表，按新下标重算 paths[]</text>
+<text x="555" y="468" font-size="19" fill="#486079" font-weight="400" text-anchor="start">每条路径保存 list、count、type、width。</text>
+<path d="M262 481 v23" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<rect x="32" y="506" width="460" height="68" fill="#dbf4ec" rx="12"/>
+<text x="262" y="548" font-size="21" fill="#00746a" font-weight="700" text-anchor="middle">ncclTopoSearchInit</text>
+<path d="M494 540 h40" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<text x="555" y="531" font-size="21" fill="#142e47" font-weight="600" text-anchor="start">从路径和直连链路提取两个宽度</text>
+<text x="555" y="561" font-size="19" fill="#486079" font-weight="400" text-anchor="start">maxWidth 选起始档，totalWidth 辅助判断停止。</text>
+<path d="M262 574 v23" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<rect x="32" y="599" width="460" height="68" fill="#dbf4ec" rx="12"/>
+<text x="262" y="641" font-size="21" fill="#00746a" font-weight="700" text-anchor="middle">ncclTopoCompute   × 3</text>
+<path d="M494 633 h40" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<text x="555" y="624" font-size="21" fill="#142e47" font-weight="600" text-anchor="start">依次搜索 Ring、Tree 和 CollNet</text>
+<text x="555" y="654" font-size="19" fill="#486079" font-weight="400" text-anchor="start">每张图各有 nChannels、intra[]、inter[]。</text>
+<path d="M262 667 v23" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<rect x="32" y="692" width="460" height="68" fill="#ffedcf" rx="12"/>
+<text x="262" y="734" font-size="21" fill="#99500c" font-weight="700" text-anchor="middle">ncclTopoPreset  ·  bootstrapAllGather</text>
+<path d="M494 726 h40" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<text x="555" y="717" font-size="21" fill="#142e47" font-weight="600" text-anchor="start">准备两份邻居信息，交换各 rank 的图摘要</text>
+<text x="555" y="747" font-size="19" fill="#486079" font-weight="400" text-anchor="start">initTransportsRank 将 Ring 与 Tree 对齐到 B。</text>
+<path d="M262 760 v23" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<rect x="32" y="785" width="460" height="68" fill="#ffedcf" rx="12"/>
+<text x="262" y="827" font-size="21" fill="#99500c" font-weight="700" text-anchor="middle">ncclTopoPostset</text>
+<path d="M494 819 h40" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<text x="555" y="810" font-size="21" fill="#142e47" font-weight="600" text-anchor="start">拼接全局邻居，计算 comm-&gt;nChannels</text>
+<text x="555" y="840" font-size="19" fill="#486079" font-weight="400" text-anchor="start">成对扩展并应用限制，返回后再由上层建链。</text>
+<path d="M262 853 v23" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<rect x="32" y="878" width="460" height="68" fill="#ffedcf" rx="12"/>
+<text x="262" y="920" font-size="21" fill="#99500c" font-weight="700" text-anchor="middle">ncclTopoComputeP2pChannels</text>
+<path d="M494 912 h40" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<text x="555" y="903" font-size="21" fill="#142e47" font-weight="600" text-anchor="start">调优建模后，另算显式收发的通道预算</text>
+<text x="555" y="933" font-size="19" fill="#486079" font-weight="400" text-anchor="start">得到 p2pnChannels 和 p2pnChannelsPerPeer。</text>
+</g></svg>

@@ -2,25 +2,17 @@
 
 [返回总览](README.md) · [Proxy 与 RDMA](04_Proxy_RDMA与QP_MR资源核算.md)
 
-原始源码基线为 `04832308d0885226169b9376c1ba4f17b0cb6484`。通道计算与行号按 [中文注释分支 1f9fd5b](https://github.com/maxiaoxuxu/nccl2.12.12.1/tree/1f9fd5b39c492d17c1a44e473154ab5ad855b37d) 核对。以下调用链区分普通 collective、group、P2P 和 CUDA Graph 分支。“API 返回”“kernel 已提交”“网络完成”“GPU 可消费数据”是不同事件。
+原始源码基线为 `04832308d0885226169b9376c1ba4f17b0cb6484`。通道计算与行号按 [中文注释分支 506eab6](https://github.com/maxiaoxuxu/nccl2.12.12.1/tree/506eab6d0c2f0511a05972e4b6923122f25bafff) 核对。以下调用链区分普通 collective、group、P2P 和 CUDA Graph 分支。“API 返回”“kernel 已提交”“网络完成”“GPU 可消费数据”是不同事件。
 
 **按问题跳转**　[拓扑搜索从哪里得到条数](#channel-count) · [为什么复制和翻倍](#channel-global) · [一次集合操作用多少条](#channel-op) · [如何切分给 GPU](#channel-work) · [P2P 总数与每个对端的预算](#channel-p2p) · [128 个 rank 的发送算例](#channel-send-example) · [日志与断点](#channel-debug)
 
+**按函数看图**　[调用总图](#topo-call-map) · [ncclTopoComputePaths](#topo-paths) · [三跳路径表](#topo-path-record) · [ncclTopoCompute](#topo-compute) · [递归搜索](#topo-recursion) · [扣减与回溯](#topo-path-budget) · [通道加一的位置](#channel-increment)
+
 ## 1. communicator 初始化的完整主线
 
-主要入口在 [init.cc](../../src/init.cc)。普通单 rank 初始化可按以下层次阅读：
+从 [ncclCommInitRank](../../src/init.cc#L2549-L2558) 进入 [ncclCommInitRankDev](../../src/init.cc#L2489-L2527)，对比直接调用和 group 内延迟执行的两条路径。
 
-```text
-ncclCommInitRank
-  ncclCommInitRankDev
-    若设置 NCCL_COMM_ID 且当前 rank 为 0：bootstrapCreateRoot
-    ncclInit（首次进入时调用 ncclNetInit）
-    初始化 CUDA runtime / 参数检查
-    ncclCommInitRankSync
-      commAlloc
-      initTransportsRank
-      devCommSetup
-```
+![初始化的同步和 group 分支，标明 commAlloc、initTransportsRank、devCommSetup 的顺序](visuals/channel-init-calls.svg)
 
 处于 group 时，`ncclCommInitRankDev` 调用 `ncclAsyncInit` 保存初始化任务；最外层 `ncclGroupEnd` 启动初始化线程并等待它们结束。这里的“异步”是在 group 内推迟执行，不是现代 nonblocking communicator API 的替代名称。
 
@@ -32,19 +24,7 @@ RDMA 建链前，两端要先交换地址和连接句柄。Bootstrap 用 TCP soc
 
 `ncclGetUniqueId` 先调用 `ncclInit`。首次初始化时，`ncclInit → ncclNetInit → bootstrapNetInit` 选出本进程用于 bootstrap 的网卡及本地地址。然后 `ncclGetUniqueId` 调用 `bootstrapGetUniqueId`。是否设置 `NCCL_COMM_ID` 决定地址来自哪里、什么时候开始监听。
 
-```mermaid
-flowchart TD
-  A["bootstrapGetUniqueId 生成 ID"] --> B{"已设置 NCCL_COMM_ID？"}
-  B -->|未设置| C["取本地网卡地址，创建 root 并开始监听"]
-  B -->|已设置| D["把配置的会合地址写进 ID"]
-  C --> E["应用分发 ID"]
-  D --> E
-  E --> F{"各 rank 调用 ncclCommInitRank"}
-  F -->|已配置地址且当前为 rank 0| G["按传入的 ID 创建 root"]
-  F -->|其余调用| H["使用 ID 内的 root 地址"]
-  G --> H
-  H --> I["bootstrapInit 联系 root，建立初始化通信环"]
-```
+![NCCL_COMM_ID 决定由哪个进程在什么时候创建 root，随后各 rank 调用 bootstrapInit](visuals/channel-bootstrap-calls.svg)
 
 | 情况 | `bootstrapNetIfAddr` 从哪里来 | 谁创建 root、其他 rank 怎样找到它 |
 | --- | --- | --- |
@@ -129,9 +109,25 @@ PXN 不能只理解为“关闭一些 GPU 网口”。它涉及实际出口 GPU�
 
 **跟踪一个槽位。** [`comm->channels[3]`](../../src/include/comm.h#L293) 内有 [`ring`、`tree`、`peers` 和工作队列](../../src/include/devcomm.h#L880-L962)。运行 Ring 时用它的前驱和后继，运行 Tree 时用它的父子节点，向 rank 9 显式发送时可选它的 `peers[9].send[1]`。这些用途共享编号。通道数相加会重复计算，通道数也不能直接换算成物理链路条数或网卡队列对数。
 
-### 6.1 先建硬件图，再搜通信图
+<a name="topo-call-map"></a>
 
-[`ncclCommInitRankSync`](../../src/init.cc#L2412-L2429) 调用 `initTransportsRank`，后者完成搜索、拼接和建链，返回后才执行 `devCommSetup`。下表沿 [初始化入口](../../src/init.cc#L1607-L1618) 追踪一次搜索的输入。
+### 6.1 两个函数怎样配合计算 Channel
+
+**`ncclTopoComputePaths()` 算设备之间的路，`ncclTopoCompute()` 用这些路拼出候选通道。** 例如从 GPU 0 走到网卡需要 3 跳，只说明这一段路经过 3 条链路。跨机 Ring 的本地部分还要选网络入口，按顺序走过参与的本地 GPU，再接到网络出口。满足整条路径的条件后，搜索才尝试把计数加一。
+
+[`ncclCommInitRankSync`](../../src/init.cc#L2412-L2429) 调用 `initTransportsRank`。在这个初始化函数里，[两次计算路径](../../src/init.cc#L1607-L1618) 和 [三次计算通信图](../../src/init.cc#L1651-L1683) 是先后发生的调用。**`ncclTopoComputePaths` 和 `ncclTopoCompute` 之间没有直接调用关系。** 二者通过同一个 `comm->topo` 交接数据。下图省略打印和代理初始化等旁支。
+
+![initTransportsRank 中两次计算路径、裁剪、搜索三张图和跨 rank 拼接的调用顺序](visuals/channel-topology-overview.svg)
+
+| 读源码时提出的问题 | 去哪个函数 | 返回后检查哪个字段 |
+| --- | --- | --- |
+| GPU 到另一个 GPU 或网卡走哪几跳 | [`ncclTopoComputePaths`](#topo-paths) | `node->paths[目标类型][目标下标]` 的 `list[]、count、width、type` |
+| 第一轮从哪个速率开始，何时可能提前停止 | `ncclTopoSearchInit` | `system->maxWidth` 和 `system->totalWidth` |
+| 本机能拼出几条 Ring 或 Tree | [`ncclTopoCompute`](#topo-compute) | `ringGraph.nChannels`、`treeGraph.nChannels`，以及各自的 `intra[]、inter[]` |
+| 多个 rank 最后共同使用几条 | [`initTransportsRank` 和 `ncclTopoPostset`](#channel-global) | 先看对齐后的共同条数 B，再看最终 `comm->nChannels` |
+| 一次用户调用实际用几条 | [`getAlgoInfo`](#channel-op) 或 [`ncclGroupEnd` 的收发排程](#channel-send-example) | 集合操作看 `info->nChannels`，点对点操作看每段实际的 `channelId` |
+
+#### 6.1.1 从硬件连接到搜索参数
 
 | 执行次序 | 读什么，算什么 | 对通道数量的影响 |
 | --- | --- | --- |
@@ -142,7 +138,50 @@ PXN 不能只理解为“关闭一些 GPU 网口”。它涉及实际出口 GPU�
 
 例如某 GPU 的 PCIe 宽度为 24，四条 NVLink 的模型宽度各为 22。该卡贡献的总宽度是 `max(24, 4×22)=88`。如果到网络端点的最佳路径受 PCIe 限制为 24，且其他 GPU 都不更好，`maxWidth` 就是 24。一个数控制从哪一档开始尝试，另一个数用于判断继续搜索是否值得。
 
-### 6.2 三张图按什么顺序搜索
+<a name="topo-paths"></a>
+
+#### 6.1.2 第一次调用 ncclTopoComputePaths，先找路，再检查能否使用
+
+从 [`paths.cc` 的函数入口](../../src/graph/paths.cc#L1572-L1600) 开始看。它先用 `ncclTopoRemovePathType` 清理旧表，再按 CPU、GPU、NET 的次序调用 `ncclTopoSetPaths`。每次传入的是**一个目标节点**。PCI 交换机和网卡控制器可以作为中间节点被访问。先得到到 CPU 的路径，后面遇到不允许直达的情况才能经 CPU 重新拼接。
+
+![ncclTopoComputePaths 依次处理 CPU、GPU 和 NET，检查直达、可达性与中转条件](visuals/channel-paths-calls.svg)
+
+| 判断发生在哪里 | 具体检查 | 对路径表的修改 |
+| --- | --- | --- |
+| [GPU 间的访问策略](../../src/graph/paths.cc#L1591-L1623) | `ncclTopoCheckP2p` 判断从 GPU p 到 GPU g 能否走 GPU 间点对点路径 | 若不允许，用 [`getLocalCpu`](../../src/graph/paths.cc#L482-L518) 按跳数为目标 g 找本地 CPU，再用 `addInterStep` 拼接 p 到 CPU、CPU 到 g 两段 |
+| [进程间能否连接](../../src/graph/paths.cc#L1625-L1661) | 提供 `peerInfos` 时，对不同 GPU 调用共享内存传输和点对点传输各自的 `canConnect` | 两项都不可用才将该方向的 `paths[GPU][g].count` 置零。即使不能 GPU 直达，也可能经主机共享内存通信 |
+| [通过其他 GPU 接近网卡](../../src/graph/paths.cc#L1664-L1727) | 允许 PXN 且当前 GPU 到 NET 的路径类型大于 `PATH_PXB` 时，寻找靠近该网卡且与当前 GPU 有直接 NVLink 路径的 GPU。优先选把该网卡当作本地首选的候选 | 找到后只改 GPU 到 NET 方向，`addInterStep` 将经过中间 GPU 的路径标记为 `PATH_PXN` |
+| [网卡能否直接访问显存](../../src/graph/paths.cc#L1728-L1749) | 接下来执行 `ncclTopoCheckGdr(..., 0, &gdr)` | `gdr==0` 时两次调用 `addInterStep`，把 NET 到 GPU、GPU 到 NET 两个方向都改经本地 CPU，前面选出的发送路径也可能被覆盖 |
+
+[`addInterStep`](../../src/graph/paths.cc#L556-L591) 把两段的 `list[]` 顺序接起来，跳数相加，宽度取两段的较小值。局部变量虽然叫 `cpuNode`，实际取的是 `system->nodes[tx].nodes+ix`。当 `tx==GPU` 时，中间点就是 GPU。这一步修改的是拓扑模型，尚未为这些路径分配传输缓冲或建立网卡队列。
+
+<a name="topo-path-record"></a>
+
+#### 6.1.3 ncclTopoSetPaths 如何把三跳路径写到 GPU 节点上
+
+先区分 [单跳连接与整段路径](../../src/graph/topo.h#L236-L282)。在 [`ncclTopoNode`](../../src/graph/topo.h#L434-L443) 中，`links[i]` 描述从当前节点直接连到哪个邻居，`paths[NET][n]` 描述从当前节点到第 n 个网络端点的整段走法。[`getPath`](../../src/graph/paths.cc#L55-L68) 先按节点类型和 `id` 找数组下标，再返回这条路径记录的地址。下标、设备 ID 和通信 rank 是不同的量。
+
+![从 NET 0 反向扩展，构建 GPU 0 到 NET 0 的三跳路径并计算瓶颈宽度](visuals/channel-paths-data.svg)
+
+1. **从目标出发。** [`ncclTopoSetPaths`](../../src/graph/paths.cc#L169-L215) 将 `baseNode` 放入 `nodeList`。目标到自身的初值是 `count=0`、`type=PATH_LOC`、[`width=LOC_WIDTH=5000`](../../src/graph/topo.h#L21)。这是搜索初值，不代表实际网卡有 5000 GB/s。
+2. **逐层访问邻居。** 假设当前处理 NIC，它已经知道怎样到 NET 0。顺着一条宽度 24 的链路找到 PCI 交换机，计算 `width=min(50,24)=24`。[源码的更新条件](../../src/graph/paths.cc#L245-L251) 是 `(remPath->width == 0 || remPath->count > path->count) && remPath->width < width`。这里比较的是当前节点已有的跳数 `path->count`，新候选实际跳数为 `path->count+1`。同跳数但更宽的候选也能替换旧记录。
+3. **写入的链路方向与寻找邻居的方向相反。** 从 NIC 找到 PCI 后，代码在 PCI 的邻接表中找回到 NIC 的链路，写入 `remPath->list[0]`，再复制 NIC 到目标的后续链路。[写入位置](../../src/graph/paths.cc#L252-L275) 解释了为什么从 NET 向外扩展，最终却能从 GPU 顺次走到 NET。
+4. **记录类型并进入下一层。** [路径类型更新](../../src/graph/paths.cc#L277-L305) 将 `LINK_NET` 在分类时按本地处理，带宽计算仍包含这一跳。图中其余两条链路为 PCIe，只有一级 PCI 交换机，故最终 `type=PATH_PIX`、`count=3`、`width=24`。访问两个 PCI 交换机、经过 CPU 或经过中间 GPU 时还有专门的分类规则。
+
+#### 6.1.4 为什么紧接着再调用一次 ncclTopoComputePaths
+
+[`ncclTopoTrimSystem`](../../src/graph/paths.cc#L1814-L1900) 用第一次得到的 GPU 间路径判断可达域，找到当前 rank 所属的 `myDomain`，移除其他域的 GPU。若此时 `system->nodes[GPU].count == comm->nRanks`，还会移除全部 NET 端点。设备集合和数组下标可能变化，旧路径还保存了指向原链路的指针，因此 [下一次调用](../../src/init.cc#L1610-L1616) 先释放旧表，再以裁剪后的节点与链路重建。
+
+| 以一台有 8 块 GPU 的机器为例 | 裁剪后的情况 | 对 [`ncclTopoSearchRec`](../../src/graph/search.cc#L1925-L1955) 的影响 |
+| --- | --- | --- |
+| 通信器只含本机 8 个可互通的 rank | 保留 8 个 GPU，`8==8`，移除 NET | 直接从 GPU 尝试起点。Ring 最后要回到首 GPU |
+| 通信器跨 16 台机器，每台 8 个 rank | 本地保留 8 个 GPU，`8!=128`，有可用 NET 时保留 | 先调 `ncclTopoSearchRecNet` 选网络入口。Ring 的本地最后一个 GPU 还要连到网络出口 |
+
+第二次算完后，路径表有两个主要用途。集合图搜索用它检查整条通道能否走通。稍后 [`ncclTopoGetNchannels`](../../src/graph/paths.cc#L1968-L2001) 还会直接读取 GPU 间的 `path->type` 和 `path->width`，为显式收发计算每个对端的候选数。两处使用同一份拓扑信息，计算规则各自独立。
+
+<a name="topo-compute"></a>
+
+### 6.2 ncclTopoCompute 按什么顺序搜索三张图
 
 [`initTransportsRank` 的三次 `ncclTopoCompute`](../../src/init.cc#L1651-L1692) 依次执行。下表给出普通自动搜索的输入。`MAXCHANNELS=32` 来自 [devcomm.h](../../src/include/devcomm.h#L178-L198)。
 
@@ -156,6 +195,14 @@ PXN 不能只理解为“关闭一些 GPU 网口”。它涉及实际出口 GPU�
 
 ### 6.3 搜索怎样从 0 找到第 1 条、第 2 条
 
+<a name="topo-recursion"></a>
+
+![ncclTopoCompute 进入网络或本地搜索分支，尝试 GPU，递归生成下一条通道并回退](visuals/channel-search-recursion.svg)
+
+**先分清调用和返回。** [`ncclTopoCompute`](../../src/graph/search.cc#L2736-L2747) 调用 `ncclTopoSearchRec(system, &tmpGraph, graph, &time)`。后者调用 `ncclTopoSearchParams` 决定何时接回网络或首块 GPU。在有 NET 的分支，[`ncclTopoSearchRecNet`](../../src/graph/search.cc#L1660-L1737) 选完入口后调用 `ncclTopoSearchTryGpu`。没有 NET 时，[`ncclTopoSearchRec` 自己调用它](../../src/graph/search.cc#L1930-L1954)。
+
+`ncclTopoSearchTryGpu` 用 `1ULL << graph->nChannels` 标记当前通道已经访问的 GPU。它调用 `ncclTopoFollowPath`，得到可用目标后才进入 `ncclTopoSearchRecGpu`。后者若还要找下一块 GPU，会按指定顺序选取，或调用 [`ncclTopoSearchNextGpuSort` 后再次进入 `ncclTopoSearchTryGpu`](../../src/graph/search.cc#L1512-L1539)。这是**同一条通道内部**的递归。走完一整条后，再调 `ncclTopoSearchRec` 才是**尝试下一条通道**的递归。
+
 `ncclTopoCompute` 让 `tmpGraph` 尝试不同走法，`graph` 保存目前较优的结果。进入递归函数后，形参 `graph` 代表正在试的图，`saveGraph` 才是保存结果的地方。读到 `graph->nChannels--` 时要先分清这两个指针。
 
 | 调用位置 | 这一步做什么 |
@@ -167,11 +214,52 @@ PXN 不能只理解为“关闭一些 GPU 网口”。它涉及实际出口 GPU�
 | [`ncclTopoSearchRecGpu`](../../src/graph/search.cc#L1401-L1430) | `intra[c*ngpus+step]` 记录第 c 条图中第 step 个 GPU 的 rank，`inter[2*c]`、`inter[2*c+1]` 记录网络两端。走完整条路径后 `step==ngpus`，才执行 `nChannels++` |
 | [`ncclTopoCompareGraphs`](../../src/graph/search.cc#L1099-L1111) | 达到最少条数后比较 `nChannels × speedIntra`。乘积大者优先。只有乘积相等且 `pattern`、`crossNic` 相同时才用更少的 `nHops` 决胜。保存较优结果后，尚有额度就保留当前占用继续搜下一条，返回时撤销本层计数 |
 
-**用两条共享路径看一次回溯。** 假设同方向的瓶颈链路宽度为 50，其他链路、反向流量和端点额度不限制本例。以 24 为单通道速率，第一条完整路径走通后余 26，第二条走通后余 2。第三条在此处需要 24，尝试失败。此时可以尝试不经过该链路的走法。退回第二层后可用宽度恢复为 26，已保存的两条路径仍在 `saveGraph` 中。单独计算 `floor(50/24)=2` 只能解释这条共享链路在这一档的约束。
-
 **比较两张已走通的图。** 图 A 为 `3×22=66`，图 B 为 `4×15=60`，A 胜出。若另一组可行结果为 `2×30` 和 `4×15`，两者均为 60，才进入相同模式和跨网卡条件下的跳数比较。这里的乘积是搜索评分，实际运行带宽还要看协议和通信算法。
 
 [回到网络或闭环的条件](../../src/graph/search.cc#L1867-L1878) 也会影响路径能否走通。无 NET 的 Ring 要从最后一块 GPU 回到第一块。有 NET 的 Ring 从网络进入，最后一块 GPU 再接回网络。[Balanced Tree](../../src/graph/search.cc#L1491-L1507) 在前两块 GPU 的回网检查中各按一半 `speedInter` 记账，第二块还要匹配第一个出口。
+
+<a name="topo-path-budget"></a>
+
+#### 6.3.1 接着看同一条三跳路径，扣减的到底是哪一个 width
+
+[`ncclTopoFollowPath`](../../src/graph/search.cc#L398-L453) 用 `node1->paths[type2]+index2` 取出前面建好的记录，再把记录传给 `followPath`。在 [第 6.1.3 节的路径](#topo-path-record) 上，假定此次搜索允许 `PATH_PIX`、`speedInter=12`，无额外反向开销。下面仅重复试占这一段，用于观察链路状态。
+
+![固定速率 12，三跳链路宽度的扣减、失败回滚和递归返回后的恢复](visuals/channel-path-budget.svg)
+
+| 观察量 | 在这次试验中怎样变化 | 为什么 |
+| --- | --- | --- |
+| `path->width` | 始终是 24 | 建表时记录的路径瓶颈。搜索没有把它改为剩余宽度 |
+| `path->list[1]->width` | `24 → 12 → 0`，第三次失败后仍为 0，撤销两次后回到 24 | `list[1]` 指向第二跳的实际拓扑链路。其他路径若引用同一方向的同一条链路，也会看到扣减 |
+| `graph->nHops` | `0 → 3 → 6 → 6 → 3 → 0` | 整段通过才按 `mult × path->count` 计入。中途失败时只恢复已扣的部分 |
+| `graph->nChannels` | 只调 `ncclTopoFollowPath` 时始终为 0 | 通过一段路径还没完成 `ncclTopoSearchRecGpu` 的通道结束判断 |
+
+尤其要看返回的目标指针。第三次试占时，第一跳从 26 减至 14，第二跳余额为 0。[`followPath`](../../src/graph/search.cc#L341-L347) 返回 `steps=1`，上层进入 [`rewind`](../../src/graph/search.cc#L441-L453)，用负速率只退回第一跳。函数可以返回 `ncclSuccess`，而输出的 `*node` 仍为 `NULL`，表示本次走法不可行，搜索可以继续。成功路径在更深一层返回后，则由 [调用方传 `mult=-1`](../../src/graph/search.cc#L1051-L1058) 撤销整段。
+
+<a name="channel-increment"></a>
+
+#### 6.3.2 到底在哪一行把通道数加一
+
+假设跨机 Ring 的本地 GPU 顺序为 `[0,1]`。网络入口已选好，先以 `step=0` 写入 rank 0，再以 `step=1` 写入 rank 1。这时 [`step == backToNet`](../../src/graph/search.cc#L1435-L1449)，还得试出口。出口走通后 [递归回到同一个 GPU](../../src/graph/search.cc#L1499-L1507)，随后进入 [末尾分支](../../src/graph/search.cc#L1540-L1563)，以 `step=ngpus=2` 再调用一次自身。只有此时才进入下面的结束判断。
+
+[`search.cc:1410–1427`](../../src/graph/search.cc#L1410-L1427) 的核心逻辑如下，省略了错误检查和搜索预算的更新。
+
+```cpp
+if (step == ngpus) {
+  int copy = 0;
+  graph->nChannels++;
+  ncclTopoCompareGraphs(graph, saveGraph, &copy);
+  if (copy) memcpy(saveGraph, graph, sizeof(struct ncclTopoGraph));
+  if (graph->nChannels < graph->maxChannels) {
+    ncclTopoSearchRec(system, graph, saveGraph, time);
+  }
+  graph->nChannels--;
+  return ncclSuccess;
+}
+```
+
+假设之前已经完成 1 条，当前上限为 2，第 2 条完成后评分更好。工作图的计数先从 1 变 2，复制后 `saveGraph->nChannels=2`。达到上限，本层返回前工作图退回 1，保存结果仍为 2。因此在调试器里应同时看 `graph` 和 `saveGraph`。后面还会经过第 6.4 节的复制以及第 6.5、6.6 节的跨 rank 协调。
+
+**复核范围**　上述三跳试占用最小 C++ 拓扑调用本版的 `ncclTopoSetPaths`、`ncclTopoFollowPath` 和 `followPath` 验证。计数示例单独验证了 `step==ngpus` 分支及 `ncclTopoCompareGraphs`。这些结果用于对照变量变化，实际机器上的通道数量以完整搜索与初始化日志为准。
 
 ### 6.4 搜索何时停止，为什么图中也会翻倍
 
@@ -262,30 +350,9 @@ Ring 和 Tree 使用同一个 channel/peer/方向/索引 0 槽位时，已连接
 
 见 [all_reduce.cc](../../src/collectives/all_reduce.cc) 和 [enqueue.cc](../../src/enqueue.cc)。
 
-```text
-ncclAllReduce
-  构造 ncclInfo
-  ncclEnqueueCheck
-    ArgsCheck
-    hostToDevRedOp
-    checkSetStream
-    ncclGetCudaGraph
-    ncclSetupCollKernel
-      computeColl
-        getAlgoInfo
-        getPatternInfo / getLoopInfo
-        填 ncclWorkElem / ncclProxyOp
-    ncclEnqueueHostSetup<0>       普通非 Graph 分支
-      ncclEnqueueCollKernel
-        选 channel，写工作 FIFO
-        ncclProxySaveColl
-      setupLaunch
-      ncclLaunchProxy
-    ncclLaunchBarrier
-    ncclLaunchKernel
-    ncclRecordEvents
-    ncclLaunchReset
-```
+![普通 AllReduce 的主机调用顺序、工作项、代理计划和 GPU 发射](visuals/channel-allreduce-calls.svg)
+
+[应用入口](../../src/collectives/all_reduce.cc#L42-L60) · [参数和提交分支](../../src/enqueue.cc#L3758-L3827) · [填入队列和启动代理](../../src/enqueue.cc#L3142-L3160)
 
 这里是普通非 group、非 CUDA Graph 的主线。group 保存操作后从 GroupEnd 统一提交；CUDA Graph 把相应 host setup 节点纳入图，不能把所有分支描述为立即调用同一段代码。
 
@@ -304,9 +371,7 @@ ncclAllReduce
 
 代码还按架构、算法和协议修正带宽。例如 Ring AllReduce 用 `nRanks / (2*(nRanks-1))` 把总线带宽折算为算法带宽。非 AllReduce 的普通集合在这段建模代码中只为 Ring 建模。随后 [`ncclTopoGetAlgoTime`](../../src/graph/tuning.cc#L886-L917) 按下式估算耗时。
 
-```text
-time = lat * latCount + info->nBytes / (1000 * bw)
-```
+`time = lat * latCount + info->nBytes / (1000 * bw)`
 
 `lat` 为模型延迟，`latCount` 取决于算法与聚合操作数，`bw` 为修正后的算法带宽。带宽为 0 的组合返回负值，被排除。若 `info->nChannels` 已有非零预算，带宽还会按 `info->nChannels / comm->nChannels` 的比例缩放。`getAlgoInfo` 选择非负耗时最小的组合，之后才进行下面的缩减。`NCCL_ALGO` 和 `NCCL_PROTO` 可筛选已有组合。
 
@@ -341,10 +406,9 @@ while (info->nBytes < nc*nt*threadThreshold) {
 
 只要 `nc≥2`，每轮只减一条。减到 1 条仍过小时，才检查线程数能否减半。判断是严格小于，正好达到门槛就停止。默认正阈值且乘积在整数范围内时，可以用下面的等价式手算**通道数**，线程数仍要继续按循环判断。
 
-```text
-每条门槛 = 初始 nt × threadThreshold
-本次通道数 = min(初始 nc, max(1, floor(nBytes / 每条门槛)))
-```
+`每条门槛 = 初始 nt × threadThreshold`
+
+`本次通道数 = min(初始 nc, max(1, floor(nBytes / 每条门槛)))`
 
 **主例固定为 Ring + Simple，初始 nc=16、nt=512、阈值=64。** 这样可以单独观察消息大小的影响。若交给模型自动选择，小消息可能走 LL 或 Tree，需改用相应行。
 
@@ -505,21 +569,9 @@ direct 只是原语能够选择直接访问映射、输入或输出的一类能�
 
 Send/Recv 内部各包一层 GroupStart/End，外部 group 可以继续嵌套。只有最外层 End 提交，适合把彼此依赖的多对收发一起排队。
 
-```text
-ncclSend / ncclRecv
-  ncclEnqueueCheck
-    ncclSaveP2p
-      保存每 peer 的任务
-      对未连接 channel 设置索引 1 建链位图
-最外层 ncclGroupEnd
-  ncclAsyncThreadPreconnect
-    ncclTransportP2pSetup(..., connIndex=1)
-  按节点距离与本地 rank 调度
-  getP2pChunkSize
-  scheduleRecv / scheduleSend
-  ncclSetupP2pKernel
-  HostSetup / launch
-```
+![Send 和 Recv 从候选通道预连接到分段选择 channelId，再提交工作](visuals/channel-sendrecv-calls.svg)
+
+[保存点对点任务](../../src/enqueue.cc#L3777-L3791) · [启动预连接线程](../../src/group.cc#L933-L951) · [建立连接](../../src/group.cc#L454-L467) · [实际收发切段](../../src/group.cc#L1158-L1216) · [主机提交](../../src/group.cc#L1294-L1333)
 
 group 的节点调度和分块使互相匹配的收发能够推进，减少某些 channel 过载。单 peer 本次实际分配的 channel 数可因大小和整体负载低于上限。
 
@@ -562,14 +614,17 @@ group 的节点调度和分块使互相匹配的收发能够推进，减少某�
 
 [`ncclChannelComputeBase` 与 `ncclChannelComputeFromBase`](../../src/include/channel.h#L63-L161) 还需要知道双方的节点编号和节点内位置。统一按“接收方减发送方”书写如下。发送端用 peer 减自己，接收端用自己减 peer。
 
-```text
-step  = (maxLocalRanks + 接收方本地序号 - 发送方本地序号) % maxLocalRanks
-delta = (nNodes + 接收方节点号 - 发送方节点号) % nNodes
-p2pGroupSize = NCCL_MAX_WORK_ELEMENTS_P2P / 2
-base = 单节点时取 step，多节点时取 delta + floor(step / p2pGroupSize)
-channelInc = chunk % K
-channelId  = (base + comm->p2pChannels[channelInc]) % P
-```
+`step  = (maxLocalRanks + 接收方本地序号 - 发送方本地序号) % maxLocalRanks`
+
+`delta = (nNodes + 接收方节点号 - 发送方节点号) % nNodes`
+
+`p2pGroupSize = NCCL_MAX_WORK_ELEMENTS_P2P / 2`
+
+`base = 单节点时取 step，多节点时取 delta + floor(step / p2pGroupSize)`
+
+`channelInc = chunk % K`
+
+`channelId  = (base + comm->p2pChannels[channelInc]) % P`
 
 这里的 `step` 描述节点内位置差，`chunk` 从 0 开始数本次发送或接收的通道段。`p2pGroupSize` 来源见 [工作项大小](../../src/include/devcomm.h#L737-L775) 与 [工作项容量](../../src/include/devcomm.h#L805-L816)。主例 P=4、K=2、base=1 时，候选通道为 1、3。换成 P=8、K=2、base=1 时，候选通道为 1、5。
 
@@ -631,6 +686,9 @@ export NCCL_GRAPH_DUMP_FILE_RANK=0
 
 | 要核对的问题 | 看哪个输出或断点 | 如何判断 |
 | --- | --- | --- |
+| 每条路径的数据从哪里来 | 在 `init.cc:1610` 和 `1614` 调用后，查看源节点的 `paths[目标类型][下标]` | 对照两次的 GPU 和 NET 数量、目标 ID、跳数和宽度，裁剪后重新确认下标 |
+| 哪一跳不满足要求 | `search.cc:341`、`443`、`452` | 检查 `link->width`、`fwSpeed`、`revSpeed` 和 `step`，观察回滚 |
+| 哪一条图被保存 | `search.cc:1417`、`1420`、`1426` | 比较 `graph->nChannels`、`saveGraph->nChannels` 和 `copy` |
 | 本机搜到几条 | [`Pattern … nChannels … speed …`](../../src/graph/search.cc#L2913-L2914)，或[指定 rank 导出的图](../../src/init.cc#L1685-L1692) | 依次看 Ring、Tree、CollNet。此时还没跨 rank 对齐。确认高速复制前的数量要在 `search.cc:2864` 看 `graph->nChannels` |
 | 哪一步从 8 变 6、又从 6 变 12 | `init.cc:1947` 执行后，`connect.cc:1081` 和 `1100` 执行后 | 依次记录共同条数、成对条数、最终条数。检查 CollNet 条件以及新旧环境变量 |
 | 通信器最终给多少 | [`coll channels, … p2p channels, … p2p channels per peer`](../../src/graph/paths.cc#L2164) | 依次记录 C、P、K，不要把第 3 项乘上 peer 数作为总通道数 |

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="681" viewBox="0 0 1100 681" role="img" aria-labelledby="title"><title id="title">路径表实例    从 NET 0 开始扩展，怎样写回 GPU 0 的路径</title>
+<defs><marker id="arr" markerWidth="8" markerHeight="8" refX="6.7" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 Z" fill="#56758c"/></marker></defs>
+<g font-family="Noto Sans CJK SC,Microsoft YaHei,PingFang SC,sans-serif">
+<rect x="0" y="0" width="1100" height="681" fill="#f7fafd" rx="16"/>
+<rect x="0" y="0" width="1100" height="72" fill="#142e47" rx="0"/>
+<text x="32" y="47" font-size="28" fill="#fff" font-weight="700" text-anchor="start">路径表实例    从 NET 0 开始扩展，怎样写回 GPU 0 的路径</text>
+<text x="32" y="114" font-size="20" fill="#486079" font-weight="400" text-anchor="start">示意链路双向等宽，单位为 GB/s。假设该路径未被策略改写，图中编号均为本类节点的下标。</text>
+<rect x="36" y="152" width="176" height="64" fill="#e5effc" rx="12"/>
+<text x="124" y="193" font-size="24" fill="#245ea2" font-weight="700" text-anchor="middle">GPU 0</text>
+<path d="M320 190 h-106" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<text x="266" y="174" font-size="21" fill="#00746a" font-weight="700" text-anchor="middle">50</text>
+<rect x="320" y="152" width="176" height="64" fill="#e5effc" rx="12"/>
+<text x="408" y="193" font-size="24" fill="#245ea2" font-weight="700" text-anchor="middle">PCI 交换机</text>
+<path d="M604 190 h-106" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<text x="550" y="174" font-size="21" fill="#00746a" font-weight="700" text-anchor="middle">24</text>
+<rect x="604" y="152" width="176" height="64" fill="#e5effc" rx="12"/>
+<text x="692" y="193" font-size="24" fill="#245ea2" font-weight="700" text-anchor="middle">NIC</text>
+<path d="M888 190 h-106" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<text x="834" y="174" font-size="21" fill="#00746a" font-weight="700" text-anchor="middle">50</text>
+<rect x="888" y="152" width="176" height="64" fill="#00746a" rx="12"/>
+<text x="976" y="193" font-size="24" fill="#fff" font-weight="700" text-anchor="middle">NET 0</text>
+<text x="32" y="260" font-size="22" fill="#00746a" font-weight="700" text-anchor="start">建立路径时，从目标 NET 0 向左扩展</text>
+<text x="32" y="312" font-size="19" fill="#486079" font-weight="600" text-anchor="start">当前记录位置</text>
+<text x="265" y="312" font-size="19" fill="#486079" font-weight="600" text-anchor="start">到目标的跳数</text>
+<text x="490" y="312" font-size="19" fill="#486079" font-weight="600" text-anchor="start">瓶颈宽度</text>
+<text x="675" y="312" font-size="19" fill="#486079" font-weight="600" text-anchor="start">按使用方向写入 list[]</text>
+<rect x="20" y="328" width="1060" height="44" fill="#edf2f8" rx="5"/>
+<text x="32" y="357" font-size="20" fill="#142e47" font-weight="400" text-anchor="start">NET 0 自身</text>
+<text x="265" y="357" font-size="20" fill="#142e47" font-weight="400" text-anchor="start">0</text>
+<text x="490" y="357" font-size="20" fill="#142e47" font-weight="400" text-anchor="start">LOC_WIDTH</text>
+<text x="675" y="357" font-size="20" fill="#142e47" font-weight="400" text-anchor="start">空</text>
+<rect x="20" y="376" width="1060" height="44" fill="#edf2f8" rx="5"/>
+<text x="32" y="405" font-size="20" fill="#142e47" font-weight="400" text-anchor="start">NIC</text>
+<text x="265" y="405" font-size="20" fill="#142e47" font-weight="400" text-anchor="start">1</text>
+<text x="490" y="405" font-size="20" fill="#142e47" font-weight="400" text-anchor="start">50</text>
+<text x="675" y="405" font-size="20" fill="#142e47" font-weight="400" text-anchor="start">NIC → NET 0</text>
+<rect x="20" y="424" width="1060" height="44" fill="#edf2f8" rx="5"/>
+<text x="32" y="453" font-size="20" fill="#142e47" font-weight="400" text-anchor="start">PCI 交换机</text>
+<text x="265" y="453" font-size="20" fill="#142e47" font-weight="400" text-anchor="start">2</text>
+<text x="490" y="453" font-size="20" fill="#142e47" font-weight="400" text-anchor="start">24</text>
+<text x="675" y="453" font-size="20" fill="#142e47" font-weight="400" text-anchor="start">PCI → NIC → NET 0</text>
+<rect x="20" y="472" width="1060" height="44" fill="#dbf4ec" rx="5"/>
+<text x="32" y="501" font-size="20" fill="#00746a" font-weight="700" text-anchor="start">GPU 0</text>
+<text x="265" y="501" font-size="20" fill="#00746a" font-weight="700" text-anchor="start">3</text>
+<text x="490" y="501" font-size="20" fill="#00746a" font-weight="700" text-anchor="start">24</text>
+<text x="675" y="501" font-size="20" fill="#00746a" font-weight="700" text-anchor="start">GPU 0 → PCI → NIC → NET 0</text>
+<rect x="20" y="542" width="1060" height="114" fill="#ffedcf" rx="12"/>
+<text x="39" y="579" font-size="22" fill="#99500c" font-weight="700" text-anchor="start">搜索通道时，从源 GPU 0 向右读取 gpu0-&gt;paths[NET][0]</text>
+<text x="39" y="613" font-size="20" fill="#142e47" font-weight="400" text-anchor="start">走完这 3 跳只完成了一个 GPU 到网卡的路径段。</text>
+<text x="39" y="641" font-size="20" fill="#142e47" font-weight="400" text-anchor="start">只有满足整条通信图的 GPU 顺序和出口要求，递归搜索才会把通道数加一。</text>
+</g></svg>

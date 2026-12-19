@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="668" viewBox="0 0 1100 668" role="img" aria-labelledby="title"><title id="title">初始化调用图    每个 rank 怎样拿到自己的通信器</title>
+<defs><marker id="arr" markerWidth="8" markerHeight="8" refX="6.7" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 Z" fill="#56758c"/></marker></defs>
+<g font-family="Noto Sans CJK SC,Microsoft YaHei,PingFang SC,sans-serif">
+<rect x="0" y="0" width="1100" height="668" fill="#f7fafd" rx="16"/>
+<rect x="0" y="0" width="1100" height="72" fill="#142e47" rx="0"/>
+<text x="32" y="47" font-size="28" fill="#fff" font-weight="700" text-anchor="start">初始化调用图    每个 rank 怎样拿到自己的通信器</text>
+<rect x="32" y="96" width="1036" height="92" fill="#e5effc" rx="12"/>
+<text x="550" y="135" font-size="23" fill="#245ea2" font-weight="700" text-anchor="middle">ncclCommInitRank  →  ncclCommInitRankDev</text>
+<text x="550" y="167" font-size="19" fill="#142e47" font-weight="400" text-anchor="middle">若设置 NCCL_COMM_ID 且当前为 rank 0，先调用 bootstrapCreateRoot</text>
+<path d="M550 188 v26" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<rect x="32" y="216" width="1036" height="92" fill="#ebeff4" rx="12"/>
+<text x="550" y="255" font-size="23" fill="#142e47" font-weight="700" text-anchor="middle">ncclInit  ·  cudaFree(NULL)  ·  参数检查</text>
+<text x="550" y="287" font-size="19" fill="#142e47" font-weight="400" text-anchor="middle">首次初始化网络，准备 CUDA 运行时，检查通信器指针、rank 总数及编号</text>
+<path d="M550 308 V329 H282 V348" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<path d="M550 329 H818 V348" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<rect x="32" y="350" width="500" height="92" fill="#dbf4ec" rx="12"/>
+<text x="282" y="389" font-size="23" fill="#00746a" font-weight="700" text-anchor="middle">普通调用</text>
+<text x="282" y="421" font-size="19" fill="#142e47" font-weight="400" text-anchor="middle">当前线程直接调用同步初始化函数</text>
+<rect x="568" y="350" width="500" height="92" fill="#ffedcf" rx="12"/>
+<text x="818" y="389" font-size="23" fill="#99500c" font-weight="700" text-anchor="middle">处于 group  ·  ncclAsyncInit</text>
+<text x="818" y="421" font-size="19" fill="#142e47" font-weight="400" text-anchor="middle">先保存任务，最外层 ncclGroupEnd 再启动线程</text>
+<path d="M282 442 V463 H818 V442" stroke="#56758c" stroke-width="2.5" fill="none"/>
+<path d="M550 463 V482" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<rect x="32" y="484" width="1036" height="78" fill="#e5effc" rx="12"/>
+<text x="550" y="516" font-size="23" fill="#245ea2" font-weight="700" text-anchor="middle">ncclCommInitRankSync</text>
+<text x="550" y="548" font-size="19" fill="#142e47" font-weight="400" text-anchor="middle">选中本地 CUDA 设备，按下方顺序调用三个函数</text>
+<rect x="32" y="582" width="326" height="76" fill="#ebeff4" rx="12"/>
+<text x="195" y="613" font-size="23" fill="#142e47" font-weight="700" text-anchor="middle">commAlloc</text>
+<text x="195" y="645" font-size="19" fill="#142e47" font-weight="400" text-anchor="middle">分配本 rank 的通信器</text>
+<path d="M359 620 h26" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<rect x="387" y="582" width="326" height="76" fill="#dbf4ec" rx="12"/>
+<text x="550" y="613" font-size="23" fill="#00746a" font-weight="700" text-anchor="middle">initTransportsRank</text>
+<text x="550" y="645" font-size="19" fill="#142e47" font-weight="400" text-anchor="middle">算通道、建拓扑、连对端</text>
+<path d="M714 620 h26" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<rect x="742" y="582" width="326" height="76" fill="#ebeff4" rx="12"/>
+<text x="905" y="613" font-size="23" fill="#142e47" font-weight="700" text-anchor="middle">devCommSetup</text>
+<text x="905" y="645" font-size="19" fill="#142e47" font-weight="400" text-anchor="middle">把通道结构复制给 GPU</text>
+</g></svg>

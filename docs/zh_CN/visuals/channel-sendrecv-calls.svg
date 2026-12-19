@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="761" viewBox="0 0 1100 761" role="img" aria-labelledby="title"><title id="title">点对点调用图    预连接候选与实际传输在不同阶段决定</title>
+<defs><marker id="arr" markerWidth="8" markerHeight="8" refX="6.7" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 Z" fill="#56758c"/></marker></defs>
+<g font-family="Noto Sans CJK SC,Microsoft YaHei,PingFang SC,sans-serif">
+<rect x="0" y="0" width="1100" height="761" fill="#f7fafd" rx="16"/>
+<rect x="0" y="0" width="1100" height="72" fill="#142e47" rx="0"/>
+<text x="32" y="47" font-size="28" fill="#fff" font-weight="700" text-anchor="start">点对点调用图    预连接候选与实际传输在不同阶段决定</text>
+<text x="32" y="111" font-size="20" fill="#486079" font-weight="400" text-anchor="start">从发送端或接收端往下读。若外层还有 group，先保存任务，直至最外层结束。</text>
+<rect x="32" y="132" width="1036" height="76" fill="#e5effc" rx="12"/>
+<rect x="48" y="148" width="43" height="44" fill="#245ea2" rx="7"/>
+<text x="69" y="177" font-size="20" fill="#fff" font-weight="700" text-anchor="middle">1</text>
+<text x="109" y="177" font-size="21" fill="#245ea2" font-weight="700" text-anchor="start">ncclSend / ncclRecv</text>
+<text x="425" y="165" font-size="19" fill="#142e47" font-weight="400" text-anchor="start">在 ncclGroupStart 与 ncclGroupEnd 之间调用 ncclEnqueueCheck。</text>
+<text x="425" y="192" font-size="18" fill="#486079" font-weight="400" text-anchor="start">按方向和 peer 将工作交给 ncclSaveP2p。</text>
+<rect x="32" y="220" width="1036" height="76" fill="#e5effc" rx="12"/>
+<rect x="48" y="236" width="43" height="44" fill="#245ea2" rx="7"/>
+<text x="69" y="265" font-size="20" fill="#fff" font-weight="700" text-anchor="middle">2</text>
+<text x="109" y="265" font-size="21" fill="#245ea2" font-weight="700" text-anchor="start">ncclSaveP2p</text>
+<text x="425" y="253" font-size="19" fill="#142e47" font-weight="400" text-anchor="start">遍历每个对端的 K 个候选编号，记录未连接的方向和通道。</text>
+<text x="425" y="280" font-size="18" fill="#486079" font-weight="400" text-anchor="start">connectSend 或 connectRecv 的相应位被置 1，保存本次任务。</text>
+<rect x="32" y="308" width="1036" height="76" fill="#dbf4ec" rx="12"/>
+<rect x="48" y="324" width="43" height="44" fill="#00746a" rx="7"/>
+<text x="69" y="353" font-size="20" fill="#fff" font-weight="700" text-anchor="middle">3</text>
+<text x="109" y="353" font-size="21" fill="#00746a" font-weight="700" text-anchor="start">最外层 ncclGroupEnd</text>
+<text x="425" y="341" font-size="19" fill="#142e47" font-weight="400" text-anchor="start">需要预连接时启动 ncclAsyncThreadPreconnect。</text>
+<text x="425" y="368" font-size="18" fill="#486079" font-weight="400" text-anchor="start">线程调用 ncclTransportP2pSetup，使用连接索引 1。</text>
+<rect x="32" y="396" width="1036" height="76" fill="#dbf4ec" rx="12"/>
+<rect x="48" y="412" width="43" height="44" fill="#00746a" rx="7"/>
+<text x="69" y="441" font-size="20" fill="#fff" font-weight="700" text-anchor="middle">4</text>
+<text x="109" y="441" font-size="21" fill="#00746a" font-weight="700" text-anchor="start">ncclGroupEnd 内部排程</text>
+<text x="425" y="429" font-size="19" fill="#142e47" font-weight="400" text-anchor="start">由 nRanks、P 和 K 算出 nChannelsMin、nChannelsMax。</text>
+<text x="425" y="456" font-size="18" fill="#486079" font-weight="400" text-anchor="start">getP2pChunkSize 为当前收发消息分别求出对齐后的段长。</text>
+<rect x="32" y="484" width="1036" height="76" fill="#ffedcf" rx="12"/>
+<rect x="48" y="500" width="43" height="44" fill="#99500c" rx="7"/>
+<text x="69" y="529" font-size="20" fill="#fff" font-weight="700" text-anchor="middle">5</text>
+<text x="109" y="529" font-size="21" fill="#99500c" font-weight="700" text-anchor="start">scheduleRecv / scheduleSend</text>
+<text x="425" y="517" font-size="19" fill="#142e47" font-weight="400" text-anchor="start">按段号调用 ncclChannelCompute，确定本段的 channelId。</text>
+<text x="425" y="544" font-size="18" fill="#486079" font-weight="400" text-anchor="start">给 ncclSetupP2pKernel 传入段地址、长度和实际编号。</text>
+<rect x="32" y="572" width="1036" height="76" fill="#ffedcf" rx="12"/>
+<rect x="48" y="588" width="43" height="44" fill="#99500c" rx="7"/>
+<text x="69" y="617" font-size="20" fill="#fff" font-weight="700" text-anchor="middle">6</text>
+<text x="109" y="617" font-size="21" fill="#99500c" font-weight="700" text-anchor="start">ncclEnqueueHostSetup&lt;0&gt;</text>
+<text x="425" y="605" font-size="19" fill="#142e47" font-weight="400" text-anchor="start">普通非图模式调用 ncclEnqueueP2pKernel，安排实际工作。</text>
+<text x="425" y="632" font-size="18" fill="#486079" font-weight="400" text-anchor="start">随后 setupLaunch 确认网格范围，ncclLaunchProxy 启动代理。</text>
+<rect x="32" y="660" width="1036" height="76" fill="#ebeff4" rx="12"/>
+<rect x="48" y="676" width="43" height="44" fill="#142e47" rx="7"/>
+<text x="69" y="705" font-size="20" fill="#fff" font-weight="700" text-anchor="middle">7</text>
+<text x="109" y="705" font-size="21" fill="#142e47" font-weight="700" text-anchor="start">回到 ncclGroupEnd</text>
+<text x="425" y="693" font-size="19" fill="#142e47" font-weight="400" text-anchor="start">ncclLaunchBarrier 和 ncclLaunchKernel 协调执行。</text>
+<text x="425" y="720" font-size="18" fill="#486079" font-weight="400" text-anchor="start">同一对端实际传数据的通道数可以少于候选数。</text>
+</g></svg>

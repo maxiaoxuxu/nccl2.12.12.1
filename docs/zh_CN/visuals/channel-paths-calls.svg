@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="822" viewBox="0 0 1100 822" role="img" aria-labelledby="title"><title id="title">路径计算    ncclTopoComputePaths 怎样建立和修正路径表</title>
+<defs><marker id="arr" markerWidth="8" markerHeight="8" refX="6.7" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 Z" fill="#56758c"/></marker></defs>
+<g font-family="Noto Sans CJK SC,Microsoft YaHei,PingFang SC,sans-serif">
+<rect x="0" y="0" width="1100" height="822" fill="#f7fafd" rx="16"/>
+<rect x="0" y="0" width="1100" height="72" fill="#142e47" rx="0"/>
+<text x="32" y="47" font-size="28" fill="#fff" font-weight="700" text-anchor="start">路径计算    ncclTopoComputePaths 怎样建立和修正路径表</text>
+<rect x="32" y="98" width="1036" height="92" fill="#e5effc" rx="12"/>
+<text x="550" y="137" font-size="23" fill="#245ea2" font-weight="700" text-anchor="middle">ncclTopoRemovePathType  →  ncclTopoSetPaths</text>
+<text x="550" y="169" font-size="19" fill="#142e47" font-weight="400" text-anchor="middle">先对每类节点清除旧路径，再逐个以 CPU 为目标建立路径，供后续经过 CPU 的走法使用。</text>
+<path d="M550 190 v26" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<rect x="32" y="218" width="1036" height="92" fill="#e5effc" rx="12"/>
+<text x="550" y="257" font-size="23" fill="#245ea2" font-weight="700" text-anchor="middle">逐个以 GPU g 为目标调用 ncclTopoSetPaths</text>
+<text x="550" y="289" font-size="19" fill="#142e47" font-weight="400" text-anchor="middle">从目标向外按跳数逐层扩展，写入其他节点到 GPU g 的路径，再检查每个源 GPU p。</text>
+<path d="M550 310 V330 H282 V348" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<path d="M550 330 H818 V348" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<rect x="32" y="350" width="500" height="92" fill="#dbf4ec" rx="12"/>
+<text x="282" y="389" font-size="23" fill="#00746a" font-weight="700" text-anchor="middle">ncclTopoCheckP2p 允许直达</text>
+<text x="282" y="421" font-size="19" fill="#142e47" font-weight="400" text-anchor="middle">保留已有 GPU 路径，继续检查可达性。</text>
+<rect x="568" y="350" width="500" height="92" fill="#ffedcf" rx="12"/>
+<text x="818" y="389" font-size="23" fill="#99500c" font-weight="700" text-anchor="middle">不允许直达</text>
+<text x="818" y="421" font-size="19" fill="#142e47" font-weight="400" text-anchor="middle">getLocalCpu 选中间点，addInterStep 拼接两段。</text>
+<path d="M282 442 V462 H818 V442" stroke="#56758c" stroke-width="2.5" fill="none"/>
+<path d="M550 462 V480" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<rect x="32" y="482" width="1036" height="92" fill="#ebeff4" rx="12"/>
+<text x="550" y="521" font-size="23" fill="#142e47" font-weight="700" text-anchor="middle">提供 peerInfos 时，分别调用 SHM 和 P2P 的 canConnect</text>
+<text x="550" y="553" font-size="19" fill="#142e47" font-weight="400" text-anchor="middle">两个传输都不可用时，将不同 GPU 间该方向的路径 count 清零，供裁剪阶段识别。</text>
+<path d="M550 574 v26" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<rect x="32" y="602" width="1036" height="92" fill="#dbf4ec" rx="12"/>
+<text x="550" y="641" font-size="23" fill="#00746a" font-weight="700" text-anchor="middle">逐个以 NET n 为目标调用 ncclTopoSetPaths</text>
+<text x="550" y="673" font-size="19" fill="#142e47" font-weight="400" text-anchor="middle">符合 PXN 条件时，发送方向可改经另一块 GPU。接着调用 ncclTopoCheckGdr 检查显存直达能力。</text>
+<path d="M550 694 v26" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<rect x="32" y="722" width="1036" height="80" fill="#ffedcf" rx="12"/>
+<text x="550" y="755" font-size="23" fill="#99500c" font-weight="700" text-anchor="middle">若 gdr == 0，调用两次 addInterStep</text>
+<text x="550" y="787" font-size="19" fill="#142e47" font-weight="400" text-anchor="middle">GPU 到 NET、NET 到 GPU 都改经本地 CPU。最终路径写回 system 内各节点的 paths[]。</text>
+</g></svg>

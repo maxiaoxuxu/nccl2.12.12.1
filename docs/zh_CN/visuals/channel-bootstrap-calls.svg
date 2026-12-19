@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="601" viewBox="0 0 1100 601" role="img" aria-labelledby="title"><title id="title">初始化分支    会合地址从哪里来，谁启动监听</title>
+<defs><marker id="arr" markerWidth="8" markerHeight="8" refX="6.7" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 Z" fill="#56758c"/></marker></defs>
+<g font-family="Noto Sans CJK SC,Microsoft YaHei,PingFang SC,sans-serif">
+<rect x="0" y="0" width="1100" height="601" fill="#f7fafd" rx="16"/>
+<rect x="0" y="0" width="1100" height="72" fill="#142e47" rx="0"/>
+<text x="32" y="47" font-size="28" fill="#fff" font-weight="700" text-anchor="start">初始化分支    会合地址从哪里来，谁启动监听</text>
+<rect x="32" y="96" width="1036" height="92" fill="#e5effc" rx="12"/>
+<text x="550" y="135" font-size="23" fill="#245ea2" font-weight="700" text-anchor="middle">ncclGetUniqueId  →  bootstrapGetUniqueId</text>
+<text x="550" y="167" font-size="19" fill="#142e47" font-weight="400" text-anchor="middle">读取环境变量 NCCL_COMM_ID，决定如何填写 ID</text>
+<path d="M550 188 V209 H282 V228" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<path d="M550 209 H818 V228" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<rect x="32" y="230" width="500" height="92" fill="#dbf4ec" rx="12"/>
+<text x="282" y="269" font-size="23" fill="#00746a" font-weight="700" text-anchor="middle">未设置 NCCL_COMM_ID</text>
+<text x="282" y="301" font-size="19" fill="#142e47" font-weight="400" text-anchor="middle">复制本地地址，bootstrapCreateRoot 开始监听</text>
+<rect x="568" y="230" width="500" height="92" fill="#ffedcf" rx="12"/>
+<text x="818" y="269" font-size="23" fill="#99500c" font-weight="700" text-anchor="middle">已设置 NCCL_COMM_ID</text>
+<text x="818" y="301" font-size="19" fill="#142e47" font-weight="400" text-anchor="middle">解析指定地址写入 ID，此处暂不启动监听</text>
+<path d="M282 322 v26" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<path d="M818 322 v26" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<rect x="32" y="350" width="500" height="92" fill="#dbf4ec" rx="12"/>
+<text x="282" y="389" font-size="23" fill="#00746a" font-weight="700" text-anchor="middle">应用分发 ID，各 rank 初始化</text>
+<text x="282" y="421" font-size="19" fill="#142e47" font-weight="400" text-anchor="middle">沿用生成 ID 时启动的监听服务</text>
+<rect x="568" y="350" width="500" height="92" fill="#ffedcf" rx="12"/>
+<text x="818" y="389" font-size="23" fill="#99500c" font-weight="700" text-anchor="middle">应用分发 ID，各 rank 初始化</text>
+<text x="818" y="421" font-size="19" fill="#142e47" font-weight="400" text-anchor="middle">rank 0 在 ncclCommInitRankDev 中启动监听</text>
+<path d="M282 442 V463 H818 V442" stroke="#56758c" stroke-width="2.5" fill="none"/>
+<path d="M550 463 V482" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+<rect x="32" y="484" width="1036" height="92" fill="#e5effc" rx="12"/>
+<text x="550" y="523" font-size="23" fill="#245ea2" font-weight="700" text-anchor="middle">initTransportsRank  →  bootstrapInit</text>
+<text x="550" y="555" font-size="19" fill="#142e47" font-weight="400" text-anchor="middle">各 rank 按 ID 中的地址联系 root，建立用于交换初始化信息的通信环</text>
+</g></svg>

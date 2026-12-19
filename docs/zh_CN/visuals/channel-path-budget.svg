@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="689" viewBox="0 0 1100 689" role="img" aria-labelledby="title"><title id="title">逐跳扣减与回溯    同一条路径连续尝试三次</title>
+<defs><marker id="arr" markerWidth="8" markerHeight="8" refX="6.7" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 Z" fill="#56758c"/></marker></defs>
+<g font-family="Noto Sans CJK SC,Microsoft YaHei,PingFang SC,sans-serif">
+<rect x="0" y="0" width="1100" height="689" fill="#f7fafd" rx="16"/>
+<rect x="0" y="0" width="1100" height="72" fill="#142e47" rx="0"/>
+<text x="32" y="47" font-size="28" fill="#fff" font-weight="700" text-anchor="start">逐跳扣减与回溯    同一条路径连续尝试三次</text>
+<text x="32" y="111" font-size="20" fill="#486079" font-weight="400" text-anchor="start">固定 speedInter = 12 GB/s，只测试 GPU 到 NET 的路径段。每格的色条表示该方向剩余宽度。</text>
+<text x="413" y="162" font-size="21" fill="#142e47" font-weight="600" text-anchor="middle">GPU → PCI</text>
+<text x="674" y="162" font-size="21" fill="#142e47" font-weight="600" text-anchor="middle">PCI → NIC</text>
+<text x="935" y="162" font-size="21" fill="#142e47" font-weight="600" text-anchor="middle">NIC → NET</text>
+<text x="32" y="210" font-size="21" fill="#245ea2" font-weight="600" text-anchor="start">初始链路宽度</text>
+<rect x="296" y="182" width="232" height="40" fill="#ebeff4" rx="7"/>
+<rect x="296" y="182" width="173" height="40" fill="#245ea2" rx="6"/>
+<text x="499" y="210" font-size="21" fill="#142e47" font-weight="700" text-anchor="middle">50</text>
+<rect x="557" y="182" width="232" height="40" fill="#ebeff4" rx="7"/>
+<rect x="557" y="182" width="83.03999999999999" height="40" fill="#245ea2" rx="6"/>
+<text x="760" y="210" font-size="21" fill="#142e47" font-weight="700" text-anchor="middle">24</text>
+<rect x="818" y="182" width="232" height="40" fill="#ebeff4" rx="7"/>
+<rect x="818" y="182" width="173" height="40" fill="#245ea2" rx="6"/>
+<text x="1021" y="210" font-size="21" fill="#142e47" font-weight="700" text-anchor="middle">50</text>
+<text x="32" y="272" font-size="21" fill="#245ea2" font-weight="600" text-anchor="start">第一次通过</text>
+<rect x="296" y="244" width="232" height="40" fill="#ebeff4" rx="7"/>
+<rect x="296" y="244" width="131.48" height="40" fill="#245ea2" rx="6"/>
+<text x="499" y="272" font-size="21" fill="#142e47" font-weight="700" text-anchor="middle">38</text>
+<rect x="557" y="244" width="232" height="40" fill="#ebeff4" rx="7"/>
+<rect x="557" y="244" width="41.519999999999996" height="40" fill="#245ea2" rx="6"/>
+<text x="760" y="272" font-size="21" fill="#142e47" font-weight="700" text-anchor="middle">12</text>
+<rect x="818" y="244" width="232" height="40" fill="#ebeff4" rx="7"/>
+<rect x="818" y="244" width="131.48" height="40" fill="#245ea2" rx="6"/>
+<text x="1021" y="272" font-size="21" fill="#142e47" font-weight="700" text-anchor="middle">38</text>
+<text x="32" y="334" font-size="21" fill="#245ea2" font-weight="600" text-anchor="start">第二次通过</text>
+<rect x="296" y="306" width="232" height="40" fill="#ebeff4" rx="7"/>
+<rect x="296" y="306" width="89.96" height="40" fill="#245ea2" rx="6"/>
+<text x="499" y="334" font-size="21" fill="#142e47" font-weight="700" text-anchor="middle">26</text>
+<rect x="557" y="306" width="232" height="40" fill="#ebeff4" rx="7"/>
+<text x="760" y="334" font-size="21" fill="#99500c" font-weight="700" text-anchor="middle">0</text>
+<rect x="818" y="306" width="232" height="40" fill="#ebeff4" rx="7"/>
+<rect x="818" y="306" width="89.96" height="40" fill="#245ea2" rx="6"/>
+<text x="1021" y="334" font-size="21" fill="#142e47" font-weight="700" text-anchor="middle">26</text>
+<text x="32" y="396" font-size="21" fill="#99500c" font-weight="600" text-anchor="start">第三次失败并回滚</text>
+<rect x="296" y="368" width="232" height="40" fill="#ebeff4" rx="7"/>
+<rect x="296" y="368" width="89.96" height="40" fill="#99500c" rx="6"/>
+<text x="499" y="396" font-size="21" fill="#142e47" font-weight="700" text-anchor="middle">26</text>
+<rect x="557" y="368" width="232" height="40" fill="#ebeff4" rx="7"/>
+<text x="760" y="396" font-size="21" fill="#99500c" font-weight="700" text-anchor="middle">0</text>
+<rect x="818" y="368" width="232" height="40" fill="#ebeff4" rx="7"/>
+<rect x="818" y="368" width="89.96" height="40" fill="#99500c" rx="6"/>
+<text x="1021" y="396" font-size="21" fill="#142e47" font-weight="700" text-anchor="middle">26</text>
+<text x="32" y="458" font-size="21" fill="#00746a" font-weight="600" text-anchor="start">撤销第二次</text>
+<rect x="296" y="430" width="232" height="40" fill="#ebeff4" rx="7"/>
+<rect x="296" y="430" width="131.48" height="40" fill="#00746a" rx="6"/>
+<text x="499" y="458" font-size="21" fill="#142e47" font-weight="700" text-anchor="middle">38</text>
+<rect x="557" y="430" width="232" height="40" fill="#ebeff4" rx="7"/>
+<rect x="557" y="430" width="41.519999999999996" height="40" fill="#00746a" rx="6"/>
+<text x="760" y="458" font-size="21" fill="#142e47" font-weight="700" text-anchor="middle">12</text>
+<rect x="818" y="430" width="232" height="40" fill="#ebeff4" rx="7"/>
+<rect x="818" y="430" width="131.48" height="40" fill="#00746a" rx="6"/>
+<text x="1021" y="458" font-size="21" fill="#142e47" font-weight="700" text-anchor="middle">38</text>
+<text x="32" y="520" font-size="21" fill="#00746a" font-weight="600" text-anchor="start">撤销第一次</text>
+<rect x="296" y="492" width="232" height="40" fill="#ebeff4" rx="7"/>
+<rect x="296" y="492" width="173" height="40" fill="#00746a" rx="6"/>
+<text x="499" y="520" font-size="21" fill="#142e47" font-weight="700" text-anchor="middle">50</text>
+<rect x="557" y="492" width="232" height="40" fill="#ebeff4" rx="7"/>
+<rect x="557" y="492" width="83.03999999999999" height="40" fill="#00746a" rx="6"/>
+<text x="760" y="520" font-size="21" fill="#142e47" font-weight="700" text-anchor="middle">24</text>
+<rect x="818" y="492" width="232" height="40" fill="#ebeff4" rx="7"/>
+<rect x="818" y="492" width="173" height="40" fill="#00746a" rx="6"/>
+<text x="1021" y="520" font-size="21" fill="#142e47" font-weight="700" text-anchor="middle">50</text>
+<rect x="32" y="563" width="1036" height="103" fill="#ffedcf" rx="12"/>
+<text x="54" y="603" font-size="21" fill="#99500c" font-weight="600" text-anchor="start">第三次的第一跳先从 26 减到 14，第二跳余额为 0。回滚后第一跳又回到 26。</text>
+<text x="54" y="641" font-size="21" fill="#142e47" font-weight="400" text-anchor="start">六行中 path-&gt;width 始终为 24。只尝试这一段时，graph-&gt;nChannels 始终为 0。</text>
+</g></svg>
