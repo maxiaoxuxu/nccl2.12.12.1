@@ -1,0 +1,458 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="3840" viewBox="0 0 1200 3840" role="img" aria-labelledby="title desc">
+<title id="title">两机四卡 Ring 搜索，沿同一次递归跟踪路径、额度和回溯</title>
+<desc id="desc">从机器 A 的三段路径开始，逐层看第一条如何占用、第二条如何反向、第三条如何失败。展示工作图退回零条时保存图为什么保留两条，最终如何得到四个通道。</desc>
+<defs>
+<marker id="arr0" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8Z" fill="#205d9a"/></marker>
+<marker id="arr1" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8Z" fill="#006e61"/></marker>
+<marker id="arr2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8Z" fill="#9f4611"/></marker>
+<marker id="arr3" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8Z" fill="#445e74"/></marker>
+<marker id="arr4" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8Z" fill="#a52c27"/></marker>
+</defs><g font-family="Noto Sans CJK SC,Microsoft YaHei,PingFang SC,sans-serif">
+<rect x="0" y="0" width="1200" height="3840" rx="0" fill="#f3f7fb" stroke="none" stroke-width="2" />
+<text x="34" y="54" text-anchor="start" fill="#142f49" font-size="38" font-weight="700">Ring 递归搜索与带宽扣减 · 第二条还能走哪里？</text>
+<text x="36" y="98" text-anchor="start" fill="#445e74" font-size="22" font-weight="400">NCCL 2.12.12    ·    两台机器各两块 GPU    ·    只跟机器 A 的 Ring 搜索    ·    带宽单位 GB/s</text>
+<rect x="32" y="132" width="50" height="47" rx="9" fill="#142f49" stroke="none" stroke-width="2" />
+<text x="57" y="165" text-anchor="middle" fill="#ffffff" font-size="26" font-weight="700">1</text>
+<text x="100" y="166" text-anchor="start" fill="#142f49" font-size="28" font-weight="700">从四张卡的环，放大到机器 A 的三段路径</text>
+<text x="1166" y="165" text-anchor="end" fill="#445e74" font-size="20" font-weight="500">ncclTopoComputePaths</text>
+<rect x="35" y="202" width="526" height="109" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<rect x="637" y="202" width="529" height="109" rx="10" fill="#dcf5ec" stroke="none" stroke-width="2" />
+<text x="54" y="233" text-anchor="start" fill="#205d9a" font-size="20" font-weight="700">机器 A</text>
+<text x="656" y="233" text-anchor="start" fill="#006e61" font-size="20" font-weight="700">机器 B</text>
+<rect x="62" y="246" width="164" height="48" rx="10" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="144.0" y="278" text-anchor="middle" fill="#142f49" font-size="22" font-weight="700">rank 0</text>
+<rect x="366" y="246" width="164" height="48" rx="10" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="448.0" y="278" text-anchor="middle" fill="#142f49" font-size="22" font-weight="700">rank 1</text>
+<rect x="666" y="246" width="164" height="48" rx="10" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="748.0" y="278" text-anchor="middle" fill="#142f49" font-size="22" font-weight="700">rank 2</text>
+<rect x="970" y="246" width="164" height="48" rx="10" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="1052.0" y="278" text-anchor="middle" fill="#142f49" font-size="22" font-weight="700">rank 3</text>
+<path d="M231 270H361" fill="none" stroke="#205d9a" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr0)" />
+<path d="M535 270H661" fill="none" stroke="#9f4611" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr2)" />
+<path d="M835 270H965" fill="none" stroke="#205d9a" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr0)" />
+<path d="M1138 270H1176V351H23V270H56" fill="none" stroke="#9f4611" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr2)" />
+<rect x="582" y="330" width="420" height="41" rx="10" fill="#ffefd5" stroke="none" stroke-width="2" />
+<text x="792" y="359" text-anchor="middle" fill="#9f4611" font-size="20" font-weight="600">跨机回到 rank 0，闭合第一条环</text>
+<rect x="50" y="239" width="495" height="62" rx="7" fill="none" stroke="#205d9a" stroke-width="2" stroke-dasharray="6 5"/>
+<path d="M50 302L35 392 M545 302L555 392" fill="none" stroke="#205d9a" stroke-width="2" stroke-linejoin="round"  stroke-dasharray="7 6"/>
+<rect x="33" y="392" width="1134" height="142" rx="10" fill="#ffffff" stroke="#c3d4e4" stroke-width="2" />
+<text x="55" y="426" text-anchor="start" fill="#142f49" font-size="22" font-weight="700">只看机器 A    ·    网卡收进来，经过两张卡，再从同一个网口发出去</text>
+<rect x="33" y="465" width="122" height="48" rx="10" fill="#dcf5ec" stroke="none" stroke-width="2" />
+<text x="94.0" y="497" text-anchor="middle" fill="#006e61" font-size="22" font-weight="700">NET</text>
+<rect x="371" y="465" width="122" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="432.0" y="497" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">GPU 0</text>
+<rect x="705" y="465" width="122" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="766.0" y="497" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">GPU 1</text>
+<rect x="1043" y="465" width="122" height="48" rx="10" fill="#dcf5ec" stroke="none" stroke-width="2" />
+<text x="1104.0" y="497" text-anchor="middle" fill="#006e61" font-size="22" font-weight="700">NET</text>
+<path d="M160 489H366" fill="none" stroke="#205d9a" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr0)" />
+<text x="263.0" y="474" text-anchor="middle" fill="#205d9a" font-size="20" font-weight="600">入口  24</text>
+<path d="M498 489H700" fill="none" stroke="#205d9a" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr0)" />
+<text x="599.0" y="474" text-anchor="middle" fill="#205d9a" font-size="20" font-weight="600">NVLink  22</text>
+<path d="M832 489H1038" fill="none" stroke="#205d9a" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr0)" />
+<text x="935.0" y="474" text-anchor="middle" fill="#205d9a" font-size="20" font-weight="600">出口  24</text>
+<rect x="34" y="444" width="460" height="77" rx="7" fill="none" stroke="#205d9a" stroke-width="2" stroke-dasharray="6 5"/>
+<path d="M34 522L35 579 M494 522L1165 579" fill="none" stroke="#205d9a" stroke-width="2" stroke-linejoin="round"  stroke-dasharray="7 6"/>
+<rect x="34" y="579" width="1132" height="111" rx="10" fill="#dcf5ec" stroke="none" stroke-width="2" />
+<rect x="45" y="615" width="154" height="48" rx="10" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="122.0" y="647" text-anchor="middle" fill="#006e61" font-size="21" font-weight="700">网口 NET</text>
+<rect x="378" y="615" width="154" height="48" rx="10" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="455.0" y="647" text-anchor="middle" fill="#006e61" font-size="21" font-weight="700">控制器 NIC</text>
+<rect x="696" y="615" width="154" height="48" rx="10" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="773.0" y="647" text-anchor="middle" fill="#006e61" font-size="21" font-weight="700">PCI 交换机</text>
+<rect x="1004" y="615" width="154" height="48" rx="10" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="1081.0" y="647" text-anchor="middle" fill="#006e61" font-size="21" font-weight="700">GPU 0</text>
+<path d="M205 639H372" fill="none" stroke="#006e61" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr1)" />
+<text x="288.5" y="626" text-anchor="middle" fill="#006e61" font-size="22" font-weight="700">50</text>
+<path d="M538 639H690" fill="none" stroke="#006e61" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr1)" />
+<text x="614.0" y="626" text-anchor="middle" fill="#006e61" font-size="22" font-weight="700">24</text>
+<path d="M856 639H998" fill="none" stroke="#006e61" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr1)" />
+<text x="927.0" y="626" text-anchor="middle" fill="#006e61" font-size="22" font-weight="700">50</text>
+<text x="45" y="727" text-anchor="start" fill="#445e74" font-size="21" font-weight="500">入口有 3 跳，最窄处是 NIC → PCI。两张卡共用它，初始宽度 min(50, 24, 50) = 24。</text>
+<text x="45" y="763" text-anchor="start" fill="#445e74" font-size="21" font-weight="500">单条试 24 会卡在 NVLink。试 22 能走 1 条。试到每条 12 时，入口有机会同时放下 2 条。</text>
+<rect x="32" y="800" width="50" height="47" rx="9" fill="#142f49" stroke="none" stroke-width="2" />
+<text x="57" y="833" text-anchor="middle" fill="#ffffff" font-size="26" font-weight="700">2</text>
+<text x="100" y="834" text-anchor="start" fill="#142f49" font-size="28" font-weight="700">第一条    ·    进入递归，走完一条才加一</text>
+<text x="1166" y="833" text-anchor="end" fill="#445e74" font-size="20" font-weight="500">上层调用等待下层返回</text>
+<text x="45" y="886" text-anchor="start" fill="#445e74" font-size="21" font-weight="500">下方用函数名标出调用层。三段路径都由 ncclTopoFollowPath 调用 followPath 逐跳扣减。</text>
+<rect x="52" y="913" width="1112" height="54" rx="7" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="66" y="948" text-anchor="start" fill="#205d9a" font-size="21" font-weight="700">ncclTopoSearchRec</text>
+<text x="518" y="948" text-anchor="start" fill="#142f49" font-size="20" font-weight="500">试通道 0，末卡接回网口</text>
+<text x="1142" y="948" text-anchor="end" fill="#205d9a" font-size="21" font-weight="700">已完成 0 条</text>
+<path d="M60 966V1002H74" fill="none" stroke="#205d9a" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr0)" />
+<rect x="76" y="976" width="1088" height="54" rx="7" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="90" y="1011" text-anchor="start" fill="#205d9a" font-size="21" font-weight="700">ncclTopoSearchRecNet</text>
+<text x="518" y="1011" text-anchor="start" fill="#142f49" font-size="20" font-weight="500">预留网口，名额 32 → 31</text>
+<text x="1142" y="1011" text-anchor="end" fill="#205d9a" font-size="21" font-weight="700">端口 50 → 38</text>
+<path d="M84 1029V1065H98" fill="none" stroke="#205d9a" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr0)" />
+<rect x="100" y="1039" width="1064" height="54" rx="7" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="114" y="1074" text-anchor="start" fill="#205d9a" font-size="21" font-weight="700">ncclTopoSearchTryGpu</text>
+<text x="518" y="1074" text-anchor="start" fill="#142f49" font-size="20" font-weight="500">NET → GPU 0，扣入口三跳</text>
+<text x="1142" y="1074" text-anchor="end" fill="#205d9a" font-size="21" font-weight="700">[50, 24, 50] → [38, 12, 38]</text>
+<path d="M108 1092V1128H122" fill="none" stroke="#205d9a" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr0)" />
+<rect x="124" y="1102" width="1040" height="54" rx="7" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="138" y="1137" text-anchor="start" fill="#205d9a" font-size="21" font-weight="700">ncclTopoSearchRecGpu</text>
+<text x="518" y="1137" text-anchor="start" fill="#142f49" font-size="20" font-weight="500">step = 0，记录 GPU 0，试下一张卡</text>
+<text x="1142" y="1137" text-anchor="end" fill="#205d9a" font-size="21" font-weight="700">累计 3 跳</text>
+<path d="M132 1155V1191H146" fill="none" stroke="#205d9a" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr0)" />
+<rect x="148" y="1165" width="1016" height="54" rx="7" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="162" y="1200" text-anchor="start" fill="#205d9a" font-size="21" font-weight="700">ncclTopoSearchTryGpu</text>
+<text x="518" y="1200" text-anchor="start" fill="#142f49" font-size="20" font-weight="500">GPU 0 → 1，只扣正向</text>
+<text x="1142" y="1200" text-anchor="end" fill="#205d9a" font-size="21" font-weight="700">22 → 10</text>
+<path d="M156 1218V1254H170" fill="none" stroke="#205d9a" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr0)" />
+<rect x="172" y="1228" width="992" height="54" rx="7" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="186" y="1263" text-anchor="start" fill="#205d9a" font-size="21" font-weight="700">ncclTopoSearchRecGpu</text>
+<text x="518" y="1263" text-anchor="start" fill="#142f49" font-size="20" font-weight="500">step = 1，GPU 1 接回 NET</text>
+<text x="1142" y="1263" text-anchor="end" fill="#205d9a" font-size="21" font-weight="700">[50, 24, 50] → [38, 12, 38]</text>
+<path d="M180 1281V1317H194" fill="none" stroke="#205d9a" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr0)" />
+<rect x="196" y="1291" width="968" height="54" rx="7" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="210" y="1326" text-anchor="start" fill="#205d9a" font-size="21" font-weight="700">ncclTopoSearchRecGpu</text>
+<text x="518" y="1326" text-anchor="start" fill="#142f49" font-size="20" font-weight="500">step 仍为 1，关闭回网检查</text>
+<text x="1142" y="1326" text-anchor="end" fill="#205d9a" font-size="21" font-weight="700">不重扣出口</text>
+<path d="M204 1344V1380H218" fill="none" stroke="#006e61" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr1)" />
+<rect x="220" y="1354" width="944" height="54" rx="7" fill="#dcf5ec" stroke="none" stroke-width="2" />
+<text x="234" y="1389" text-anchor="start" fill="#006e61" font-size="21" font-weight="700">ncclTopoSearchRecGpu</text>
+<text x="518" y="1389" text-anchor="start" fill="#142f49" font-size="20" font-weight="500">step = 2，走完 3 + 1 + 3 跳</text>
+<text x="1142" y="1389" text-anchor="end" fill="#006e61" font-size="21" font-weight="700">已完成 1 条</text>
+<path d="M227 1409V1445H251" fill="none" stroke="#006e61" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr1)" />
+<rect x="255" y="1421" width="909" height="78" rx="10" fill="#dcf5ec" stroke="none" stroke-width="2" />
+<text x="276" y="1452" text-anchor="start" fill="#006e61" font-size="22" font-weight="700">第 1424 行调用 ncclTopoSearchRec，开始试通道 1。</text>
+<text x="276" y="1483" text-anchor="start" fill="#142f49" font-size="20" font-weight="400">第一条停在这里。第 1426 行的减一还没有执行，所有扣减仍有效。</text>
+<rect x="32" y="1534" width="50" height="47" rx="9" fill="#142f49" stroke="none" stroke-width="2" />
+<text x="57" y="1567" text-anchor="middle" fill="#ffffff" font-size="26" font-weight="700">3</text>
+<text x="100" y="1568" text-anchor="start" fill="#142f49" font-size="28" font-weight="700">第二条    ·    为什么调换两张卡就能成功？</text>
+<text x="1166" y="1567" text-anchor="end" fill="#445e74" font-size="20" font-weight="500">ncclTopoSearchRecNet</text>
+<text x="45" y="1617" text-anchor="start" fill="#445e74" font-size="21" font-weight="500">网口 38 → 26，只预留一次。下面每行都是一次选首卡的尝试，前两次失败均回到同一层循环。</text>
+<path d="M55 1662v387" fill="none" stroke="#205d9a" stroke-width="4" stroke-linejoin="round"  />
+<path d="M55 1672H92" fill="none" stroke="#205d9a" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr0)" />
+<rect x="98" y="1640" width="1066" height="110" rx="10" fill="#fce5df" stroke="none" stroke-width="2" />
+<text x="118" y="1679" text-anchor="start" fill="#a52c27" font-size="22" font-weight="700">先重放上一条</text>
+<text x="430" y="1679" text-anchor="start" fill="#142f49" font-size="22" font-weight="600">NET → GPU 0 → GPU 1</text>
+<text x="1139" y="1679" text-anchor="end" fill="#a52c27" font-size="22" font-weight="700">失败    10 &lt; 12</text>
+<text x="118" y="1723" text-anchor="start" fill="#142f49" font-size="21" font-weight="400">0 → 1 没有扣成功。退还到 GPU 0 的入口三跳，NIC → PCI 从 0 回到 12。</text>
+<path d="M180 1750v16H55v14" fill="none" stroke="#9f4611" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr2)" stroke-dasharray="7 6"/>
+<path d="M55 1816H92" fill="none" stroke="#205d9a" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr0)" />
+<rect x="98" y="1784" width="1066" height="110" rx="10" fill="#fce5df" stroke="none" stroke-width="2" />
+<text x="118" y="1823" text-anchor="start" fill="#a52c27" font-size="22" font-weight="700">再从首卡列表枚举</text>
+<text x="430" y="1823" text-anchor="start" fill="#142f49" font-size="22" font-weight="600">NET → GPU 0 → GPU 1</text>
+<text x="1139" y="1823" text-anchor="end" fill="#a52c27" font-size="22" font-weight="700">再次失败</text>
+<text x="118" y="1867" text-anchor="start" fill="#142f49" font-size="21" font-weight="400">普通枚举也先试 GPU 0，退还入口后继续选下一张卡。网口仍为 26。</text>
+<path d="M180 1894v16H55v14" fill="none" stroke="#9f4611" stroke-width="2" stroke-linejoin="round" marker-end="url(#arr2)" stroke-dasharray="7 6"/>
+<path d="M55 1960H92" fill="none" stroke="#205d9a" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr0)" />
+<rect x="98" y="1928" width="1066" height="110" rx="10" fill="#dcf5ec" stroke="none" stroke-width="2" />
+<text x="118" y="1967" text-anchor="start" fill="#006e61" font-size="22" font-weight="700">换 GPU 1 做首卡</text>
+<text x="430" y="1967" text-anchor="start" fill="#142f49" font-size="22" font-weight="600">NET → GPU 1 → GPU 0 → NET</text>
+<text x="1139" y="1967" text-anchor="end" fill="#006e61" font-size="22" font-weight="700">成功    22 − 12 = 10</text>
+<text x="118" y="2011" text-anchor="start" fill="#142f49" font-size="21" font-weight="400">1 → 0 的额度独立。入口和出口各再扣 12，共享链路两个方向都剩 0。</text>
+<text x="45" y="2080" text-anchor="start" fill="#006e61" font-size="21" font-weight="500">通道 1 完成后，2 × 12 = 24 超过旧方案 1 × 22 = 22。复制到 saveGraph，再递归试通道 2。</text>
+<rect x="32" y="2117" width="50" height="47" rx="9" fill="#142f49" stroke="none" stroke-width="2" />
+<text x="57" y="2150" text-anchor="middle" fill="#ffffff" font-size="26" font-weight="700">4</text>
+<text x="100" y="2151" text-anchor="start" fill="#142f49" font-size="28" font-weight="700">第三条    ·    放大失败的入口，谁退哪一笔？</text>
+<text x="1166" y="2150" text-anchor="end" fill="#445e74" font-size="20" font-weight="500">followPath → rewind</text>
+<text x="45" y="2201" text-anchor="start" fill="#445e74" font-size="21" font-weight="500">两条已经占用。第三条从 GPU 1 重放。端口和第一跳是两个不同对象，恰好都剩 26。</text>
+<rect x="34" y="2227" width="1132" height="53" rx="9" fill="#142f49" stroke="none" stroke-width="2" />
+<text x="86.0" y="2261.5" text-anchor="middle" fill="#ffffff" font-size="20" font-weight="600">回放点</text>
+<text x="261.0" y="2261.5" text-anchor="middle" fill="#ffffff" font-size="20" font-weight="600">刚完成的动作</text>
+<text x="442.0" y="2261.5" text-anchor="middle" fill="#ffffff" font-size="20" font-weight="600">端口</text>
+<text x="583.0" y="2261.5" text-anchor="middle" fill="#ffffff" font-size="20" font-weight="600">NET → NIC</text>
+<text x="748.5" y="2261.5" text-anchor="middle" fill="#ffffff" font-size="20" font-weight="600">NIC → PCI</text>
+<text x="926.5" y="2261.5" text-anchor="middle" fill="#ffffff" font-size="20" font-weight="600">PCI → GPU 1</text>
+<text x="1094.0" y="2261.5" text-anchor="middle" fill="#ffffff" font-size="20" font-weight="600">累计跳数</text>
+<rect x="35" y="2282" width="102" height="50" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="86.0" y="2314.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">105</text>
+<rect x="139" y="2282" width="244" height="50" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="261.0" y="2314.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">两条已保存</text>
+<rect x="385" y="2282" width="114" height="50" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="442.0" y="2314.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">26</text>
+<rect x="501" y="2282" width="164" height="50" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="583.0" y="2314.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">26</text>
+<rect x="667" y="2282" width="163" height="50" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="748.5" y="2314.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">0</text>
+<rect x="832" y="2282" width="189" height="50" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="926.5" y="2314.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">38</text>
+<rect x="1023" y="2282" width="142" height="50" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="1094.0" y="2314.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">14</text>
+<rect x="35" y="2335" width="102" height="50" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="86.0" y="2367.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">108</text>
+<rect x="139" y="2335" width="244" height="50" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="261.0" y="2367.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">预留第三条端口</text>
+<rect x="385" y="2335" width="114" height="50" rx="4" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="442.0" y="2367.5" text-anchor="middle" fill="#205d9a" font-size="21" font-weight="700">14</text>
+<rect x="501" y="2335" width="164" height="50" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="583.0" y="2367.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">26</text>
+<rect x="667" y="2335" width="163" height="50" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="748.5" y="2367.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">0</text>
+<rect x="832" y="2335" width="189" height="50" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="926.5" y="2367.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">38</text>
+<rect x="1023" y="2335" width="142" height="50" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="1094.0" y="2367.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">14</text>
+<rect x="35" y="2388" width="102" height="50" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="86.0" y="2420.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">112</text>
+<rect x="139" y="2388" width="244" height="50" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="261.0" y="2420.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">第一跳扣 12</text>
+<rect x="385" y="2388" width="114" height="50" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="442.0" y="2420.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">14</text>
+<rect x="501" y="2388" width="164" height="50" rx="4" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="583.0" y="2420.5" text-anchor="middle" fill="#205d9a" font-size="21" font-weight="700">14</text>
+<rect x="667" y="2388" width="163" height="50" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="748.5" y="2420.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">0</text>
+<rect x="832" y="2388" width="189" height="50" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="926.5" y="2420.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">38</text>
+<rect x="1023" y="2388" width="142" height="50" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="1094.0" y="2420.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">14</text>
+<rect x="35" y="2441" width="102" height="50" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="86.0" y="2473.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">113</text>
+<rect x="139" y="2441" width="244" height="50" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="261.0" y="2473.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">第二跳失败</text>
+<rect x="385" y="2441" width="114" height="50" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="442.0" y="2473.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">14</text>
+<rect x="501" y="2441" width="164" height="50" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="583.0" y="2473.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">14</text>
+<rect x="667" y="2441" width="163" height="50" rx="4" fill="#fce5df" stroke="none" stroke-width="2" />
+<text x="748.5" y="2473.5" text-anchor="middle" fill="#a52c27" font-size="21" font-weight="700">0</text>
+<rect x="832" y="2441" width="189" height="50" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="926.5" y="2473.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">38</text>
+<rect x="1023" y="2441" width="142" height="50" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="1094.0" y="2473.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">14</text>
+<rect x="35" y="2494" width="102" height="50" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="86.0" y="2526.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">115</text>
+<rect x="139" y="2494" width="244" height="50" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="261.0" y="2526.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">只退第一跳</text>
+<rect x="385" y="2494" width="114" height="50" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="442.0" y="2526.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">14</text>
+<rect x="501" y="2494" width="164" height="50" rx="4" fill="#dcf5ec" stroke="none" stroke-width="2" />
+<text x="583.0" y="2526.5" text-anchor="middle" fill="#006e61" font-size="21" font-weight="700">26</text>
+<rect x="667" y="2494" width="163" height="50" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="748.5" y="2526.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">0</text>
+<rect x="832" y="2494" width="189" height="50" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="926.5" y="2526.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">38</text>
+<rect x="1023" y="2494" width="142" height="50" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="1094.0" y="2526.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">14</text>
+<rect x="35" y="2547" width="102" height="50" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="86.0" y="2579.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">136</text>
+<rect x="139" y="2547" width="244" height="50" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="261.0" y="2579.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">候选用尽，退端口</text>
+<rect x="385" y="2547" width="114" height="50" rx="4" fill="#dcf5ec" stroke="none" stroke-width="2" />
+<text x="442.0" y="2579.5" text-anchor="middle" fill="#006e61" font-size="21" font-weight="700">26</text>
+<rect x="501" y="2547" width="164" height="50" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="583.0" y="2579.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">26</text>
+<rect x="667" y="2547" width="163" height="50" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="748.5" y="2579.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">0</text>
+<rect x="832" y="2547" width="189" height="50" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="926.5" y="2579.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">38</text>
+<rect x="1023" y="2547" width="142" height="50" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="1094.0" y="2579.5" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">14</text>
+<text x="45" y="2640" text-anchor="start" fill="#445e74" font-size="21" font-weight="500">第二跳余 0，返回 steps = 1。ncclTopoFollowPath 只退已扣的第一跳，未碰第三跳。</text>
+<text x="45" y="2678" text-anchor="start" fill="#445e74" font-size="21" font-weight="500">另外两个入口尝试也失败，ncclTopoSearchRecNet 最后退端口。第三条从未完成，计数仍为 2。</text>
+<rect x="32" y="2714" width="50" height="47" rx="9" fill="#142f49" stroke="none" stroke-width="2" />
+<text x="57" y="2747" text-anchor="middle" fill="#ffffff" font-size="26" font-weight="700">5</text>
+<text x="100" y="2748" text-anchor="start" fill="#142f49" font-size="28" font-weight="700">从深层往回退    ·    先减计数，后还链路</text>
+<text x="1166" y="2747" text-anchor="end" fill="#445e74" font-size="20" font-weight="500">工作图在变，保存图不变</text>
+<text x="45" y="2799" text-anchor="start" fill="#445e74" font-size="21" font-weight="500">沿第 1424 行原路返回。一次返回只撤销本层负责的部分。浅绿格标出刚刚退还的带宽。</text>
+<rect x="34" y="2825" width="1132" height="50" rx="9" fill="#142f49" stroke="none" stroke-width="2" />
+<text x="82.0" y="2858.0" text-anchor="middle" fill="#ffffff" font-size="20" font-weight="600">回放点</text>
+<text x="252.0" y="2858.0" text-anchor="middle" fill="#ffffff" font-size="20" font-weight="600">函数返回后的动作</text>
+<text x="425.0" y="2858.0" text-anchor="middle" fill="#ffffff" font-size="20" font-weight="600">条数</text>
+<text x="526.5" y="2858.0" text-anchor="middle" fill="#ffffff" font-size="20" font-weight="600">跳数</text>
+<text x="637.5" y="2858.0" text-anchor="middle" fill="#ffffff" font-size="20" font-weight="600">入口¹</text>
+<text x="756.0" y="2858.0" text-anchor="middle" fill="#ffffff" font-size="20" font-weight="600">出口¹</text>
+<text x="876.0" y="2858.0" text-anchor="middle" fill="#ffffff" font-size="20" font-weight="600">1 → 0</text>
+<text x="992.5" y="2858.0" text-anchor="middle" fill="#ffffff" font-size="20" font-weight="600">端口</text>
+<text x="1106.5" y="2858.0" text-anchor="middle" fill="#ffffff" font-size="20" font-weight="600">已保存</text>
+<rect x="35" y="2877" width="94" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="82.0" y="2908.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">136</text>
+<rect x="131" y="2877" width="242" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="252.0" y="2908.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">试第三条结束</text>
+<rect x="375" y="2877" width="100" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="425.0" y="2908.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">2</text>
+<rect x="477" y="2877" width="99" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="526.5" y="2908.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">14</text>
+<rect x="578" y="2877" width="119" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="637.5" y="2908.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">0</text>
+<rect x="699" y="2877" width="114" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="756.0" y="2908.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">0</text>
+<rect x="815" y="2877" width="122" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="876.0" y="2908.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">10</text>
+<rect x="939" y="2877" width="107" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="992.5" y="2908.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">26</text>
+<rect x="1048" y="2877" width="117" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="1106.5" y="2908.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">2</text>
+<rect x="35" y="2927" width="94" height="47" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="82.0" y="2958.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">137</text>
+<rect x="131" y="2927" width="242" height="47" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="252.0" y="2958.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">第二条计数减一</text>
+<rect x="375" y="2927" width="100" height="47" rx="4" fill="#ffefd5" stroke="none" stroke-width="2" />
+<text x="425.0" y="2958.0" text-anchor="middle" fill="#9f4611" font-size="21" font-weight="700">1</text>
+<rect x="477" y="2927" width="99" height="47" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="526.5" y="2958.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">14</text>
+<rect x="578" y="2927" width="119" height="47" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="637.5" y="2958.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">0</text>
+<rect x="699" y="2927" width="114" height="47" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="756.0" y="2958.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">0</text>
+<rect x="815" y="2927" width="122" height="47" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="876.0" y="2958.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">10</text>
+<rect x="939" y="2927" width="107" height="47" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="992.5" y="2958.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">26</text>
+<rect x="1048" y="2927" width="117" height="47" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="1106.5" y="2958.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">2</text>
+<rect x="35" y="2977" width="94" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="82.0" y="3008.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">143</text>
+<rect x="131" y="2977" width="242" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="252.0" y="3008.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">退第二条出口</text>
+<rect x="375" y="2977" width="100" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="425.0" y="3008.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">1</text>
+<rect x="477" y="2977" width="99" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="526.5" y="3008.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">11</text>
+<rect x="578" y="2977" width="119" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="637.5" y="3008.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">0</text>
+<rect x="699" y="2977" width="114" height="47" rx="4" fill="#dcf5ec" stroke="none" stroke-width="2" />
+<text x="756.0" y="3008.0" text-anchor="middle" fill="#006e61" font-size="21" font-weight="700">12</text>
+<rect x="815" y="2977" width="122" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="876.0" y="3008.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">10</text>
+<rect x="939" y="2977" width="107" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="992.5" y="3008.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">26</text>
+<rect x="1048" y="2977" width="117" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="1106.5" y="3008.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">2</text>
+<rect x="35" y="3027" width="94" height="47" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="82.0" y="3058.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">147</text>
+<rect x="131" y="3027" width="242" height="47" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="252.0" y="3058.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">退反向 NVLink</text>
+<rect x="375" y="3027" width="100" height="47" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="425.0" y="3058.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">1</text>
+<rect x="477" y="3027" width="99" height="47" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="526.5" y="3058.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">10</text>
+<rect x="578" y="3027" width="119" height="47" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="637.5" y="3058.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">0</text>
+<rect x="699" y="3027" width="114" height="47" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="756.0" y="3058.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">12</text>
+<rect x="815" y="3027" width="122" height="47" rx="4" fill="#dcf5ec" stroke="none" stroke-width="2" />
+<text x="876.0" y="3058.0" text-anchor="middle" fill="#006e61" font-size="21" font-weight="700">22</text>
+<rect x="939" y="3027" width="107" height="47" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="992.5" y="3058.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">26</text>
+<rect x="1048" y="3027" width="117" height="47" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="1106.5" y="3058.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">2</text>
+<rect x="35" y="3077" width="94" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="82.0" y="3108.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">153</text>
+<rect x="131" y="3077" width="242" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="252.0" y="3108.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">退第二条入口</text>
+<rect x="375" y="3077" width="100" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="425.0" y="3108.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">1</text>
+<rect x="477" y="3077" width="99" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="526.5" y="3108.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">7</text>
+<rect x="578" y="3077" width="119" height="47" rx="4" fill="#dcf5ec" stroke="none" stroke-width="2" />
+<text x="637.5" y="3108.0" text-anchor="middle" fill="#006e61" font-size="21" font-weight="700">12</text>
+<rect x="699" y="3077" width="114" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="756.0" y="3108.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">12</text>
+<rect x="815" y="3077" width="122" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="876.0" y="3108.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">22</text>
+<rect x="939" y="3077" width="107" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="992.5" y="3108.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">26</text>
+<rect x="1048" y="3077" width="117" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="1106.5" y="3108.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">2</text>
+<rect x="35" y="3127" width="94" height="47" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="82.0" y="3158.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">154</text>
+<rect x="131" y="3127" width="242" height="47" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="252.0" y="3158.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">退第二条端口</text>
+<rect x="375" y="3127" width="100" height="47" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="425.0" y="3158.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">1</text>
+<rect x="477" y="3127" width="99" height="47" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="526.5" y="3158.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">7</text>
+<rect x="578" y="3127" width="119" height="47" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="637.5" y="3158.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">12</text>
+<rect x="699" y="3127" width="114" height="47" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="756.0" y="3158.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">12</text>
+<rect x="815" y="3127" width="122" height="47" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="876.0" y="3158.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">22</text>
+<rect x="939" y="3127" width="107" height="47" rx="4" fill="#dcf5ec" stroke="none" stroke-width="2" />
+<text x="992.5" y="3158.0" text-anchor="middle" fill="#006e61" font-size="21" font-weight="700">38</text>
+<rect x="1048" y="3127" width="117" height="47" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="1106.5" y="3158.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">2</text>
+<rect x="35" y="3177" width="94" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="82.0" y="3208.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">155</text>
+<rect x="131" y="3177" width="242" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="252.0" y="3208.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">第一条计数减一</text>
+<rect x="375" y="3177" width="100" height="47" rx="4" fill="#ffefd5" stroke="none" stroke-width="2" />
+<text x="425.0" y="3208.0" text-anchor="middle" fill="#9f4611" font-size="21" font-weight="700">0</text>
+<rect x="477" y="3177" width="99" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="526.5" y="3208.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">7</text>
+<rect x="578" y="3177" width="119" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="637.5" y="3208.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">12</text>
+<rect x="699" y="3177" width="114" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="756.0" y="3208.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">12</text>
+<rect x="815" y="3177" width="122" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="876.0" y="3208.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">22</text>
+<rect x="939" y="3177" width="107" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="992.5" y="3208.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">38</text>
+<rect x="1048" y="3177" width="117" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="1106.5" y="3208.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">2</text>
+<rect x="35" y="3227" width="94" height="47" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="82.0" y="3258.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">171</text>
+<rect x="131" y="3227" width="242" height="47" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="252.0" y="3258.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">第一条三段均退完</text>
+<rect x="375" y="3227" width="100" height="47" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="425.0" y="3258.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">0</text>
+<rect x="477" y="3227" width="99" height="47" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="526.5" y="3258.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">0</text>
+<rect x="578" y="3227" width="119" height="47" rx="4" fill="#dcf5ec" stroke="none" stroke-width="2" />
+<text x="637.5" y="3258.0" text-anchor="middle" fill="#006e61" font-size="21" font-weight="700">24</text>
+<rect x="699" y="3227" width="114" height="47" rx="4" fill="#dcf5ec" stroke="none" stroke-width="2" />
+<text x="756.0" y="3258.0" text-anchor="middle" fill="#006e61" font-size="21" font-weight="700">24</text>
+<rect x="815" y="3227" width="122" height="47" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="876.0" y="3258.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">22</text>
+<rect x="939" y="3227" width="107" height="47" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="992.5" y="3258.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">38</text>
+<rect x="1048" y="3227" width="117" height="47" rx="4" fill="#e9f0f7" stroke="none" stroke-width="2" />
+<text x="1106.5" y="3258.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">2</text>
+<rect x="35" y="3277" width="94" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="82.0" y="3308.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">506</text>
+<rect x="131" y="3277" width="242" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="252.0" y="3308.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">外层退最后的端口</text>
+<rect x="375" y="3277" width="100" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="425.0" y="3308.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">0</text>
+<rect x="477" y="3277" width="99" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="526.5" y="3308.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">0</text>
+<rect x="578" y="3277" width="119" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="637.5" y="3308.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">24</text>
+<rect x="699" y="3277" width="114" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="756.0" y="3308.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">24</text>
+<rect x="815" y="3277" width="122" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="876.0" y="3308.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">22</text>
+<rect x="939" y="3277" width="107" height="47" rx="4" fill="#dcf5ec" stroke="none" stroke-width="2" />
+<text x="992.5" y="3308.0" text-anchor="middle" fill="#006e61" font-size="21" font-weight="700">50</text>
+<rect x="1048" y="3277" width="117" height="47" rx="4" fill="#ffffff" stroke="none" stroke-width="2" />
+<text x="1106.5" y="3308.0" text-anchor="middle" fill="#142f49" font-size="21" font-weight="500">2</text>
+<text x="45" y="3364" text-anchor="start" fill="#445e74" font-size="21" font-weight="500">¹ 入口列是 NIC → PCI，出口列是 PCI → NIC。第 171 点后外层还会试其他首卡，故端口暂留 38。</text>
+<rect x="32" y="3405" width="50" height="47" rx="9" fill="#142f49" stroke="none" stroke-width="2" />
+<text x="57" y="3438" text-anchor="middle" fill="#ffffff" font-size="26" font-weight="700">6</text>
+<text x="100" y="3439" text-anchor="start" fill="#142f49" font-size="28" font-weight="700">从本地顺序到四个集合通道</text>
+<text x="1166" y="3438" text-anchor="end" fill="#445e74" font-size="20" font-weight="500">ncclTopoPreset → ncclTopoPostset</text>
+<text x="45" y="3491" text-anchor="start" fill="#445e74" font-size="21" font-weight="500">本轮结束，工作图计数归零。保存图留下两种顺序。后续 4 × 6 同分却需要 28 跳，仍保留 2 × 12。</text>
+<text x="43" y="3554" text-anchor="start" fill="#142f49" font-size="23" font-weight="700">通道 0 和 2</text>
+<rect x="251" y="3521" width="158" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="330.0" y="3553" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">rank 0</text>
+<rect x="499" y="3521" width="158" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="578.0" y="3553" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">rank 1</text>
+<path d="M415 3545H494" fill="none" stroke="#205d9a" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr0)" />
+<rect x="747" y="3521" width="158" height="48" rx="10" fill="#dcf5ec" stroke="none" stroke-width="2" />
+<text x="826.0" y="3553" text-anchor="middle" fill="#006e61" font-size="22" font-weight="700">rank 2</text>
+<path d="M663 3545H742" fill="none" stroke="#9f4611" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr2)" />
+<rect x="995" y="3521" width="158" height="48" rx="10" fill="#dcf5ec" stroke="none" stroke-width="2" />
+<text x="1074.0" y="3553" text-anchor="middle" fill="#006e61" font-size="22" font-weight="700">rank 3</text>
+<path d="M911 3545H990" fill="none" stroke="#205d9a" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr0)" />
+<path d="M1074 3571v24H330v-23" fill="none" stroke="#9f4611" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr2)" />
+<text x="43" y="3657" text-anchor="start" fill="#142f49" font-size="23" font-weight="700">通道 1 和 3</text>
+<rect x="251" y="3624" width="158" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="330.0" y="3656" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">rank 0</text>
+<rect x="499" y="3624" width="158" height="48" rx="10" fill="#dcf5ec" stroke="none" stroke-width="2" />
+<text x="578.0" y="3656" text-anchor="middle" fill="#006e61" font-size="22" font-weight="700">rank 3</text>
+<path d="M415 3648H494" fill="none" stroke="#9f4611" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr2)" />
+<rect x="747" y="3624" width="158" height="48" rx="10" fill="#dcf5ec" stroke="none" stroke-width="2" />
+<text x="826.0" y="3656" text-anchor="middle" fill="#006e61" font-size="22" font-weight="700">rank 2</text>
+<path d="M663 3648H742" fill="none" stroke="#205d9a" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr0)" />
+<rect x="995" y="3624" width="158" height="48" rx="10" fill="#e4f0ff" stroke="none" stroke-width="2" />
+<text x="1074.0" y="3656" text-anchor="middle" fill="#205d9a" font-size="22" font-weight="700">rank 1</text>
+<path d="M911 3648H990" fill="none" stroke="#9f4611" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr2)" />
+<path d="M1074 3674v24H330v-23" fill="none" stroke="#205d9a" stroke-width="3" stroke-linejoin="round" marker-end="url(#arr0)" />
+<text x="45" y="3765" text-anchor="start" fill="#445e74" font-size="21" font-weight="500">机器 A 是 rank 0、1，机器 B 是 rank 2、3。橙色箭头跨机。成对通道的环相同，树的父子关系不同。</text>
+<text x="45" y="3804" text-anchor="start" fill="#006e61" font-size="21" font-weight="500">Ring 和 Tree 对齐后都有 2 条。关闭 CollNet，采用默认上下限，最终 comm-&gt;nChannels = 2 × 2 = 4。</text>
+</g></svg>
