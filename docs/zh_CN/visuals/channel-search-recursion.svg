@@ -1,47 +1,59 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="1049" viewBox="0 0 1100 1049" role="img" aria-labelledby="title"><title id="title">通道搜索    ncclTopoCompute 怎样试出下一条通道</title>
-<defs><marker id="arr" markerWidth="8" markerHeight="8" refX="6.7" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 Z" fill="#56758c"/></marker></defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="815" viewBox="0 0 1100 815" role="img" aria-labelledby="title"><title id="title">第一条 Ring 的调用栈    第一次递归如何进入下一条</title>
+<defs><marker id="a0" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#235d9b"/></marker><marker id="a1" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#007568"/></marker><marker id="a2" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#96490b"/></marker></defs>
 <g font-family="Noto Sans CJK SC,Microsoft YaHei,PingFang SC,sans-serif">
-<rect x="0" y="0" width="1100" height="1049" fill="#f7fafd" rx="16"/>
+<rect x="0" y="0" width="1100" height="815" fill="#f7fafd" rx="14"/>
 <rect x="0" y="0" width="1100" height="72" fill="#142e47" rx="0"/>
-<text x="32" y="47" font-size="28" fill="#fff" font-weight="700" text-anchor="start">通道搜索    ncclTopoCompute 怎样试出下一条通道</text>
-<text x="32" y="111" font-size="20" fill="#486079" font-weight="400" text-anchor="start">普通自动搜索。蓝色表示尝试路径，绿色表示通道完成，橙色表示撤销或结束本轮。</text>
-<rect x="32" y="135" width="1036" height="92" fill="#e5effc" rx="12"/>
-<text x="550" y="174" font-size="23" fill="#245ea2" font-weight="700" text-anchor="middle">ncclTopoCompute  →  ncclTopoSearchRec</text>
-<text x="550" y="206" font-size="19" fill="#142e47" font-weight="400" text-anchor="middle">设定速率、路径类型和搜索预算。ncclTopoSearchParams 决定回到网口还是首块 GPU。</text>
-<path d="M550 227 V246 H282 V263" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
-<path d="M550 246 H818 V263" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
-<rect x="32" y="265" width="500" height="92" fill="#e5effc" rx="12"/>
-<text x="282" y="304" font-size="23" fill="#245ea2" font-weight="700" text-anchor="middle">有 NET 端点</text>
-<text x="282" y="336" font-size="19" fill="#142e47" font-weight="400" text-anchor="middle">ncclTopoSearchRecNet 选网口，检查剩余额度。</text>
-<rect x="568" y="265" width="500" height="92" fill="#e5effc" rx="12"/>
-<text x="818" y="304" font-size="23" fill="#245ea2" font-weight="700" text-anchor="middle">无 NET 端点</text>
-<text x="818" y="336" font-size="19" fill="#142e47" font-weight="400" text-anchor="middle">按 PCI 顺序、上一条路径或其他顺序选起点。</text>
-<path d="M282 357 V376 H818 V357" stroke="#56758c" stroke-width="2.5" fill="none"/>
-<path d="M550 376 V393" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
-<rect x="100" y="395" width="900" height="92" fill="#e5effc" rx="12"/>
-<text x="550" y="434" font-size="23" fill="#245ea2" font-weight="700" text-anchor="middle">ncclTopoSearchTryGpu  →  ncclTopoFollowPath  →  followPath</text>
-<text x="550" y="466" font-size="19" fill="#142e47" font-weight="400" text-anchor="middle">取出源节点的 paths[]，检查路径类型和各跳剩余宽度。起始点可以没有前一跳。</text>
-<path d="M550 487 v26" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
-<rect x="100" y="515" width="900" height="92" fill="#e5effc" rx="12"/>
-<text x="550" y="554" font-size="23" fill="#245ea2" font-weight="700" text-anchor="middle">走通后进入 ncclTopoSearchRecGpu</text>
-<text x="550" y="586" font-size="19" fill="#142e47" font-weight="400" text-anchor="middle">记录当前 GPU 的 rank。按模式继续选 GPU、检查回网路径或闭环，直至 step == ngpus。</text>
-<path d="M100 559 H46 V440 H96" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
-<text x="112" y="640" font-size="19" fill="#486079" font-weight="400" text-anchor="start">还缺 GPU 时递归选下一块。中途失败要回滚。走完整条路径后继续向下。</text>
-<path d="M550 607 v15 M550 648 v29" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
-<rect x="100" y="680" width="900" height="92" fill="#dbf4ec" rx="12"/>
-<text x="550" y="719" font-size="23" fill="#00746a" font-weight="700" text-anchor="middle">整条路径完成    graph-&gt;nChannels++</text>
-<text x="550" y="751" font-size="19" fill="#142e47" font-weight="400" text-anchor="middle">调用 ncclTopoCompareGraphs。若新图更好，把完整结果复制到 saveGraph。</text>
-<path d="M550 772 V793 H282 V812" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
-<path d="M550 793 H818 V812" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
-<rect x="32" y="814" width="500" height="92" fill="#dbf4ec" rx="12"/>
-<text x="282" y="853" font-size="23" fill="#00746a" font-weight="700" text-anchor="middle">还有额度且预算允许</text>
-<text x="282" y="885" font-size="19" fill="#142e47" font-weight="400" text-anchor="middle">保留当前占用，递归调用 ncclTopoSearchRec。</text>
-<rect x="568" y="814" width="500" height="92" fill="#ffedcf" rx="12"/>
-<text x="818" y="853" font-size="23" fill="#99500c" font-weight="700" text-anchor="middle">达到上限或无法继续</text>
-<text x="818" y="885" font-size="19" fill="#142e47" font-weight="400" text-anchor="middle">返回上层，恢复计数、访问标记和链路额度。</text>
-<path d="M282 906 V925 H818 V906" stroke="#56758c" stroke-width="2.5" fill="none"/>
-<path d="M550 925 V942" stroke="#56758c" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
-<rect x="32" y="944" width="1036" height="84" fill="#ffedcf" rx="12"/>
-<text x="550" y="979" font-size="23" fill="#99500c" font-weight="700" text-anchor="middle">递归退回 ncclTopoCompute</text>
-<text x="550" y="1011" font-size="19" fill="#142e47" font-weight="400" text-anchor="middle">工作图会回退，较优图仍被保留。按条件换搜索参数重试，或完成速率调整和复制后返回。</text>
+<text x="31" y="47" fill="#fff" font-size="27" font-weight="700" text-anchor="start">第一条 Ring 的调用栈    第一次递归如何进入下一条</text>
+<text x="30" y="111" fill="#445e74" font-size="20" font-weight="500" text-anchor="start">从上往下读。每缩进一级，上一层都停在调用处，等下层返回后才执行清理。右栏标出调用点。</text>
+<rect x="38" y="138" width="1032" height="46" fill="#e4effd" rx="7"/>
+<text x="50" y="168" fill="#235d9b" font-size="20" font-weight="700" text-anchor="start">ncclTopoCompute</text>
+<text x="528" y="168" fill="#142e47" font-size="20" font-weight="500" text-anchor="start">把工作图与保存图一起传入</text>
+<text x="1021" y="168" fill="#235d9b" font-size="19" font-weight="700" text-anchor="middle">2747</text>
+<path d="M41 183V218H54" fill="none" stroke="#235d9b" stroke-width="3" marker-end="url(#a0)"/>
+<rect x="59" y="195" width="1011" height="46" fill="#e4effd" rx="7"/>
+<text x="71" y="225" fill="#235d9b" font-size="20" font-weight="700" text-anchor="start">ncclTopoSearchRec</text>
+<text x="528" y="225" fill="#142e47" font-size="20" font-weight="500" text-anchor="start">通道 0，末卡接回 NET</text>
+<text x="1021" y="225" fill="#235d9b" font-size="19" font-weight="700" text-anchor="middle">1929</text>
+<path d="M62 240V275H75" fill="none" stroke="#235d9b" stroke-width="3" marker-end="url(#a0)"/>
+<rect x="80" y="252" width="990" height="46" fill="#e4effd" rx="7"/>
+<text x="92" y="282" fill="#235d9b" font-size="20" font-weight="700" text-anchor="start">ncclTopoSearchRecNet</text>
+<text x="528" y="282" fill="#142e47" font-size="20" font-weight="500" text-anchor="start">留出端口 12，选择 GPU 0</text>
+<text x="1021" y="282" fill="#235d9b" font-size="19" font-weight="700" text-anchor="middle">1736</text>
+<path d="M83 297V332H96" fill="none" stroke="#235d9b" stroke-width="3" marker-end="url(#a0)"/>
+<rect x="101" y="309" width="969" height="46" fill="#e4effd" rx="7"/>
+<text x="113" y="339" fill="#235d9b" font-size="20" font-weight="700" text-anchor="start">ncclTopoSearchTryGpu</text>
+<text x="528" y="339" fill="#142e47" font-size="20" font-weight="500" text-anchor="start">入口通过，标记 GPU 0</text>
+<text x="1021" y="339" fill="#235d9b" font-size="19" font-weight="700" text-anchor="middle">1055</text>
+<path d="M104 354V389H117" fill="none" stroke="#235d9b" stroke-width="3" marker-end="url(#a0)"/>
+<rect x="122" y="366" width="948" height="46" fill="#e4effd" rx="7"/>
+<text x="134" y="396" fill="#235d9b" font-size="20" font-weight="700" text-anchor="start">ncclTopoSearchRecGpu</text>
+<text x="528" y="396" fill="#142e47" font-size="20" font-weight="500" text-anchor="start">step 0，选择下一张卡</text>
+<text x="1021" y="396" fill="#235d9b" font-size="19" font-weight="700" text-anchor="middle">1538</text>
+<path d="M125 411V446H138" fill="none" stroke="#235d9b" stroke-width="3" marker-end="url(#a0)"/>
+<rect x="143" y="423" width="927" height="46" fill="#e4effd" rx="7"/>
+<text x="155" y="453" fill="#235d9b" font-size="20" font-weight="700" text-anchor="start">ncclTopoSearchTryGpu</text>
+<text x="528" y="453" fill="#142e47" font-size="20" font-weight="500" text-anchor="start">0 → 1 通过，标记 GPU 1</text>
+<text x="1021" y="453" fill="#235d9b" font-size="19" font-weight="700" text-anchor="middle">1055</text>
+<path d="M146 468V503H159" fill="none" stroke="#235d9b" stroke-width="3" marker-end="url(#a0)"/>
+<rect x="164" y="480" width="906" height="46" fill="#e4effd" rx="7"/>
+<text x="176" y="510" fill="#235d9b" font-size="20" font-weight="700" text-anchor="start">ncclTopoSearchRecGpu</text>
+<text x="528" y="510" fill="#142e47" font-size="20" font-weight="500" text-anchor="start">step 1，检查出口，成功后再进本函数</text>
+<text x="1021" y="510" fill="#235d9b" font-size="19" font-weight="700" text-anchor="middle">1503</text>
+<path d="M167 525V560H180" fill="none" stroke="#235d9b" stroke-width="3" marker-end="url(#a0)"/>
+<rect x="185" y="537" width="885" height="46" fill="#e4effd" rx="7"/>
+<text x="197" y="567" fill="#235d9b" font-size="20" font-weight="700" text-anchor="start">ncclTopoSearchRecGpu</text>
+<text x="528" y="567" fill="#142e47" font-size="20" font-weight="500" text-anchor="start">step 1，已接回 NET，转到终点</text>
+<text x="1021" y="567" fill="#235d9b" font-size="19" font-weight="700" text-anchor="middle">1562</text>
+<path d="M188 582V617H201" fill="none" stroke="#007568" stroke-width="3" marker-end="url(#a1)"/>
+<rect x="206" y="594" width="864" height="46" fill="#dcf5ed" rx="7"/>
+<text x="218" y="624" fill="#007568" font-size="20" font-weight="700" text-anchor="start">ncclTopoSearchRecGpu</text>
+<text x="528" y="624" fill="#142e47" font-size="20" font-weight="500" text-anchor="start">step 2，计数加一，比较后继续下探</text>
+<text x="1021" y="624" fill="#007568" font-size="19" font-weight="700" text-anchor="middle">1424</text>
+<path d="M209 639V674H222" fill="none" stroke="#007568" stroke-width="3" marker-end="url(#a1)"/>
+<rect x="227" y="651" width="843" height="46" fill="#dcf5ed" rx="7"/>
+<text x="239" y="681" fill="#007568" font-size="20" font-weight="700" text-anchor="start">ncclTopoSearchRec</text>
+<text x="528" y="681" fill="#142e47" font-size="20" font-weight="500" text-anchor="start">通道 1，保留通道 0 的全部占用</text>
+<text x="1021" y="681" fill="#007568" font-size="19" font-weight="700" text-anchor="middle">1929</text>
+<text x="32" y="747" fill="#007568" font-size="20" font-weight="700" text-anchor="start">最后一行还没返回。通道 0 的计数要等 search.cc 第 1424 行返回后，才在第 1426 行减一。</text>
+<text x="32" y="785" fill="#445e74" font-size="20" font-weight="500" text-anchor="start">两次 step 1 指向同一块 GPU。第一次 backToNet 为 1，第二次为 −1，出口只扣一次。</text>
 </g></svg>

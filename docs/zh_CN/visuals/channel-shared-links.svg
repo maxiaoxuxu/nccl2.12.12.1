@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="676" viewBox="0 0 1100 676" role="img" aria-labelledby="title"><title id="title">两条入口路径如何共享一条链路</title>
+<defs><marker id="a0" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#235d9b"/></marker><marker id="a1" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#007568"/></marker><marker id="a2" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#96490b"/></marker></defs>
+<g font-family="Noto Sans CJK SC,Microsoft YaHei,PingFang SC,sans-serif">
+<rect x="0" y="0" width="1100" height="676" fill="#f7fafd" rx="14"/>
+<rect x="0" y="0" width="1100" height="72" fill="#142e47" rx="0"/>
+<text x="31" y="47" fill="#fff" font-size="27" font-weight="700" text-anchor="start">两条入口路径如何共享一条链路</text>
+<text x="30" y="111" fill="#445e74" font-size="20" font-weight="500" text-anchor="start">沿箭头看数据方向。两条路径共用前两跳，在 PCI 交换机分开。每条都需要 12 GB/s。</text>
+<rect x="26" y="143" width="1048" height="139" fill="#fff" rx="10"/>
+<text x="44" y="176" fill="#142e47" font-size="20" font-weight="700" text-anchor="start">尚未占用</text>
+<rect x="50" y="202" width="122" height="52" fill="#e4effd" rx="10"/>
+<text x="111" y="236" fill="#235d9b" font-size="21" font-weight="700" text-anchor="middle">NET 0</text>
+<rect x="317" y="202" width="122" height="52" fill="#e4effd" rx="10"/>
+<text x="378" y="236" fill="#235d9b" font-size="21" font-weight="700" text-anchor="middle">NIC</text>
+<rect x="600" y="202" width="122" height="52" fill="#e4effd" rx="10"/>
+<text x="661" y="236" fill="#235d9b" font-size="21" font-weight="700" text-anchor="middle">PCI</text>
+<path d="M173 228L314 228" fill="none" stroke="#007568" stroke-width="3" marker-end="url(#a1)"/>
+<path d="M440 228L597 228" fill="none" stroke="#007568" stroke-width="3" marker-end="url(#a1)"/>
+<text x="244" y="216" fill="#007568" font-size="24" font-weight="700" text-anchor="middle">50</text>
+<text x="521" y="216" fill="#007568" font-size="24" font-weight="700" text-anchor="middle">24</text>
+<path d="M722 228H755V196H936" fill="none" stroke="#007568" stroke-width="3" marker-end="url(#a1)"/>
+<text x="848" y="187" fill="#007568" font-size="21" font-weight="700" text-anchor="middle">50</text>
+<rect x="940" y="176" width="115" height="40" fill="#dcf5ed" rx="7"/>
+<text x="997" y="203" fill="#007568" font-size="19" font-weight="700" text-anchor="middle">GPU 0</text>
+<path d="M722 228H755V260H936" fill="none" stroke="#007568" stroke-width="3" marker-end="url(#a1)"/>
+<text x="848" y="251" fill="#007568" font-size="21" font-weight="700" text-anchor="middle">50</text>
+<rect x="940" y="240" width="115" height="40" fill="#dcf5ed" rx="7"/>
+<text x="997" y="267" fill="#007568" font-size="19" font-weight="700" text-anchor="middle">GPU 1</text>
+<rect x="26" y="296" width="1048" height="139" fill="#fff" rx="10"/>
+<text x="44" y="329" fill="#142e47" font-size="20" font-weight="700" text-anchor="start">通道 0 已进入 GPU 0</text>
+<rect x="50" y="355" width="122" height="52" fill="#e4effd" rx="10"/>
+<text x="111" y="389" fill="#235d9b" font-size="21" font-weight="700" text-anchor="middle">NET 0</text>
+<rect x="317" y="355" width="122" height="52" fill="#e4effd" rx="10"/>
+<text x="378" y="389" fill="#235d9b" font-size="21" font-weight="700" text-anchor="middle">NIC</text>
+<rect x="600" y="355" width="122" height="52" fill="#e4effd" rx="10"/>
+<text x="661" y="389" fill="#235d9b" font-size="21" font-weight="700" text-anchor="middle">PCI</text>
+<path d="M173 381L314 381" fill="none" stroke="#007568" stroke-width="3" marker-end="url(#a1)"/>
+<path d="M440 381L597 381" fill="none" stroke="#007568" stroke-width="3" marker-end="url(#a1)"/>
+<text x="244" y="369" fill="#007568" font-size="24" font-weight="700" text-anchor="middle">38</text>
+<text x="521" y="369" fill="#007568" font-size="24" font-weight="700" text-anchor="middle">12</text>
+<path d="M722 381H755V349H936" fill="none" stroke="#007568" stroke-width="3" marker-end="url(#a1)"/>
+<text x="848" y="340" fill="#007568" font-size="21" font-weight="700" text-anchor="middle">38</text>
+<rect x="940" y="329" width="115" height="40" fill="#dcf5ed" rx="7"/>
+<text x="997" y="356" fill="#007568" font-size="19" font-weight="700" text-anchor="middle">GPU 0</text>
+<path d="M722 381H755V413H936" fill="none" stroke="#007568" stroke-width="3" marker-end="url(#a1)"/>
+<text x="848" y="404" fill="#007568" font-size="21" font-weight="700" text-anchor="middle">50</text>
+<rect x="940" y="393" width="115" height="40" fill="#dcf5ed" rx="7"/>
+<text x="997" y="420" fill="#007568" font-size="19" font-weight="700" text-anchor="middle">GPU 1</text>
+<rect x="26" y="449" width="1048" height="139" fill="#fff" rx="10"/>
+<text x="44" y="482" fill="#142e47" font-size="20" font-weight="700" text-anchor="start">通道 1 改走 GPU 1 后</text>
+<rect x="50" y="508" width="122" height="52" fill="#e4effd" rx="10"/>
+<text x="111" y="542" fill="#235d9b" font-size="21" font-weight="700" text-anchor="middle">NET 0</text>
+<rect x="317" y="508" width="122" height="52" fill="#e4effd" rx="10"/>
+<text x="378" y="542" fill="#235d9b" font-size="21" font-weight="700" text-anchor="middle">NIC</text>
+<rect x="600" y="508" width="122" height="52" fill="#e4effd" rx="10"/>
+<text x="661" y="542" fill="#235d9b" font-size="21" font-weight="700" text-anchor="middle">PCI</text>
+<path d="M173 534L314 534" fill="none" stroke="#007568" stroke-width="3" marker-end="url(#a1)"/>
+<path d="M440 534L597 534" fill="none" stroke="#007568" stroke-width="3" marker-end="url(#a1)"/>
+<text x="244" y="522" fill="#007568" font-size="24" font-weight="700" text-anchor="middle">26</text>
+<text x="521" y="522" fill="#a53627" font-size="24" font-weight="700" text-anchor="middle">0</text>
+<path d="M722 534H755V502H936" fill="none" stroke="#007568" stroke-width="3" marker-end="url(#a1)"/>
+<text x="848" y="493" fill="#007568" font-size="21" font-weight="700" text-anchor="middle">38</text>
+<rect x="940" y="482" width="115" height="40" fill="#dcf5ed" rx="7"/>
+<text x="997" y="509" fill="#007568" font-size="19" font-weight="700" text-anchor="middle">GPU 0</text>
+<path d="M722 534H755V566H936" fill="none" stroke="#007568" stroke-width="3" marker-end="url(#a1)"/>
+<text x="848" y="557" fill="#007568" font-size="21" font-weight="700" text-anchor="middle">38</text>
+<rect x="940" y="546" width="115" height="40" fill="#dcf5ed" rx="7"/>
+<text x="997" y="573" fill="#007568" font-size="19" font-weight="700" text-anchor="middle">GPU 1</text>
+<text x="35" y="629" fill="#142e47" font-size="19" font-weight="700" text-anchor="start">两条路径的 path-&gt;width 都是 24。它们的 list[1] 指向同一个 NIC → PCI，余额依次为 24、12、0。</text>
+<text x="35" y="659" fill="#445e74" font-size="18" font-weight="500" text-anchor="start">这里只画入口方向。PCI → NIC 是另一条有向链路，供出口使用。</text>
+</g></svg>
